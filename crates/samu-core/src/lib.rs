@@ -32,6 +32,7 @@ pub mod forecast;
 pub mod grant;
 pub mod habit;
 pub mod hook;
+pub mod matrix;
 pub mod overlay;
 pub mod pairing;
 pub mod properties;

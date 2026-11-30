@@ -10,7 +10,7 @@
 //! stands at most once in a section; across sections it may stand more than
 //! once, each time with its own reason (09.11.2026).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use jiff::Timestamp;
 use jiff::ToSpan;
@@ -130,22 +130,6 @@ fn resting(task: Id, evaluation: &Evaluation) -> bool {
     false
 }
 
-/// `root` and every tag below it, stopping at a cycle.
-fn tag_tree(root: Id, snapshot: &Snapshot<'_>) -> HashSet<Id> {
-    let mut found = HashSet::from([root]);
-    loop {
-        let before = found.len();
-        for tag in snapshot.tags {
-            if tag.parent.is_some_and(|p| found.contains(&p)) {
-                found.insert(tag.id);
-            }
-        }
-        if found.len() == before {
-            return found;
-        }
-    }
-}
-
 /// Forecast for `now` in `zone`, over the tasks `shown` lets through (the
 /// scope, ADR 0035). Sections without rows are left out, except today.
 #[must_use]
@@ -159,7 +143,9 @@ pub fn forecast<'a>(
 ) -> Vec<(Section, Vec<Row<'a>>)> {
     let today = now.to_zoned(zone.clone()).date();
     let horizon = horizon(today, options);
-    let tagged = options.tag.map(|t| tag_tree(t, snapshot));
+    let tagged = options
+        .tag
+        .map(|t| crate::matrix::tag_tree(t, snapshot.tags));
     let mut sections: HashMap<Section, Vec<Row<'a>>> = HashMap::new();
     let mut put = |section: Section, task: &'a Task, why: Why, date: Option<Date>| {
         let rows = sections.entry(section).or_default();
