@@ -1223,4 +1223,18 @@ export const EN = {
   "Herunterladen": "Download",
   "Eine vollständige Sicherung mit den Dateien der Anhänge macht `samu export` auf der Kommandozeile.": "A full backup with the files of the attachments is `samu export` on the command line.",
   "Dasselbe auf der Kommandozeile: `samu list --project … --format org`, ebenso mit --perspective und --all.": "The same on the command line: `samu list --project … --format org`, likewise with --perspective and --all.",
+  // The Eisenhower matrix (ADR 0149).
+  "Wichtig und dringend": "Important and urgent",
+  "Wichtig, nicht dringend": "Important, not urgent",
+  "Dringend, nicht wichtig": "Urgent, not important",
+  "Weder wichtig noch dringend": "Neither important nor urgent",
+  "Nicht eingeordnet": "Not sorted",
+  "Abgeschlossen": "Closed",
+  "Quadrant": "Quadrant",
+  "Wichtig ist eine Aufgabe mit Priorität": "A task is important with priority",
+  "A oder B": "A or B",
+  "nur A": "A only",
+  "Dringend ist, was überfällig oder bald fällig ist, und dazu:": "Urgent is what is overdue or due soon, and besides:",
+  "Dringend-Tag: seine Aufgaben (und die der Tags darunter) sind dringend": "Urgent tag: its tasks (and those of the tags below it) are urgent",
+  "Markierte Aufgaben sind dringend": "Flagged tasks are urgent",
 };

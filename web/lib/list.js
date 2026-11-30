@@ -21,6 +21,7 @@ import { assemble, blockFolded, isBlocks, passes } from "./blocks.js";
 import { openBlocks } from "./blockdialog.js";
 import { queryWords } from "./blocklines.js";
 import { columnsOf } from "./tabledata.js";
+import { QUADRANTS, quadrantOf, ruleOf } from "./matrix.js";
 import { habitControl, habitOf } from "./habits.js";
 import { reportView } from "./report.js";
 import { asksForClosed, asksForWaiting, chipText, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
@@ -519,7 +520,23 @@ function lines(task, status = null, depth = 0) {
   ]);
 }
 
-function groups(statuses, group) {
+// The headings of the grouping by quadrant (ADR 0149 §10); a closed task
+// is in no quadrant (§4) and stands below them where a filter shows it.
+const QUADRANT_TITLES = {
+  do: tr("Wichtig und dringend"),
+  schedule: tr("Wichtig, nicht dringend"),
+  delegate: tr("Dringend, nicht wichtig"),
+  drop: tr("Weder wichtig noch dringend"),
+  unsorted: tr("Nicht eingeordnet"),
+  closed: tr("Abgeschlossen"),
+};
+
+// The matrix settings of the perspective on screen, if it has its own (§9).
+const ownMatrix = () => (shown().kind === "perspective" ? perspective()?.matrix ?? null : null);
+
+// `matrix` is a perspective's own matrix settings, for the grouping by
+// quadrant; a block names those of its search or its perspective.
+function groups(statuses, group, matrix = ownMatrix()) {
   const into = (keyOf) => {
     const map = new Map();
     for (const s of statuses) {
@@ -565,6 +582,13 @@ function groups(statuses, group) {
       return ["A", "B", "C", "none"]
         .filter((key) => map.has(key))
         .map((key) => [key, key === "none" ? tr("Ohne Priorität") : `${tr("Priorität")} ${key}`, flat(map.get(key))]);
+    }
+    case "quadrant": {
+      const rule = ruleOf(state.accountSettings, matrix, state.tags);
+      const map = into((s) => quadrantOf(rule, s) ?? "closed");
+      return [...QUADRANTS, "closed"]
+        .filter((key) => map.has(key))
+        .map((key) => [`quadrant:${key}`, QUADRANT_TITLES[key], flat(map.get(key))]);
     }
     case "date": {
       const now = today();
@@ -735,6 +759,7 @@ export const GROUPS = [
   ["tag", "Tag"],
   ["state", tr("Zustand")],
   ["priority", tr("Priorität")],
+  ["quadrant", tr("Quadrant")],
   ["date", tr("Datum")],
   ["none", tr("keine")],
 ];
@@ -1199,12 +1224,13 @@ function blockSection(p, block, i, table) {
   const visited = order.length;
   const chosen = block.query ? { ...orderOf(block.query) } : block.target && !block.missing ? { ...orderOf(block.target) } : viewOrder();
   const compare = comparer(chosen);
+  const blockMatrix = (block.query ?? block.target)?.matrix ?? null;
   const orderAt = block.query ? `block-query:${p.id}:${i}` : block.target ? `perspective:${block.target.id}` : `block-view:${block.block?.view}`;
   let body;
   if (!block.tasks.length) body = el("p", { class: "empty", text: tr("Nichts hier.") });
-  else if (chosen.view === "table") body = table(tableContext(block.tasks, chosen, compare, orderAt, prefix));
+  else if (chosen.view === "table") body = table(tableContext(block.tasks, chosen, compare, orderAt, prefix, blockMatrix));
   else {
-    const drawn = groups(block.tasks, chosen.group)
+    const drawn = groups(block.tasks, chosen.group, blockMatrix)
       .map(([key, heading, list, subtitle]) => section(heading, list, compare, subtitle, key, prefix))
       .filter(Boolean);
     body = drawn.length ? drawn : el("p", { class: "empty", text: tr("Nichts hier.") });
@@ -1248,10 +1274,10 @@ function boardContext(chosen, compare) {
 // What the table needs of the list (ADR 0115 §3): the list's sections
 // and trees, as entries instead of elements; a heading folds as it does
 // in the list, and j/k visit the rows in the same order.
-function tableContext(statuses, chosen, compare, orderAt = orderKey(), prefix = "") {
+function tableContext(statuses, chosen, compare, orderAt = orderKey(), prefix = "", matrix = ownMatrix()) {
   const entry = (status, depth, context, _why, bare) => ({ status, depth, context, bare });
   const sections = [];
-  for (const [key, heading, list, subtitle] of groups(statuses, chosen.group)) {
+  for (const [key, heading, list, subtitle] of groups(statuses, chosen.group, matrix)) {
     const entries = [];
     const visited = order.length;
     tree(list, entries, compare, 0, entry);

@@ -71,7 +71,9 @@ export const perspectiveShows = (p, status) => holds(p, status) && (passes(filte
 
 // --- Arrangement: the browser's form and the wire's (ADR 0090 §1) ------
 
-const DISPLAYS = ["list", "board", "table"];
+// `matrix` (ADR 0149 §1) is kept as it is, so that arranging a matrix
+// perspective does not write it back as a list.
+const DISPLAYS = ["list", "board", "table", "matrix"];
 const viewOf = (view) => (DISPLAYS.includes(view) ? view : "list");
 
 const DEFAULT_ARRANGE = { group: "project", sort: "position", desc: false, then: null, thenDesc: false };

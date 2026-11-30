@@ -45,6 +45,7 @@ const SECTIONS = [
   ["places", tr("Projekte und Ordner")],
   ["tags", "Tags"],
   ["forecast", "Forecast"],
+  ["matrix", "Matrix"],
   ["sidebar", tr("Leiste")],
   ["calendars", tr("Mehrzahl|Kalender")],
   ["alarms", tr("Erinnerungen")],
@@ -163,6 +164,46 @@ function forecastPane() {
         el("option", { value: "folded", text: tr("sind zugeklappt"), selected: s.hit_children === "folded" }),
       ],
     ),
+    el("p", { class: "quiet", text: tr("Gilt für das Konto, auf allen Geräten.") }),
+  ]);
+}
+
+// What the Eisenhower matrix takes as important and urgent (ADR 0149 §9):
+// three fields of the account's settings; a perspective may hold its own.
+function matrixPane() {
+  const s = state.accountSettings;
+  if (!s) return el("p", { class: "empty", text: tr("Der Server kennt noch keine Einstellungen (älter als samu-api 0.1.15).") });
+  const set = (field, value) => {
+    s[field] = value;
+    write([change.set(s.id, field, value)]);
+  };
+  const tags = state.tags
+    .filter((t) => t.status !== "dropped")
+    .sort((a, b) => tagPath(a).localeCompare(tagPath(b), "de"));
+  return el("div", { class: "forecast-settings" }, [
+    el("label", { class: "field", for: "matrix-important", text: tr("Wichtig ist eine Aufgabe mit Priorität") }),
+    el(
+      "select",
+      { id: "matrix-important", onchange: (e) => set("matrix_important", e.target.value) },
+      [
+        el("option", { value: "B", text: tr("A oder B"), selected: s.matrix_important !== "A" }),
+        el("option", { value: "A", text: tr("nur A"), selected: s.matrix_important === "A" }),
+      ],
+    ),
+    el("p", { class: "quiet", text: tr("Dringend ist, was überfällig oder bald fällig ist, und dazu:") }),
+    el("label", { class: "field", for: "matrix-urgent-tag", text: tr("Dringend-Tag: seine Aufgaben (und die der Tags darunter) sind dringend") }),
+    el(
+      "select",
+      { id: "matrix-urgent-tag", onchange: (e) => set("matrix_urgent_tag", e.target.value || null) },
+      [
+        el("option", { value: "", text: tr("keiner") }),
+        ...tags.map((t) => el("option", { value: t.id, text: tagPath(t), selected: s.matrix_urgent_tag === t.id })),
+      ],
+    ),
+    el("label", { class: "toggle" }, [
+      el("input", { id: "matrix-flag", type: "checkbox", checked: Boolean(s.matrix_flag), onchange: (e) => set("matrix_flag", e.target.checked) }),
+      el("span", { text: tr("Markierte Aufgaben sind dringend") }),
+    ]),
     el("p", { class: "quiet", text: tr("Gilt für das Konto, auf allen Geräten.") }),
   ]);
 }
@@ -559,6 +600,8 @@ export function renderSettings() {
       ? el("div", { class: "panes scopes" }, [scopeList(), editor(scope)])
       : section === "forecast"
         ? forecastPane()
+        : section === "matrix"
+          ? matrixPane()
         : section === "alarms"
           ? alarmsPane()
           : section === "sidebar"
