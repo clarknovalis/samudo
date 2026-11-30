@@ -14,7 +14,9 @@ use samu_core::overlay::{self, Objects};
 use serde_json::{Value, json};
 
 use crate::edit::{find, move_changes, set};
-use crate::{MobileError, Names, Samu, WarningRow, input, parse_id, priority_text, when_text};
+use crate::{
+    MobileError, Names, Samu, WarningRow, clock_interval, input, parse_id, priority_text, when_text,
+};
 
 /// One thing set on a task, as the edit dialog shows it: `key` names it
 /// for ✕ (`project`, `tag:<id>`, `flagged`, `priority`, `defer`, `due`,
@@ -198,8 +200,13 @@ impl Samu {
         for _ in &answer.reminders {
             added.push(chip("reminder", "reminder", ""));
         }
-        for _ in &answer.clocks {
-            added.push(chip("clock", "clock", ""));
+        for clock in &answer.clocks {
+            added.push(chip("clock", "clock", clock_interval(clock)));
+        }
+        if before.completed_at.is_none()
+            && let Some(at) = answer.task.completed_at
+        {
+            added.push(chip("completed", "completed", at.to_string()));
         }
         Ok(EditPreview {
             added,

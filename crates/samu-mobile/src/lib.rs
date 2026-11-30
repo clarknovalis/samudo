@@ -2748,11 +2748,33 @@ impl Samu {
                 .collect();
             chip("property", format!("{key}={value}"), spans);
         }
+        // `z:` and `x:` placed as capture will place them (ADR 0081 §3):
+        // a clock as `start/end`, the completion as its instant.
+        let (clocks, clock_warnings) = place_clocks(
+            &resolved.draft.clocks,
+            &objects.clocks,
+            task.id,
+            &settings.zone,
+            now,
+            &mut Id::new,
+        );
+        let clock_spans = spans_of(Meaning::Clock);
+        for clock in &clocks {
+            chip("clock", clock_interval(clock), clock_spans.clone());
+        }
+        if let Some(day) = resolved.draft.completed {
+            let all: Vec<_> = objects.clocks.iter().chain(&clocks).cloned().collect();
+            let at = completed_at(day, &all, &settings.zone, now);
+            chip("completed", at.to_string(), spans_of(Meaning::Completed));
+        }
+        let mut warnings: Vec<WarningRow> =
+            resolved.draft.warnings.iter().map(warning_row).collect();
+        warnings.extend(clock_warnings.iter().map(warning_row));
         Ok(CapturePreview {
             title: task.title.clone(),
             project: task.project.map(|p| names.project(p)),
             chips,
-            warnings: resolved.draft.warnings.iter().map(warning_row).collect(),
+            warnings,
         })
     }
 
@@ -4637,6 +4659,13 @@ fn lanes(mut parts: Vec<Part>) -> Vec<Part> {
     let total = parts.len();
     parts[run_start..total].iter_mut().for_each(|p| p.lanes = n);
     parts
+}
+
+/// A finished clock as an ISO 8601 interval, `start/end`, for a chip the
+/// app words in its own language; a running one ends in nothing.
+pub(crate) fn clock_interval(clock: &samu_api::Clock) -> String {
+    let end = clock.end.map(|e| e.to_string()).unwrap_or_default();
+    format!("{}/{end}", clock.start)
 }
 
 /// `09:00` in the zone.

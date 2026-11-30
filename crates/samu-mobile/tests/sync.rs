@@ -5951,3 +5951,111 @@ fn a_group_that_is_a_hit_brings_its_children() {
         .unwrap();
     assert!(settings.to_string().contains(r#""hit_children":"folded""#));
 }
+
+/// An instant at `hh:mm` on `date`, in the zone the phone computes in.
+fn at(samu: &Samu, date: &str, hh: i8, mm: i8) -> jiff::Timestamp {
+    let zone = jiff::tz::TimeZone::get(&samu.status().unwrap().zone).unwrap();
+    let date: jiff::civil::Date = date.parse().unwrap();
+    date.at(hh, mm, 0, 0).to_zoned(zone).unwrap().timestamp()
+}
+
+#[test]
+fn the_capture_preview_shows_booked_time_and_completion() {
+    let server = Server::start();
+    let samu = phone(&server);
+    samu.sync().unwrap();
+    let yesterday = day(&samu, -1);
+
+    // ADR 0081 §3: each clock as a chip, `start/end`, and when `x:` completes.
+    let preview = samu
+        .preview("Angebot prüfen z:gestern 14-16 x:gestern".into(), None)
+        .unwrap();
+    assert_eq!(preview.title, "Angebot prüfen");
+    let chips: Vec<(&str, &str)> = preview
+        .chips
+        .iter()
+        .map(|c| (c.kind.as_str(), c.value.as_str()))
+        .collect();
+    let start = at(&samu, &yesterday, 14, 0);
+    let end = at(&samu, &yesterday, 16, 0);
+    let interval = format!("{start}/{end}");
+    let done = end.to_string();
+    assert_eq!(
+        chips,
+        [("clock", interval.as_str()), ("completed", done.as_str())]
+    );
+    assert!(
+        !preview.chips[0].spans.is_empty(),
+        "the chip marks its word"
+    );
+    assert!(preview.warnings.is_empty(), "{:?}", preview.warnings);
+
+    // A clock that would end in the future is no chip but a warning; late
+    // today, unless the test runs in the last minutes of the day.
+    if jiff::Timestamp::now() < at(&samu, &day(&samu, 0), 23, 58) {
+        let future = samu.preview("Später z:23:58-23:59".into(), None).unwrap();
+        assert!(future.chips.iter().all(|c| c.kind != "clock"));
+        assert_eq!(future.warnings[0].code, "clock_in_future");
+    }
+    assert_eq!(samu.outbox_count().unwrap(), 0, "a preview writes nothing");
+}
+
+#[test]
+fn booking_time_on_a_task_offline_through_the_edit_line() {
+    let server = Server::start();
+    let other = server.other_client();
+    let task = make_task(&other, "Zaun streichen", json!({}));
+    let samu = phone(&server);
+    samu.sync().unwrap();
+    let yesterday = day(&samu, -1);
+
+    // The task page's "Book" field: `z:` and its text (ADR 0081 §4); a day
+    // without clocks starts at 09:00.
+    let preview = samu
+        .edit_preview(task.clone(), "z:gestern 1h30".into())
+        .unwrap();
+    let start = at(&samu, &yesterday, 9, 0);
+    let end = at(&samu, &yesterday, 10, 30);
+    let added: Vec<(&str, String)> = preview
+        .added
+        .iter()
+        .map(|c| (c.kind.as_str(), c.value.clone()))
+        .collect();
+    assert_eq!(added, [("clock", format!("{start}/{end}"))]);
+    assert_eq!(samu.outbox_count().unwrap(), 0, "a preview writes nothing");
+
+    samu.edit_save(task.clone(), String::new(), vec![], "z:gestern 1h30".into())
+        .unwrap();
+    let clocks = samu.clocks(task.clone()).unwrap();
+    assert_eq!(clocks.len(), 1);
+    assert_eq!(clocks[0].start_ms, start.as_millisecond());
+    assert_eq!(clocks[0].seconds, 90 * 60);
+
+    // The next one that day goes on after it.
+    let next = samu
+        .edit_preview(task.clone(), "z:gestern 30m".into())
+        .unwrap();
+    let later = at(&samu, &yesterday, 11, 0);
+    assert_eq!(next.added[0].value, format!("{end}/{later}"));
+
+    samu.sync().unwrap();
+    assert_eq!(samu.outbox_count().unwrap(), 0);
+    // Another phone sees the clock from the server.
+    let second = phone_again(&server);
+    second.sync().unwrap();
+    let there = second.clocks(task.clone()).unwrap();
+    assert_eq!(there.len(), 1);
+    assert_eq!(there[0].start_ms, start.as_millisecond());
+    assert_eq!(
+        stored_title(&other, &task),
+        "Zaun streichen",
+        "the title stays"
+    );
+}
+
+fn stored_title(client: &Client, id: &str) -> String {
+    stored(client, id)["title"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned()
+}
