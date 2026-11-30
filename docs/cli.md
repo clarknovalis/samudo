@@ -137,6 +137,7 @@ samu list --search tiler       # words in title, note or id, no chips
 samu list --query "#Bathroom is:flagged tiler"   # the whole search language
 samu list --perspective "Quick calls"
 samu list --columns state,due,estimate,worked,prop:jira   # as a table
+samu list --quadrants          # each task with its quadrant in the matrix
 samu projects                  # projects with their availability
 samu projects --stuck          # active, with no available task
 samu projects --review         # review due
@@ -159,6 +160,13 @@ missing; choose that scope to see it.
 (`worked` is the time on the clocks, `remaining` estimate minus worked;
 an action group counts its subtree); without a value the default columns,
 and a table perspective brings its own.
+
+`--quadrants` adds the quadrant of the
+[Eisenhower matrix](concepts.md#eisenhower-matrix) to each task: `do`,
+`schedule`, `delegate`, `drop` or `unsorted`, by the settings of the
+account; with `--format json` as the field `quadrant`. A perspective that
+is a matrix or groups by quadrant shows it by itself, with its own
+settings.
 
 `--format md` prints the tasks as a Markdown task list, `--format org` as
 Org headings the way `samu export-org` writes a task; a subtask whose
@@ -377,6 +385,12 @@ samu set <id> own_scope Work           # a folder, project or tag only in Work
 samu unset <id> own_scope              # everywhere again
 samu perspective add "Quick calls" '@phone ~<15m'
 samu perspective view "Quick calls" table --columns state,due,estimate,worked
+samu perspective add Sort --matrix '#Bathroom'   # shows as an Eisenhower matrix
+samu perspective view "Quick calls" matrix       # list, board, table or matrix
+samu perspective arrange "Quick calls" --group quadrant
+samu perspective matrix Sort                     # its own matrix settings; empty is the account's
+samu perspective matrix Sort --important A --urgent-tag today --flag on
+samu perspective matrix Sort --flag account      # that one as in the account again; --clear all three
 samu perspective add Morning --blocks :today "Quick calls | At the desk" "@office is:waiting" :flagged
 samu perspective blocks Morning                  # prints its blocks, a line each; --clear makes it plain
 samu perspective detach Morning 2                # block 2 becomes a copy of its perspective's search
@@ -385,6 +399,9 @@ samu perspective dedupe Morning off              # a task in every block that sh
 samu settings                          # the account's settings
 samu settings set remind-time 08:00
 samu settings set due-soon P3D
+samu settings set matrix-important A   # A or B: from which priority on a task is important
+samu settings set matrix-urgent-tag today   # a tag by name or path, or none
+samu settings set matrix-flag on       # a flagged task is urgent
 ```
 
 ## Habits

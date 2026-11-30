@@ -15,6 +15,11 @@ by building from source.
   columns for properties and an estimate against the time clocked, sums
   and sorting by column. Done in the web UI and the command line; the app
   shows such a perspective as a list for now.
+- **Eisenhower matrix.** A fourth display beside list, board and table:
+  four quadrants computed from priority, due date and a tag you choose,
+  with dragging to sort tasks into them. Done in the web UI and the
+  command line; the app shows a matrix as a list grouped by quadrant for
+  now.
 
 ## Planned
 

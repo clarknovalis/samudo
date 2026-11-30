@@ -94,7 +94,14 @@ Leiste.
 - Eine **Perspektive** zeigt ihre Aufgaben als Liste, mit Scope und
   Filter wie im Web; ihre Chips stehen unter dem Titel, zum Ansehen.
   Ändern bleibt im Web und auf der [Kommandozeile](cli.md). In der Leiste
-  trägt sie ihr Emoji, ohne eines einen Trichter.
+  trägt sie ihr Emoji, ohne eines einen Trichter. Eine Perspektive, die
+  eine [Matrix](concepts.md#eisenhower-matrix) ist, erscheint als Liste
+  nach Quadrant, „Nicht eingeordnet“ unter den vieren; ⇅ im Kopf
+  sortiert sie, gruppiert sie aber nicht um. In jeder anderen Liste
+  bietet ⇅ „Quadrant“ als Gruppierung. Was als wichtig und dringend
+  gilt, steht unter Einstellungen › „Matrix“, für das Konto und auch
+  offline; die eigene Regel einer Perspektive ändert man im Web oder auf
+  der Kommandozeile.
 - Eine **Block-Perspektive** zeigt ihre Blöcke einzeln, wie im Web: jeder
   mit Überschrift und Anzahl, seine Aufgaben in seiner eigenen Anordnung,
   eine Aufgabe nur im ersten Block, der sie zeigt. Ein Notiz-Block zeigt

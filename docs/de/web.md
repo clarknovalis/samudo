@@ -103,7 +103,7 @@ In der Liste ist jeder Block ein Abschnitt zum Zuklappen; ein leerer
 ist gedimmt und bei jedem Öffnen der Perspektive zugeklappt. Seine
 Überschrift öffnet die Perspektive oder Ansicht des Blocks, und seine
 Zeilen sind angeordnet wie in dieser Perspektive, als Liste oder Tabelle
-(ein Board erscheint als Liste). Eine eigene Suche ist so angeordnet,
+(ein Board oder eine Matrix erscheint als Liste). Eine eigene Suche ist so angeordnet,
 wie sie es sagt, und „⋯“ in ihrer Überschrift sichert sie als
 Perspektive. Das Suchfeld sucht dort über alles. Eine Suche in der
 Suchleiste kommt mit „Als Block in …“ direkt in eine Block-Perspektive
@@ -116,7 +116,7 @@ Notiz an Ort und Stelle.
 
 - Ein Schalter für **Verfügbar / Verbleibend / Alle**.
 - **Anordnen**: gruppieren nach Projekt, Ordner, Tag, Zustand, Priorität,
-  Datum oder gar nicht; sortieren nach eigener Reihenfolge, fällig,
+  Datum, [Quadrant](concepts.md#eisenhower-matrix) oder gar nicht; sortieren nach eigener Reihenfolge, fällig,
   geplant, Start, Titel, angelegt, geändert, Schätzung oder Priorität, mit
   einem zweiten Schlüssel; bleibt je Ansicht in diesem Browser.
 - Jede Zeile zeigt die Priorität als Balken, den Titel, ein Zeichen für
@@ -157,6 +157,53 @@ Notiz an Ort und Stelle.
   Ist, Erstellt, Geändert, Projekt, Erledigt und Blocker werden nur
   gezeigt. Mit der Tastatur wählen ← → eine Zelle der gewählten Zeile,
   Enter öffnet sie, Esc schließt ohne zu schreiben.
+- **Matrix** („Liste | Board | Tabelle | Matrix“; auf einem schmalen
+  Bildschirm ein Menü): die
+  [Eisenhower-Matrix](concepts.md#eisenhower-matrix), zwei mal zwei, oben
+  wichtig, links dringend: „Wichtig und dringend“ (erledigen), „Wichtig,
+  nicht dringend“ (planen), „Dringend, nicht wichtig“ (abgeben) und
+  „Weder wichtig noch dringend“ (lassen). Jeder Quadrant ist eine kleine
+  Tabelle mit der Aufgabe, ihrem Zustand als Chip, Priorität,
+  Fälligkeit, Markierung und dem Dringend-Tag. Ein Klick auf einen Kopf
+  sortiert diesen Quadranten, ein zweiter umgekehrt, ein dritter nimmt
+  die Sortierung weg; ohne sie steht zuerst, was den ersten Zustand
+  seines Ablaufs schon verlassen hat. Unteraufgaben stehen flach, jede
+  in ihrem eigenen Quadranten, und „Anordnen“ ist ausgeblendet: die
+  Matrix gruppiert und sortiert selbst. Dass eine Perspektive eine
+  Matrix ist, steht auf dem Server; sonst merkt sich dieser Browser die
+  Wahl, ebenso die Sortierung je Quadrant und die Breite des Streifens.
+- **„Nicht eingeordnet“** ist ein Streifen links der Matrix mit den
+  Aufgaben ohne Priorität: die dringenden zuerst, dann die neuesten,
+  beim Scrollen mehr. Sein Suchfeld versteht die
+  [Suchsprache](search.md) und engt nur den Streifen ein. Er faltet sich
+  zu einem schmalen Balken mit Anzahl; an seiner Kante lässt sich die
+  Breite ziehen (ein Doppelklick setzt sie zurück). Auf einem schmalen
+  Bildschirm liegt er gefaltet über der Matrix.
+- **Einordnen in die Matrix:** eine Zeile, oder mehrere ausgewählte, auf
+  einen Quadranten oder den Streifen ziehen, oder `1` bis `4` für einen
+  Quadranten und `0` für den Streifen drücken. Geschrieben werden nur
+  Felder, die die Aufgabe schon hat. Die obere Reihe setzt Priorität A,
+  wenn die Aufgabe nicht schon wichtig ist, die untere C, der Streifen
+  nimmt die Priorität weg. Auf der dringenden Seite bekommt eine
+  Aufgabe, die noch nicht dringend ist, das Dringend-Tag; ohne eines die
+  Markierung, wenn sie zählt; ohne beides fragt eine kleine Leiste nach
+  dem Fälligkeitsdatum („heute“, „morgen“, „diese Woche“ oder ein
+  Datum). Beim Verlassen der dringenden Seite geht das Dringend-Tag,
+  mit jedem Tag darunter, und die Markierung, wenn sie zählt; eine
+  Aufgabe, die durch ihr Fälligkeitsdatum dringend ist, fragt nach einem
+  neuen („nächste Woche“, „in einem Monat“, ein Datum oder „ohne
+  Datum“). Esc oder „Abbrechen“ schreibt dort nichts. Während des
+  Ziehens zeigt der Kopf jedes Quadranten Zonen, die es genauer sagen:
+  oben `A | B`, unten `C` (`A` und `B | C`, wenn nur A wichtig ist), auf
+  der dringenden Seite „fällig …“ oder das Tag, auf der anderen „Datum
+  ändern …“ oder „Tag weg“. Ein Datum macht nur innerhalb der Warnfrist
+  dringend, ein gewähltes Datum kann die Aufgabe also in einem anderen
+  Quadranten lassen; die Statuszeile sagt dann, wie viele nicht dort
+  gelandet sind, wo sie abgelegt wurden. Ziehen braucht eine Maus.
+- **„Regel“** über der Matrix sagt, was als wichtig und dringend gilt.
+  In einer Perspektive ist es ein Menü mit ihren eigenen drei
+  Einstellungen, jede auch „wie im Konto“; sonst führt es zu
+  Einstellungen › „Matrix“.
 
 ### Details
 
@@ -319,6 +366,11 @@ Text stehen und unverändert, bis man sie ersetzt.
   Minuten vor dem Öffnen der Seite fällig war, kommt einmal nach, und ein
   zweiter Tab meldet es nicht noch einmal. Ist kein Tab der
   Web-Oberfläche offen, kommt nichts.
+- **„Matrix“**: was die [Eisenhower-Matrix](concepts.md#eisenhower-matrix)
+  als wichtig nimmt (Priorität „A oder B“ oder „nur A“) und, neben einem
+  nahen Fälligkeitsdatum, als dringend: das Dringend-Tag, und ob
+  markierte Aufgaben zählen. Im Konto gespeichert, gilt also auf jedem
+  Gerät.
 - **Properties** (Link-Vorlagen je Schlüssel); **„Vorlagen“** (Vorlagen
   und ihre Tasten); **„Tastatur“** (Tastenbelegung).
 - **„Export“**: eine Liste als Datei, ohne vorher Zeilen auszuwählen: die
@@ -373,14 +425,15 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | Alt+← Alt+→ | im Board: Karte eine Spalte weiter |
 | `z` | Board im Vollbild |
 | ← → Enter | in der Tabelle: Zelle wählen, bearbeiten (Esc bricht ab) |
+| `1` `2` `3` `4`, `0` | in der Matrix: die Aufgabe in einen Quadranten einordnen (erledigen, planen, abgeben, lassen) oder zurück zu „Nicht eingeordnet“ |
 | `[` | Seitenleiste: voll, schmal, weg |
 | `]` | Aufgabe über die ganze Breite |
 | `o` | springen: unscharfe Suche über Ansichten, Perspektiven und die Projekte, Ordner und Tags, die der Scope zeigt (Projekte und Ordner mit Pfad); Enter öffnet |
 | `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | zu Inbox, Forecast, Markiert, Projekte, Review, Bericht, Kalender, Einstellungen |
 | Escape | zurück |
 
-Mit einer Auswahl wirken `x`, `f`, `m`, `s`, `t`, `e` und Entf auf alle
-gewählten Aufgaben. Jede Belegung lässt sich unter „Tastatur“ ändern
+Mit einer Auswahl wirken `x`, `f`, `m`, `s`, `t`, `e`, Entf und die
+Tasten der Matrix auf alle gewählten Aufgaben. Jede Belegung lässt sich unter „Tastatur“ ändern
 (gespeichert im Konto, also bekommt sie jeder Browser; auf der
 Kommandozeile `samu settings set keys`).
 

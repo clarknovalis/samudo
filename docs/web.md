@@ -93,8 +93,8 @@ included, until you leave the perspective; nothing is saved.
 In the list each block is a section that folds; an empty one is dimmed
 and folded each time the perspective is opened. Its heading opens the
 block's perspective or view, and its rows are arranged as that
-perspective arranges them, as a list or a table (a board shows as a
-list). A block's own search is arranged as it says, and "⋯" in its
+perspective arranges them, as a list or a table (a board or a matrix
+shows as a list). A block's own search is arranged as it says, and "⋯" in its
 heading saves it as a perspective. The search field there searches
 everything. A search in the search bar can go straight into a block
 perspective with "As a block in …", or into a new one. A note block
@@ -106,7 +106,7 @@ the note in place.
 
 - A switch for **Available / Remaining / All**.
 - **Arrange**: group by project, folder, tag, state,
-  priority, date or nothing; sort by own order, due, planned, defer,
+  priority, date, [quadrant](concepts.md#eisenhower-matrix) or nothing; sort by own order, due, planned, defer,
   title, created, modified, estimate or priority, with a second key; kept
   per view in this browser.
 - Each row shows the priority as a bar, the title, a note mark, a flag
@@ -146,6 +146,47 @@ the note in place.
   completed and blockers are only shown. With the keyboard ← → choose a
   cell of the selected row, Enter opens it, Escape closes it without
   writing.
+- **Matrix** ("List | Board | Table | Matrix"; a menu on a narrow
+  screen): the [Eisenhower matrix](concepts.md#eisenhower-matrix), two by
+  two, important above and urgent on the left: "Important and urgent"
+  (do), "Important, not urgent" (schedule), "Urgent, not important"
+  (delegate) and "Neither important nor urgent" (drop). Each quadrant is
+  a small table with the task, its state as a chip, priority, due date,
+  flag and the urgent tag. A click on a head sorts that quadrant, a
+  second reverses, a third turns it off; without a sorting, tasks that
+  have left the first state of their workflow stand first. Subtasks
+  stand flat, each in its own quadrant, and "Arrange" is hidden: the
+  matrix groups and sorts by itself. A perspective keeps on the server
+  that it is a matrix; elsewhere the choice, the sorting of each quadrant
+  and the strip's width are kept in this browser.
+- **"Not sorted"** is a strip left of the matrix with the tasks that have
+  no priority: urgent ones first, then the newest, more as you scroll.
+  Its search field takes the [search language](search.md) and narrows
+  only the strip. It folds to a narrow bar with a count; drag its edge
+  for the width (a double click resets it). On a narrow screen it lies
+  folded above the matrix.
+- **Sorting into the matrix:** drag a row, or several selected ones, onto
+  a quadrant or the strip, or press `1` to `4` for a quadrant and `0` for
+  the strip. Only fields the task already has are written. The upper row
+  sets priority A unless the task is important already, the lower row C,
+  the strip takes the priority away. On the urgent side a task that is
+  not urgent yet gets the urgent tag; without one the flag, if it counts;
+  without either a small bar asks for a due date ("today", "tomorrow",
+  "this week" or a date). Leaving the urgent side takes the urgent tag
+  off, with every tag below it, and the flag if it counts; a task that
+  is urgent by its due date asks for a new one ("next week", "in a
+  month", a date or "no date"). Escape or "Cancel" there writes nothing.
+  While you drag, the head of each quadrant shows zones that say it more
+  exactly: `A | B` above and `C` below (`A` and `B | C` when only A is
+  important), "due …" or the tag on the urgent side, "change date …" or
+  "remove tag" on the other. A date makes a task urgent only within its
+  warning period, so a chosen date can leave it in another quadrant; the
+  status line then says how many did not land where you dropped them.
+  Dragging needs a mouse.
+- **"Rule"** above the matrix says what counts as important and urgent.
+  In a perspective it is a menu with the perspective's own three
+  settings, each also "as in the account"; elsewhere it opens Settings ›
+  "Matrix".
 
 ### Inspector
 
@@ -295,6 +336,10 @@ stays as text and unchanged until you replace it.
   What went off up to ten minutes before the page was opened comes once
   more, and a second tab does not repeat it. Nothing comes while no tab
   of the web UI is open.
+- **"Matrix"**: what the [Eisenhower matrix](concepts.md#eisenhower-matrix)
+  takes as important (priority "A or B" or "A only") and as urgent
+  besides a near due date: the urgent tag, and whether flagged tasks
+  count. Stored in the account, so it holds on every device.
 - **Properties** (link templates per key); **"Templates"** (templates
   and their keys); **"Keyboard"** (key bindings).
 - **"Export"**: a list as a file without selecting rows first: the
@@ -349,14 +394,15 @@ server stay English.
 | Alt+← Alt+→ | on the board: move the card a column |
 | `z` | board full screen |
 | ← → Enter | in the table: choose a cell, edit it (Escape cancels) |
+| `1` `2` `3` `4`, `0` | in the matrix: sort the task into a quadrant (do, schedule, delegate, drop), or back to "Not sorted" |
 | `[` | sidebar: full, narrow, hidden |
 | `]` | task across the full width |
 | `o` | jump: fuzzy search over the views, perspectives, projects, folders and tags the scope shows (projects and folders with their path); Enter opens |
 | `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | go to inbox, forecast, flagged, projects, review, report, calendar, settings |
 | Escape | back |
 
-With a selection, `x`, `f`, `m`, `s`, `t`, `e` and Delete act on all
-selected tasks. Every binding can be changed under "Keyboard" (stored in the
+With a selection, `x`, `f`, `m`, `s`, `t`, `e`, Delete and the keys of
+the matrix act on all selected tasks. Every binding can be changed under "Keyboard" (stored in the
 account, so every browser gets it; `samu settings set keys` on the command
 line).
 

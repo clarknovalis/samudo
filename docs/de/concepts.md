@@ -197,6 +197,31 @@ Taste ist ein Zeichen und unter den Zuständen ihres Ablaufs eindeutig.
 einträgt; sie stehen in den Listen wie andere Aufgaben, mit einem Knopf
 statt des Kreises. Siehe [Gewohnheiten](habits.md).
 
+### Eisenhower-Matrix
+
+Die Matrix ordnet Aufgaben nach Wichtigkeit und Dringlichkeit in vier
+Quadranten: erledigen (wichtig und dringend), planen (wichtig, nicht
+dringend), abgeben (dringend, nicht wichtig) und lassen (weder noch).
+Der Quadrant wird berechnet, nie gespeichert; eine Aufgabe wandert also
+von selbst auf die dringende Seite, wenn ihr Fälligkeitsdatum näher
+kommt.
+
+- **Wichtig** ist eine Aufgabe mit Priorität A oder B; C ist nicht
+  wichtig. Eine Aufgabe ohne Priorität ist noch *nicht eingeordnet*.
+  Eine Einstellung engt „wichtig“ auf A ein.
+- **Dringend** ist eine Aufgabe, die überfällig oder bald fällig ist.
+  Wer ein **Dringend-Tag** nennt (etwa `heute`), macht auch dringend,
+  was es oder ein Tag darunter trägt; und markierte Aufgaben, wenn das
+  eingeschaltet ist.
+
+Erledigte und verworfene Aufgaben stehen in keinem Quadranten. Die drei
+Einstellungen gehören zum Konto; eine Perspektive kann eigene haben, und
+was sie offen lässt, ist das des Kontos. Die
+[Web-Oberfläche](web.md#liste) zeigt die Matrix als eigene Darstellung
+und ordnet dort ein; jede Liste lässt sich nach Quadrant gruppieren, im
+Web, in der [App](android.md) und auf der
+[Kommandozeile](cli.md#scopes-perspektiven-einstellungen).
+
 ### Review
 
 Jedes Projekt kann ein Review-Intervall haben. Die Review-Ansicht listet
@@ -207,7 +232,8 @@ nächste Review ab heute.
 
 Eine Perspektive ist eine gespeicherte Suche: Wörter und Chips der
 [Suchsprache](search.md), ein Filter (verfügbar, verbleibend, alle), eine
-Gruppierung und Sortierung, und Liste oder Board. Perspektiven stehen in
+Gruppierung und Sortierung, und die Darstellung: Liste, Board, Tabelle
+oder [Matrix](#eisenhower-matrix). Perspektiven stehen in
 der Seitenleiste; die Kommandozeile zeigt eine mit
 `samu list --perspective <name>`.
 

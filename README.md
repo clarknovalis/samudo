@@ -20,7 +20,7 @@ reads as a nod to getting things done. Inside, everything is still called
 - Defer and due dates kept apart; availability is computed, never stored,
   and every view says why a task is not available.
 - Sequential and parallel projects, action groups, single-action lists,
-  workflows with states, a board.
+  workflows with states, a board, an Eisenhower matrix.
 - Reviews, perspectives (saved searches), scopes, forecast, a real
   calendar view with your appointments.
 - Quick capture in one line: `Call the tiler #Bathroom @phone d:fri ~15m`.

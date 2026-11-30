@@ -15,6 +15,11 @@ was dort fertig ist, lässt sich aus den Quellen gebaut schon nutzen.
   Zeit, mit Summen und Sortieren je Spalte. Fertig in der
   Web-Oberfläche und der Kommandozeile; die App zeigt eine solche
   Perspektive vorerst als Liste.
+- **Eisenhower-Matrix.** Eine vierte Darstellung neben Liste, Board und
+  Tabelle: vier Quadranten, berechnet aus Priorität, Fälligkeit und einem
+  gewählten Tag, mit Einordnen durch Ziehen. Fertig in der Web-Oberfläche
+  und der Kommandozeile; die App zeigt eine Matrix vorerst als Liste
+  nach Quadrant.
 
 ## Geplant
 

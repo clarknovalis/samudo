@@ -87,7 +87,13 @@ dropped leaves the bar by itself.
 - A **perspective** shows its tasks as a list, with its scope and filter
   as on the web; its chips stand under the title, to look at. Changing a
   perspective stays in the web and the [command line](cli.md). It shows
-  its emoji in the bar, without one a funnel.
+  its emoji in the bar, without one a funnel. A perspective that is a
+  [matrix](concepts.md#eisenhower-matrix) shows as a list grouped by
+  quadrant, with "Not sorted" below the four; ⇅ in the head sorts it but
+  does not regroup it. In every other list ⇅ offers "Quadrant" as a
+  grouping. What counts as important and urgent is set under Settings ›
+  "Matrix" for the account, offline too; a perspective's own rule is
+  changed in the web or the command line.
 - A **block perspective** shows its blocks one by one, as on the web:
   each with its heading and count, its tasks in its own arrangement, a
   task only in the first block that shows it. A note block shows the note

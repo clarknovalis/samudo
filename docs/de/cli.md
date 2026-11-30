@@ -140,6 +140,7 @@ samu list --search fliesen     # Wörter in Titel, Notiz oder ID, keine Chips
 samu list --query "#Bad ist:markiert fliesen"   # die ganze Suchsprache
 samu list --perspective "Kurze Anrufe"
 samu list --columns state,due,estimate,worked,prop:jira   # als Tabelle
+samu list --quadrants          # jede Aufgabe mit ihrem Quadranten der Matrix
 samu projects                  # Projekte mit ihrer Verfügbarkeit
 samu projects --stuck          # aktiv, ohne verfügbare Aufgabe
 samu projects --review         # Review fällig
@@ -163,6 +164,13 @@ Scope hat; diesen Scope wählen, um es zu sehen.
 Web-Oberfläche (`worked` ist die Zeit auf den Uhren, `remaining` Schätzung
 minus Ist; eine Aktionsgruppe zählt ihren Teilbaum); ohne Wert die
 Vorgabe-Spalten, eine Tabellen-Perspektive bringt ihre eigenen mit.
+
+`--quadrants` nennt zu jeder Aufgabe den Quadranten der
+[Eisenhower-Matrix](concepts.md#eisenhower-matrix): `do`, `schedule`,
+`delegate`, `drop` oder `unsorted`, nach den Einstellungen des Kontos;
+mit `--format json` als Feld `quadrant`. Eine Perspektive, die eine
+Matrix ist oder nach Quadrant gruppiert, zeigt ihn von selbst, mit ihren
+eigenen Einstellungen.
 
 `--format md` gibt die Aufgaben als Markdown-Aufgabenliste aus,
 `--format org` als Org-Überschriften, so wie `samu export-org` eine
@@ -388,6 +396,12 @@ samu set <id> own_scope Arbeit         # ein Ordner, Projekt oder Tag nur in Arb
 samu unset <id> own_scope              # wieder überall
 samu perspective add "Kurze Anrufe" '@telefon ~<15m'
 samu perspective view "Kurze Anrufe" table --columns state,due,estimate,worked
+samu perspective add Einordnen --matrix '#Bad'   # erscheint als Eisenhower-Matrix
+samu perspective view "Kurze Anrufe" matrix      # list, board, table oder matrix
+samu perspective arrange "Kurze Anrufe" --group quadrant
+samu perspective matrix Einordnen                # ihre eigenen Matrix-Einstellungen; leer heißt: die des Kontos
+samu perspective matrix Einordnen --important A --urgent-tag heute --flag on
+samu perspective matrix Einordnen --flag account # diese eine wieder wie im Konto; --clear alle drei
 samu perspective add Morgen --blocks :today "Kurze Anrufe | Am Schreibtisch" "@büro ist:wartet" :flagged
 samu perspective blocks Morgen                   # zeigt die Blöcke, je eine Zeile; --clear macht sie einfach
 samu perspective detach Morgen 2                 # Block 2 wird eine Kopie der Suche seiner Perspektive
@@ -396,6 +410,9 @@ samu perspective dedupe Morgen off               # eine Aufgabe in jedem Block, 
 samu settings                          # die Einstellungen des Kontos
 samu settings set remind-time 08:00
 samu settings set due-soon P3D
+samu settings set matrix-important A   # A oder B: ab welcher Priorität eine Aufgabe wichtig ist
+samu settings set matrix-urgent-tag heute   # ein Tag per Name oder Pfad, oder none
+samu settings set matrix-flag on       # eine markierte Aufgabe ist dringend
 ```
 
 ## Gewohnheiten

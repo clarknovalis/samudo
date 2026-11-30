@@ -180,6 +180,28 @@ unique among the states of its workflow.
 the lists like other tasks, with a button instead of the circle. See
 [Habits](habits.md).
 
+### Eisenhower matrix
+
+The matrix sorts tasks by importance and urgency into four quadrants:
+do (important and urgent), schedule (important, not urgent), delegate
+(urgent, not important) and drop (neither). The quadrant is computed,
+never stored, so a task moves to the urgent side by itself as its due
+date comes near.
+
+- **Important** is a task with priority A or B; C is not important. A
+  task without a priority is *not sorted* yet. A setting narrows
+  "important" to A only.
+- **Urgent** is a task that is overdue or due soon. If you name an
+  **urgent tag** (say `today`), a task that carries it or a tag below it
+  is urgent too; and flagged tasks are, if you switch that on.
+
+Completed and dropped tasks are in no quadrant. The three settings
+belong to the account; a perspective can have its own, and what it
+leaves out is the account's. The [web UI](web.md#list) shows the matrix
+as a display of its own and sorts tasks into it; every list can be
+grouped by quadrant, in the web, the [app](android.md) and the
+[command line](cli.md#scopes-perspectives-settings).
+
 ### Review
 
 Each project can have a review interval. The review view lists projects
@@ -190,7 +212,8 @@ review from today.
 
 A perspective is a saved search: words and chips of the
 [search language](search.md), a filter (available, remaining, all), a
-grouping and sorting, and list or board. Perspectives appear in the
+grouping and sorting, and how it shows: list, board, table or
+[matrix](#eisenhower-matrix). Perspectives appear in the
 sidebar; the command line shows one with `samu list --perspective <name>`.
 
 A **block perspective** shows several perspectives and the views Inbox,
