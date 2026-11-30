@@ -660,3 +660,85 @@ fn hit_children_is_a_setting() {
         None
     );
 }
+
+/// ADR 0149 §9: the matrix's settings. Important starts at A or B, the
+/// urgent tag is a live tag, the flag counts or not; none of them set is
+/// the default.
+#[test]
+fn the_matrix_has_three_settings() {
+    let (_dir, path, mut store) = store();
+    let settings = store.snapshot().unwrap().settings.clone().unwrap();
+    assert_eq!(settings.matrix_important, None);
+    assert_eq!(settings.matrix_urgent_tag, None);
+    assert!(!settings.matrix_flag);
+    let set = |field: &str, value: Value, ms: i64| Change::Set {
+        object: settings.id,
+        field: field.into(),
+        value,
+        note: None,
+        hlc: hlc(AHEAD + ms),
+    };
+    let tag = Id::new();
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &Change::Create {
+            object: tag,
+            kind: ObjectKind::Tag,
+            value: json!({
+                "id": tag.to_string(),
+                "created": "2026-11-30T08:00:00Z",
+                "modified": "2026-11-30T08:00:00Z",
+                "title": "heute",
+                "status": "active",
+                "position": 0
+            }),
+            hlc: hlc(AHEAD),
+        }
+    )));
+    for (field, bad) in [
+        ("matrix_important", json!("C")),
+        ("matrix_important", json!("D")),
+        ("matrix_urgent_tag", json!(Id::new().to_string())),
+    ] {
+        let outcome = apply_ahead(&mut store, &set(field, bad.clone(), 1));
+        assert!(rejected(&outcome), "{field} {bad}: {outcome:?}");
+    }
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set("matrix_important", json!("A"), 2)
+    )));
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set("matrix_urgent_tag", json!(tag.to_string()), 3)
+    )));
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set("matrix_flag", json!(true), 4)
+    )));
+    let now = store.snapshot().unwrap().settings.clone().unwrap();
+    assert_eq!(
+        now.matrix_important,
+        Some(samu_store::core::api::Priority::A)
+    );
+    assert_eq!(now.matrix_urgent_tag, Some(tag));
+    assert!(now.matrix_flag);
+    assert_eq!(
+        count(
+            &path,
+            "SELECT count(*) FROM settings WHERE matrix_important = 'A' \
+             AND matrix_urgent_tag IS NOT NULL AND matrix_flag = 1"
+        ),
+        1
+    );
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set("matrix_important", Value::Null, 5)
+    )));
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set("matrix_urgent_tag", Value::Null, 6)
+    )));
+    let now = store.snapshot().unwrap().settings.clone().unwrap();
+    assert_eq!(now.matrix_important, None);
+    assert_eq!(now.matrix_urgent_tag, None);
+}

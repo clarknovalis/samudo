@@ -204,6 +204,8 @@ const PERSPECTIVE: &[Column] = &[
     // ADR 0116 §1; `dedupe` as JSON, so a missing one stays the default.
     col("blocks", Ty::Json),
     col("dedupe", Ty::Json),
+    // ADR 0149 §9.
+    col("matrix", Ty::Json),
     col("position", Ty::Int),
 ];
 
@@ -238,6 +240,10 @@ const SETTINGS: &[Column] = &[
     col("keys", Ty::Json),
     col("report_worked", Ty::Text),
     col("hit_children", Ty::Text),
+    // ADR 0149 §9.
+    col("matrix_important", Ty::Text),
+    col("matrix_urgent_tag", Ty::Uuid),
+    col("matrix_flag", Ty::Bool),
 ];
 
 const CALENDAR: &[Column] = &[

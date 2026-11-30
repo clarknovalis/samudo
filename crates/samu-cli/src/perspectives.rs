@@ -624,6 +624,7 @@ pub(crate) fn run(config: &Config, format: Format, command: PerspectiveCommand) 
                 },
                 board: None,
                 table: columns.map(|columns| PerspectiveTable { columns }),
+                matrix: None,
                 blocks,
                 dedupe: true,
                 position,

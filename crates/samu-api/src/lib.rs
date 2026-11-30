@@ -77,8 +77,8 @@ pub use model::{
     Clock, Comment, Folder, FolderStatus, Habit, HabitEntry, HabitEntryStatus, HabitKind, HabitPer,
     HitChildren, InspectorLayout, InspectorPart, Link, LinkKind, NoteMode, Period, Perspective,
     PerspectiveArrange, PerspectiveBlock, PerspectiveBoard, PerspectiveFilter, PerspectiveGroup,
-    PerspectiveSort, PerspectiveTable, PerspectiveView, Priority, Project, ProjectKind,
-    ProjectStatus, Reminder, ReminderAnchor, Schedule, Scope, ScopeCapture, ScopeChip,
+    PerspectiveMatrix, PerspectiveSort, PerspectiveTable, PerspectiveView, Priority, Project,
+    ProjectKind, ProjectStatus, Reminder, ReminderAnchor, Schedule, Scope, ScopeCapture, ScopeChip,
     ScopeChipKind, ScopeColor, ScopeLayout, ScopeMode, ScopeWindow, Tag, TagStatus, Tagging, Task,
     Template, TemplateReminder, TranscriptState, Weekday,
 };

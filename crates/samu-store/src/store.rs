@@ -1961,6 +1961,14 @@ fn set(
     {
         return Ok(rejected(format!("forecast_tag: no tag {tag}")));
     }
+    // So must the tag that makes a task urgent in the matrix (ADR 0149 §3).
+    if let Object::Settings(settings) = &object
+        && field == "matrix_urgent_tag"
+        && let Some(tag) = settings.matrix_urgent_tag
+        && !head(tx, tag)?.is_some_and(|h| !h.deleted && h.kind == ObjectKind::Tag)
+    {
+        return Ok(rejected(format!("matrix_urgent_tag: no tag {tag}")));
+    }
     if let Err(reason) = check_values(&object, Some(field)) {
         return Ok(rejected(format!("{field}: {reason}")));
     }
@@ -2096,6 +2104,14 @@ fn check_values(object: &Object, field: Option<&str>) -> Result<(), Refused> {
         && settings.hit_children == Some(crate::core::api::HitChildren::Unknown)
     {
         return Err("a hit_children this server does not know".into());
+    }
+    // Important starts at A or at B (ADR 0149 §2): from C on, nothing
+    // would be unimportant.
+    if let Object::Settings(settings) = object
+        && field.is_none_or(|f| f == "matrix_important")
+        && !matrix_threshold(settings.matrix_important)
+    {
+        return Err("matrix_important is A or B".into());
     }
     // An item is one line with something on it (ADR 0141 §1). An old empty
     // one still takes a tick, a place and its deletion.
@@ -2404,7 +2420,26 @@ fn check_search(
             }
         }
     }
+    if writes("matrix")
+        && let Some(matrix) = &perspective.matrix
+    {
+        if !matrix_threshold(matrix.important) {
+            return Ok(Err("a matrix is important from A or B".into()));
+        }
+        if let Some(tag) = matrix.urgent_tag
+            && !head(tx, tag)?.is_some_and(|h| !h.deleted && h.kind == ObjectKind::Tag)
+        {
+            return Ok(Err(format!("no tag {tag}")));
+        }
+    }
     Ok(Ok(()))
+}
+
+/// Whether a matrix can start "important" at this priority (ADR 0149 §2):
+/// `A`, `B` or none for the default.
+fn matrix_threshold(priority: Option<crate::core::api::Priority>) -> bool {
+    use crate::core::api::Priority;
+    matches!(priority, None | Some(Priority::A | Priority::B))
 }
 
 /// The blocks of a block perspective (ADR 0116 §2): each shows exactly one
@@ -3351,7 +3386,8 @@ pub(crate) mod tests {
                 "0027_perspective_blocks",
                 "0028_transcript",
                 "0029_checklist",
-                "0030_hit_children"
+                "0030_hit_children",
+                "0031_matrix"
             ]
         );
         drop(store);
@@ -3401,7 +3437,8 @@ pub(crate) mod tests {
                     "0027_perspective_blocks",
                     "0028_transcript",
                     "0029_checklist",
-                    "0030_hit_children"
+                    "0030_hit_children",
+                    "0031_matrix"
                 ]
             );
             // The settings object, made on opening (ADR 0045 §4).
@@ -3415,7 +3452,7 @@ pub(crate) mod tests {
         let history: i64 = conn
             .query_row("SELECT count(*) FROM schema_history", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(history, 30);
+        assert_eq!(history, 31);
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
@@ -3529,7 +3566,8 @@ pub(crate) mod tests {
                 "0027_perspective_blocks",
                 "0028_transcript",
                 "0029_checklist",
-                "0030_hit_children"
+                "0030_hit_children",
+                "0031_matrix"
             ]
         );
         let id: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -3630,7 +3668,8 @@ pub(crate) mod tests {
                 "0027_perspective_blocks",
                 "0028_transcript",
                 "0029_checklist",
-                "0030_hit_children"
+                "0030_hit_children",
+                "0031_matrix"
             ]
         );
         let reminder: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e22".parse().unwrap();
@@ -3734,7 +3773,8 @@ pub(crate) mod tests {
                 "0027_perspective_blocks",
                 "0028_transcript",
                 "0029_checklist",
-                "0030_hit_children"
+                "0030_hit_children",
+                "0031_matrix"
             ]
         );
 
@@ -3938,7 +3978,8 @@ pub(crate) mod tests {
                 "0027_perspective_blocks",
                 "0028_transcript",
                 "0029_checklist",
-                "0030_hit_children"
+                "0030_hit_children",
+                "0031_matrix"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -4050,7 +4091,8 @@ pub(crate) mod tests {
                 "0027_perspective_blocks",
                 "0028_transcript",
                 "0029_checklist",
-                "0030_hit_children"
+                "0030_hit_children",
+                "0031_matrix"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();

@@ -1173,6 +1173,7 @@ impl<'a> Seeder<'a> {
                     PerspectiveView::List
                 },
                 board: None,
+                matrix: None,
                 table: None,
                 blocks: Vec::new(),
                 dedupe: true,

@@ -1,7 +1,7 @@
 ---
 number: 0149
 title: Eisenhower matrix – a fourth display, computed from priority, due date and a chosen tag
-status: draft
+status: accepted
 date: 2026-11-30
 adds_to: ["0037", "0056", "0061", "0064", "0090", "0115", "0143"]
 ---
@@ -47,7 +47,8 @@ person chooses.
    - is overdue or due soon, by the same rule as everywhere (the warning
      period of the task, else the setting `due_soon`), or
    - carries the **urgent tag**, one tag the person names (for example a
-     tag `today`); none by default, or
+     tag `today`), or a tag below it, as with the tag of the forecast;
+     none by default, or
    - is flagged, if the setting says the flag counts; off by default.
 4. **The quadrant is computed, never stored**, in `samu-core`, from
    priority, due date, tags and flag. The web computes it in the browser
@@ -73,8 +74,9 @@ person chooses.
      urgent tag; without one, the flag if it counts; without either, a
      small choice *today | tomorrow | this week | date…* sets the due
      date.
-   - Out of an urgent quadrant, the urgent tag goes, and the flag if it
-     counts. A task that is urgent by its due date asks for a new date,
+   - Out of an urgent quadrant, the urgent tag goes, with every tag
+     below it the task carries, and the flag if it counts. A drop sets
+     the named tag itself, never one below it. A task that is urgent by its due date asks for a new date,
      because it would jump back otherwise; cancelling leaves it where it
      was.
    - On the strip, the priority goes.
@@ -89,7 +91,8 @@ person chooses.
    flag counts. They live in the settings of the account (ADR 0037) and
    hold in every view. A perspective can carry its own
    (`matrix: { important, urgent_tag, flag }`, over `/changes`, on every
-   device), as it carries `board` and `table`. That a project shows as a
+   device), as it carries `board` and `table`; what it leaves out is the
+   account's. That a project shows as a
    matrix is remembered per browser, like the board choice (ADR 0061).
 10. **With the board.** "Arrange" (ADR 0064) gets the grouping
     *quadrant*: four groups plus "not sorted", in the list and as rows of
@@ -115,7 +118,10 @@ Not decided here, on purpose:
 ## Consequences
 
 - `samu-api`: `PerspectiveView::Matrix`, `Perspective.matrix`, the
-  grouping `quadrant`, the three settings; fixtures; a new version.
+  grouping `quadrant`, the three settings; fixtures; a new version
+  (0.1.69).
+- A migration after all, though not for the tasks: three columns for the
+  settings and one for a perspective's own.
 - `samu-core`: the quadrant of a task, beside availability, with test
   cases under `testdata/` that the web shares.
 - Web: a module `web/lib/matrix.js`, the strip, the drop zones, tests
@@ -129,4 +135,6 @@ Not decided here, on purpose:
 
 ## Changes
 
-None yet.
+- 2026-11-30: accepted. A tag below the urgent tag counts as well (§3,
+  §7); a perspective's own settings fall back to the account's one by
+  one (§9); the settings need a migration (Consequences).

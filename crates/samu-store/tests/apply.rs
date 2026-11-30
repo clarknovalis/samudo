@@ -564,6 +564,94 @@ fn a_perspective_keeps_its_table_columns() {
     }
 }
 
+/// ADR 0149 §1, §9, §10: a perspective is a matrix, groups by quadrant and
+/// keeps settings of its own: important from A or B, a live tag as the
+/// urgent one.
+#[test]
+fn a_perspective_keeps_its_matrix() {
+    let mut store = AccountStore::open_in_memory().unwrap();
+    let mut wall = 1_000;
+    let mut next = || {
+        wall += 1;
+        stamp(wall, "laptop")
+    };
+    let tag = new_tag("heute");
+    let tag_id = tag["id"].as_str().unwrap().to_owned();
+    assert!(is_applied(&create(
+        &mut store,
+        ObjectKind::Tag,
+        tag,
+        next()
+    )));
+    let id = Id::new();
+    let counts = json!({
+        "id": id.to_string(),
+        "created": "2026-11-30T08:00:00Z",
+        "modified": "2026-11-30T08:00:00Z",
+        "title": "Was zählt",
+        "position": 0,
+        "view": "matrix",
+        "arrange": {"group": "quadrant"},
+        "matrix": {"important": "A", "urgent_tag": tag_id, "flag": true}
+    });
+    assert!(is_applied(&create(
+        &mut store,
+        ObjectKind::Perspective,
+        counts,
+        next()
+    )));
+    match store.get(id).unwrap() {
+        Some(Object::Perspective(p)) => {
+            use samu_store::core::api::{PerspectiveGroup, PerspectiveView, Priority};
+            assert_eq!(p.view, PerspectiveView::Matrix);
+            assert_eq!(p.arrange.map(|a| a.group), Some(PerspectiveGroup::Quadrant));
+            let matrix = p.matrix.unwrap();
+            assert_eq!(matrix.important, Some(Priority::A));
+            assert_eq!(
+                matrix.urgent_tag.map(|t| t.to_string()),
+                Some(tag_id.clone())
+            );
+            assert_eq!(matrix.flag, Some(true));
+        }
+        other => panic!("not a perspective: {other:?}"),
+    }
+    for bad in [
+        json!({"important": "C"}),
+        json!({"important": "D"}),
+        json!({"urgent_tag": Id::new().to_string()}),
+    ] {
+        let outcome = set(&mut store, id, "matrix", bad.clone(), next());
+        assert!(is_rejected(&outcome), "{bad}: {outcome:?}");
+    }
+    // Only the threshold of its own; the rest is the account's.
+    assert!(is_applied(&set(
+        &mut store,
+        id,
+        "matrix",
+        json!({"important": "B"}),
+        next()
+    )));
+    match store.get(id).unwrap() {
+        Some(Object::Perspective(p)) => {
+            let matrix = p.matrix.unwrap();
+            assert_eq!(matrix.urgent_tag, None);
+            assert_eq!(matrix.flag, None);
+        }
+        other => panic!("not a perspective: {other:?}"),
+    }
+    assert!(is_applied(&set(
+        &mut store,
+        id,
+        "matrix",
+        Value::Null,
+        next()
+    )));
+    match store.get(id).unwrap() {
+        Some(Object::Perspective(p)) => assert_eq!(p.matrix, None),
+        other => panic!("not a perspective: {other:?}"),
+    }
+}
+
 /// ADR 0116 §1-2: a block perspective keeps its blocks and `dedupe`;
 /// a block shows one live plain perspective or a known view, never itself
 /// or another block perspective, and a perspective shown as a block gets
@@ -1181,6 +1269,7 @@ fn every_fixture_survives_the_round_trip_through_the_database() {
         (ObjectKind::Template, fixture("template/minimal.json")),
         (ObjectKind::Perspective, fixture("perspective/minimal.json")),
         (ObjectKind::Perspective, fixture("perspective/full.json")),
+        (ObjectKind::Perspective, fixture("perspective/matrix.json")),
         (ObjectKind::Task, fixture("task/by_agent.json")),
         (ObjectKind::Project, fixture("project/by_human.json")),
         (ObjectKind::Comment, fixture("comment/by_agent.json")),
@@ -3372,7 +3461,7 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
+             DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
         )
         .unwrap();
         mark("folder", &habits);
@@ -3390,7 +3479,8 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
             "0027_perspective_blocks",
             "0028_transcript",
             "0029_checklist",
-            "0030_hit_children"
+            "0030_hit_children",
+            "0031_matrix"
         ]
     );
     assert_eq!(
@@ -3469,7 +3559,7 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
+             DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
             id_of(&calendar).to_string().replace('-', "")
         ))
         .unwrap();
@@ -3483,7 +3573,8 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
             "0027_perspective_blocks",
             "0028_transcript",
             "0029_checklist",
-            "0030_hit_children"
+            "0030_hit_children",
+            "0031_matrix"
         ]
     );
     drop(store);

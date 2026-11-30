@@ -842,6 +842,18 @@ pub struct AccountSettings {
     /// (ADR 0021 §6); none = `open`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit_children: Option<HitChildren>,
+    /// Since samu-api 0.1.69: from which priority on a task is important
+    /// in the matrix (ADR 0149 §2), `A` or `B`; none = `B`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matrix_important: Option<Priority>,
+    /// Since samu-api 0.1.69: the tag that makes a task urgent in the
+    /// matrix, it or one below it (ADR 0149 §3); none = no tag does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matrix_urgent_tag: Option<Id>,
+    /// Since samu-api 0.1.69: a flagged task is urgent in the matrix
+    /// (ADR 0149 §3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub matrix_flag: bool,
 }
 
 /// How a group that is a hit starts when its children are none (ADR 0021
@@ -1005,6 +1017,10 @@ pub struct Perspective {
     /// The table's columns (ADR 0115 §7); none = the default ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<PerspectiveTable>,
+    /// Since samu-api 0.1.69: the matrix's own settings (ADR 0149 §9);
+    /// none = those of the account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matrix: Option<PerspectiveMatrix>,
     /// Since samu-api 0.1.54: the blocks of a block perspective (ADR 0116
     /// §1), changed as a whole. Not empty, the perspective shows these one
     /// below the other, and its search, filter, arrangement and
@@ -1070,6 +1086,10 @@ pub struct BlockQuery {
     pub board: Option<PerspectiveBoard>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<PerspectiveTable>,
+    /// Since samu-api 0.1.69; a matrix is shown as a list in a block, as
+    /// a board is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matrix: Option<PerspectiveMatrix>,
 }
 
 impl BlockQuery {
@@ -1085,6 +1105,7 @@ impl BlockQuery {
             view: perspective.view,
             board: perspective.board.clone(),
             table: perspective.table.clone(),
+            matrix: perspective.matrix.clone(),
         }
     }
 
@@ -1106,6 +1127,7 @@ impl BlockQuery {
             view: self.view,
             board: self.board,
             table: self.table,
+            matrix: self.matrix,
             blocks: Vec::new(),
             dedupe: true,
             position: 0,
@@ -1155,6 +1177,9 @@ pub enum PerspectiveGroup {
     Priority,
     Date,
     None,
+    /// Since samu-api 0.1.69: by the quadrant of the matrix (ADR 0149
+    /// §10); an older reader groups by project.
+    Quadrant,
     /// A value from a newer samu (ADR 0015): read as `project`, never
     /// written.
     #[serde(other)]
@@ -1182,7 +1207,7 @@ pub enum PerspectiveSort {
     Unknown,
 }
 
-/// List, board or table (ADR 0061 §1, ADR 0115 §1).
+/// List, board, table or matrix (ADR 0061 §1, ADR 0115 §1, ADR 0149 §1).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PerspectiveView {
@@ -1191,6 +1216,8 @@ pub enum PerspectiveView {
     Board,
     /// Since samu-api 0.1.53; an older reader shows a list.
     Table,
+    /// Since samu-api 0.1.69; an older reader shows a list.
+    Matrix,
     /// A value from a newer samu (ADR 0015): read as `list`, never written.
     #[serde(other)]
     Unknown,
@@ -1242,6 +1269,21 @@ pub struct PerspectiveTable {
     /// the names it does not know.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<String>,
+}
+
+/// The matrix settings a perspective holds of its own (ADR 0149 §9), each
+/// in place of the account's; a field that is none leaves the account's.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PerspectiveMatrix {
+    /// From which priority on a task is important: `A` or `B`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub important: Option<Priority>,
+    /// The tag that makes a task urgent, it or one below it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub urgent_tag: Option<Id>,
+    /// Whether a flagged task is urgent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag: Option<bool>,
 }
 
 /// Where a board's columns come from (ADR 0061 §2).

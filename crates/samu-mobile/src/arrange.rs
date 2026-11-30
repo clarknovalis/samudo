@@ -524,7 +524,9 @@ impl Samu {
                 )
             }
             // By project in its order; `hits` already stand so.
-            PerspectiveGroup::Project | PerspectiveGroup::Unknown => {
+            // By quadrant is by project here until the app knows the
+            // matrix (ADR 0149 §12).
+            PerspectiveGroup::Project | PerspectiveGroup::Quadrant | PerspectiveGroup::Unknown => {
                 let mut sections: Vec<(Option<Id>, Vec<Hit>)> = Vec::new();
                 for hit in hits {
                     match sections.last_mut() {
