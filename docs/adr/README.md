@@ -76,3 +76,4 @@ its citations in the code have no target.
 | [0146](0146-a-note-as-a-block.md) | accepted | A note as a block: a block perspective can show the note of a project or task, rendered and editable in place; `:note #Project` as its line |
 | [0147](0147-block-perspectives-in-the-app.md) | accepted | Block perspectives in the app block by block, note blocks editable in place; every group heading of the app's lists folds, kept per device |
 | [0148](0148-properties-in-quick-capture.md) | accepted | Properties in quick capture: `prop:key=value` in the line and in a template's text, merged per key |
+| [0149](0149-eisenhower-matrix.md) | draft | Eisenhower matrix: a fourth display of every view, the quadrant computed from priority, due date and a chosen urgent tag (the flag optional); a strip for tasks without priority; dropping writes existing fields |
