@@ -127,7 +127,6 @@ internal fun TaskMenu(row: TaskRow, act: (Samu.() -> Unit) -> Unit, flag: () -> 
 private fun chipText(c: EditChip): String = when (c.kind) {
     "habit" -> "Habit"
     "reminder" -> tr("Erinnerung")
-    "clock" -> tr("Zeit gebucht")
     "note" -> tr("Notiz +")
     else -> Words.chip(Chip(c.kind, c.value, emptyList()))
 }

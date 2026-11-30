@@ -80,6 +80,8 @@ import de.samudo.app.mobile.Span
 import de.samudo.app.mobile.Day
 import de.samudo.app.mobile.MobileException
 import de.samudo.app.mobile.ClockRow
+import de.samudo.app.mobile.EditPreview
+import de.samudo.app.mobile.WarningRow
 import de.samudo.app.mobile.ReminderRow
 import de.samudo.app.mobile.RunningClock
 import de.samudo.app.mobile.Samu
@@ -815,6 +817,57 @@ private fun ClockPart(id: String, row: TaskRow, estimate: String?, tick: Int, ac
         }
     }
     if (clocks.size > 5) Text(tr("und {n} ältere", "n" to clocks.size - 5), color = t.muted, fontSize = 12.sp)
+    BookField(id, act)
+}
+
+/**
+ * Booking time afterwards (ADR 0081 §4): one line in the syntax of `z:`
+ * ("gestern 2h", "14-15:30"), the clocks it would make as chips, saved
+ * offline through the outbox like the edit dialog's line.
+ */
+@Composable
+private fun BookField(id: String, act: (Samu.() -> Unit) -> Unit) {
+    val context = LocalContext.current
+    val t = LocalTokens.current
+    var text by remember(id) { mutableStateOf("") }
+    var preview by remember(id) { mutableStateOf<EditPreview?>(null) }
+    LaunchedEffect(text, id) {
+        preview = if (text.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { Store.get(context).editPreview(id, "z:" + text.trim()) }.getOrNull()
+        }
+    }
+    val booked = preview?.added.orEmpty().filter { it.kind == "clock" }
+    val ready = booked.isNotEmpty() && preview?.warnings.isNullOrEmpty()
+    val book = {
+        if (ready) {
+            val line = "z:" + text.trim()
+            act { editSave(id, "", emptyList(), line) }
+            text = ""
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it }, singleLine = true,
+            placeholder = { Text(tr("Nachbuchen: gestern 2h, 14-15:30"), fontSize = 13.sp) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { book() }),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { book() }, enabled = ready) { Text(tr("Buchen")) }
+    }
+    booked.forEach { Text(Words.booked(it.value), color = t.fg, fontSize = 13.sp) }
+    preview?.warnings.orEmpty().map(::bookWarning).filter { it.isNotEmpty() }.forEach { Text(it, color = t.overdue, fontSize = 12.sp) }
+}
+
+/** A warning of the "Book" field in its own words: there is no title here for text to stay in. */
+private fun bookWarning(w: WarningRow): String {
+    val said = w.text.removePrefix("z:")
+    return when (w.code) {
+        "unknown_clock" -> tr("„{text}“: keine Zeit, die ich buchen kann (gestern 2h, 14-15:30)", "text" to said)
+        "free_text" -> if (w.text.startsWith("z:")) "" else tr("„{text}“: gehört nicht zur Zeit", "text" to said)
+        "clock_in_future" -> tr("„{text}“: endet in der Zukunft; wird nicht gebucht", "text" to said)
+        else -> Words.warning(w)
+    }
 }
 
 /**

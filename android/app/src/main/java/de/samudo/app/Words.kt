@@ -172,7 +172,37 @@ object Words {
         "repeat" -> tr("Wiederholung: {value}", "value" to chip.value)
         "note" -> tr("Notiz")
         "property" -> "Property: ${chip.value}"
+        "clock" -> booked(chip.value)
+        "completed" -> completed(chip.value)
         else -> chip.value
+    }
+
+    /** "heute", "gestern" or the day, in the phone's zone. */
+    private fun dayWord(date: LocalDate): String {
+        val today = LocalDate.now()
+        return when (date) {
+            today -> tr("heute")
+            today.minusDays(1) -> tr("gestern")
+            else -> day(date.toString())
+        }
+    }
+
+    private fun hhmm(at: java.time.ZonedDateTime) = "%02d:%02d".format(at.hour, at.minute)
+
+    /** A booked clock's chip from its `start/end` (ADR 0081 §3): "⏱ gestern 14:00–16:00 · 2:00". */
+    fun booked(interval: String): String {
+        val parts = interval.split('/')
+        val start = runCatching { Instant.parse(parts[0]) }.getOrNull() ?: return interval
+        val end = runCatching { Instant.parse(parts.getOrNull(1)) }.getOrNull() ?: return interval
+        val from = start.atZone(ZoneId.systemDefault())
+        val to = end.atZone(ZoneId.systemDefault())
+        return "⏱ ${dayWord(from.toLocalDate())} ${hhmm(from)}–${hhmm(to)} · ${length(end.epochSecond - start.epochSecond)}"
+    }
+
+    /** When `x:` completes, as a chip: "✓ erledigt gestern 16:00". */
+    fun completed(at: String): String {
+        val moment = runCatching { Instant.parse(at) }.getOrNull()?.atZone(ZoneId.systemDefault()) ?: return at
+        return "✓ " + tr("erledigt") + " ${dayWord(moment.toLocalDate())} ${hhmm(moment)}"
     }
 
     /** "PT1H30M" → "1 h 30 min". */
@@ -190,6 +220,8 @@ object Words {
         w.code.startsWith("twice") -> tr("„{text}“: doppelt; bleibt im Titel", "text" to w.text)
         w.code == "unknown_project" -> tr("#{text}: kein oder kein eindeutiges Projekt; geht in die Inbox", "text" to w.text)
         w.code == "unknown_tag" -> tr("@{text}: mehrdeutig oder neu unter einem Ablauf; bleibt im Titel", "text" to w.text)
+        w.code == "unknown_clock" -> tr("„{text}“: keine Zeit, die ich buchen kann (gestern 2h, 14-15:30); bleibt im Titel", "text" to w.text)
+        w.code == "clock_in_future" -> tr("„{text}“: endet in der Zukunft; wird nicht gebucht", "text" to w.text)
         w.code == "unknown_property" -> tr("„{text}“: keine Property, die ich setzen kann (prop:key=wert, Key klein); bleibt im Titel", "text" to w.text)
         else -> w.text
     }
