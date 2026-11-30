@@ -1,0 +1,147 @@
+---
+number: 0150
+title: Drawings – an optional editor in a frame, the drawing as an attachment, a picture in the note
+status: draft
+date: 2026-12-01
+adds_to: ["0025", "0039", "0058"]
+---
+
+# 0150 – Drawings
+
+## Context
+
+A sketch says some things faster than a paragraph: a floor plan, a
+sequence, a layout. The wish is to draw inside samudo and to see the
+drawing where the text is.
+
+The sibling project catastr has decided the same for its notes. Its
+editor is Excalidraw (MIT), not built into the product but served as a
+static page of its own, `drawframe`, that a host opens in a frame and
+talks to with `postMessage`. A drawing is a file `.excalidraw.svg`: an
+SVG that every viewer shows as a picture and that carries its scene, so
+the editor can open it again. Fonts are inside the file, the background
+is white, and a drawing without a raster image is around 9 KB.
+
+What samudo has:
+
+- An attachment is a file on a task, a project or a comment (0039 §5).
+  The file is a blob named by its SHA-256 and never changes; of an
+  attachment only `name` can be set.
+- The web UI shows an attachment of type `image/…` as a picture. A blob
+  goes out with `sandbox` in its policy, which an `<img>` and a `fetch`
+  do not mind.
+- The web UI has no dependency and no build step, and its
+  Content-Security-Policy is a constant: `default-src 'none'`, no
+  `frame-src`.
+- A rendered note never loads an image; it shows a link (0058 §3).
+- There is one precedent for a function that not every installation
+  wants: the transcript service (0140). One setting at the server turns
+  it on, `GET /session` says whether it is there, and a client offers it
+  only then.
+
+Not everyone who hosts samudo wants drawings, and nobody should get a
+megabyte-sized editor, a build step or an address of somebody else's
+server because of them.
+
+## Decision
+
+1. **An optional editor, configured at the server.** One setting,
+   `SAMU_DRAW_EDITOR` (`--draw-editor`): the address of a page that
+   speaks the protocol of §4. It must be an `http` or `https` address
+   with a host; anything else and the server does not start. There is no
+   default. Without it nothing changes: no button, no frame, the policy
+   as it is today.
+2. **`GET /session` carries `draw_editor`**, the address, absent without
+   the setting. A client offers drawing only then. `samu session` shows
+   it. A new version of `samu-api` with a fixture.
+3. **The policy allows the frame only when there is an editor.** With
+   the setting, the web UI's Content-Security-Policy gains
+   `frame-src <origin of the editor>`; without it, it stays without
+   `frame-src`. The policy is built once at start and no longer a
+   constant. An editor at the server's own origin is refused by the web
+   UI: the frame would then share its cookies.
+4. **The protocol is version 1 of `drawframe`**, unchanged: `ready`,
+   `load`, `loaded`, `save`, `saved`, `close`. The host reads and writes
+   the file; the editor never sees a token, stores nothing and talks to
+   no server but its own. The frame gets
+   `sandbox="allow-scripts allow-same-origin"`; messages are taken only
+   from the frame's own window at the editor's origin and sent only
+   there. Any page that speaks this protocol can be the editor.
+5. **A drawing is an attachment** whose name ends in `.excalidraw.svg`,
+   with the type `image/svg+xml`. It is shown as a picture like any
+   image attachment, also where there is no editor, and in the dark
+   theme inverted (the file stays white).
+6. **Saving puts a new file under the same attachment.** For an
+   attachment whose name ends in `.excalidraw.svg`, `blob` becomes a
+   field that `set` may change, to a blob that is already there; the
+   server sets `size` from the file. Every other attachment keeps its
+   file as before (0039 §5). The rule that only a session of the kind
+   that wrote an attachment changes it stays. The limits for blobs
+   apply.
+7. **Two writers: the later one wins, but is asked first.** There are no
+   versions of an attachment. Before a save the web UI compares the
+   attachment's `blob` with the one it loaded; if someone else saved in
+   between, it answers the editor with `saved { ok: false, conflict }`
+   and offers to overwrite or to keep this drawing as a second
+   attachment. Without that question last-writer-wins on `blob` holds,
+   as on every field.
+8. **Web, first stage: the attachment.** With an editor: "Drawing" beside
+   the upload of a task or project opens an empty frame, and the first
+   save uploads the file and creates the attachment, named after the
+   task; "Edit drawing" at a drawing opens it. The frame stays open
+   after a save. The module follows catastr's `draw.js`; nothing of
+   Excalidraw comes into the repository or the binary.
+9. **Second stage: the picture in the note.** A link or image in a note
+   or comment whose target is `samu:<id>` of an image attachment is
+   shown as that picture: `![](samu:<id>)` in Markdown, `[[samu:<id>]]`
+   in Org. The tree carries the attachment as `object` (0077); the
+   client takes the file from the attachment as it knows it, so a saved
+   drawing shows without rendering the text again. Every other image
+   stays a link (0058 §3): nothing is loaded from outside. In the note's
+   editor, a button and Alt+Z create a drawing on the task and put the
+   link where the cursor was. A new version of `samu-api`.
+10. **App: shows, does not draw.** A drawing is a picture among the
+    attachments, and from the second stage in the note.
+11. **CLI.** `samu attach` takes a drawing as it takes any file.
+    `samu attach --replace <attachment> <file>` puts a new file under a
+    drawing (§6), so the change is not only in the web UI.
+12. **Where the editor comes from.** `drawframe` is published as its own
+    repository under MIT, apart from samudo: a static page, built once,
+    served by any web server. The documentation says how to serve it and
+    which setting names it. samudo ships no editor and names no public
+    instance: a drawing leaves the browser only for an address the
+    operator chose.
+
+## Consequences
+
+- A build without the setting behaves exactly as before; the feature
+  costs a self-hoster nothing but the lines in the binary.
+- `samu-api`: `SessionInfo.draw_editor` and a fixture in the first
+  stage; the attachment in a rendered tree in the second.
+- No migration: `blob` and `size` are columns already.
+- A replaced file stays in the blob store with nothing pointing at it.
+  Cleaning up orphaned blobs is still open (0039 §8), and drawings make
+  it more pressing, though each is small.
+- The editor is a second origin that runs script beside the web UI, in a
+  frame that can read nothing of samudo. Whoever serves the editor can
+  see what is drawn; that is why the operator names it.
+- Without a connection to the editor there is no drawing, only looking.
+- An older client that gets a change of `blob` for an attachment has to
+  take it. To be checked on the replica and in the app before the first
+  drawing is saved.
+
+## Open
+
+- **The replica on a computer** serves the web UI too and answers
+  `/session` itself. Proposal: it passes on the server's `draw_editor`
+  and builds its policy from it; while it has not heard from the server,
+  no drawing.
+- **§7:** whether the question before overwriting is worth its code, or
+  plain last-writer-wins is enough for one person on a few devices.
+- **§9:** the link by id, as proposed, survives renaming but is not
+  readable in the text; a link by file name would be readable but needs
+  the owner to resolve and breaks on renaming.
+- **§6:** only drawings get a changeable file, as proposed, or every
+  attachment.
+
+## Changes
