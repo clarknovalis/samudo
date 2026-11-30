@@ -1451,3 +1451,74 @@ body[data-demo="on"] #gate { min-height: calc(100vh - var(--demo-h, 0px)); }
 .cl-tool:hover { color: var(--fg); }
 .cl-all { margin-top: 6px; background: none; border: 0; padding: 0; font-size: 12px; color: var(--muted); cursor: pointer; }
 .cl-all:hover { color: var(--fg); }
+
+/* Matrix (ADR 0149): two by two, important above and urgent on the left;
+   left of it the strip of what has no priority yet. The quadrants and the
+   strip scroll, never the middle. */
+.view-menu { display: none; }
+#middle.matrixed { display: flex; flex-direction: column; overflow: hidden; }
+#middle.matrixed #list { flex: 1; min-height: 0; }
+.matrix { display: flex; height: 100%; padding-top: 8px; box-sizing: border-box; }
+#list .matrix section { margin-top: 0; }
+.matrix-strip { flex: none; width: var(--strip, 280px); min-width: 0; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--pane); }
+.matrix-strip .strip-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.matrix-strip .strip-head h3 { margin: 0; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.matrix-strip .strip-head .count { margin-left: auto; font-size: 12px; }
+.matrix-strip .fold { width: 18px; flex: none; border: 0; background: none; padding: 0; color: var(--muted); }
+.matrix-strip.folded { width: 2.2rem; margin-right: 8px; }
+.matrix-strip.folded .strip-head { flex-direction: column; align-items: center; border-bottom: 0; padding: 8px 0; gap: 10px; }
+.matrix-strip.folded .strip-head h3 { writing-mode: vertical-rl; }
+.matrix-strip.folded .strip-head .count { margin-left: 0; }
+.matrix-strip .strip-search { margin: 8px; min-width: 0; }
+.matrix-strip .strip-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
+.matrix-strip .row { margin: 0; padding: 6px 4px; gap: 8px; flex-wrap: wrap; min-height: 0; }
+.matrix-strip .row .lines { flex: 1 1 8rem; min-width: 0; }
+.matrix-strip .row .meta { flex: 0 1 auto; }
+.matrix-strip .strip-more { display: block; margin: 8px auto 0; }
+.matrix .row .fold, .matrix .trow .fold { display: none; }
+.matrix-resizer { flex: none; }
+.matrix-grid { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.matrix .axis { font-size: 12px; color: var(--muted); text-align: center; text-transform: uppercase; letter-spacing: .04em; }
+.matrix .axis-urgent { grid-area: 1 / 2; }
+.matrix .axis-calm { grid-area: 1 / 3; }
+.matrix .axis-important { grid-area: 2 / 1; writing-mode: vertical-rl; transform: rotate(180deg); }
+.matrix .axis-minor { grid-area: 3 / 1; writing-mode: vertical-rl; transform: rotate(180deg); }
+.quadrant { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-top: 3px solid var(--faint); border-radius: 8px; background: var(--pane); }
+.quadrant.q-do { grid-area: 2 / 2; border-top-color: var(--red-dot); }
+.quadrant.q-schedule { grid-area: 2 / 3; border-top-color: var(--accent); }
+.quadrant.q-delegate { grid-area: 3 / 2; border-top-color: var(--orange-dot); }
+.quadrant.q-drop { grid-area: 3 / 3; }
+.quadrant .q-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.quadrant .q-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.quadrant .q-head .q-verb { font-size: 12px; color: var(--muted); }
+.quadrant .q-head .count { margin-left: auto; font-size: 12px; }
+.quadrant .q-scroll { flex: 1; min-height: 0; overflow: auto; }
+.quadrant .q-scroll > .empty { margin: 10px; }
+.q-table thead th { position: sticky; top: 0; z-index: 1; background: var(--pane); }
+.q-table { font-size: 13px; }
+.q-table th, .q-table td { padding: 4px 6px; }
+.q-table td.title-cell { min-width: 6rem; padding-left: 8px; }
+/* The priority has its column here. */
+.q-table .prio-bar { display: none; }
+.q-table .lead { gap: 8px; }
+.q-table .q-text { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.q-table .q-text .lines { flex: 0 1 auto; }
+.q-table .q-priority, .q-table .q-flag { text-align: center; width: 1%; }
+.q-table .q-due, .q-table .q-tag { width: 1%; }
+.matrix-menu { width: min(22rem, calc(100vw - 32px)); }
+.matrix-menu label { justify-content: space-between; }
+.matrix-menu select { max-width: 13rem; }
+@media (max-width: 800px) {
+  .order .view-switch { display: none; }
+  .view-menu { display: inline-block; }
+  #middle.matrixed { display: block; overflow: visible; }
+  .matrix { flex-direction: column; height: auto; gap: 8px; }
+  .matrix-strip, .matrix-strip.folded { width: auto; margin-right: 0; }
+  .matrix-strip.folded .strip-head { flex-direction: row; align-items: baseline; padding: 6px 8px; gap: 8px; }
+  .matrix-strip.folded .strip-head h3 { writing-mode: horizontal-tb; }
+  .matrix-strip.folded .strip-head .count { margin-left: auto; }
+  .matrix-strip .strip-scroll { max-height: 60vh; }
+  .matrix-grid { display: flex; flex-direction: column; }
+  .matrix .axis { display: none; }
+  .quadrant .q-scroll { overflow-x: auto; overflow-y: visible; }
+}

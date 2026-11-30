@@ -373,6 +373,11 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/matrixview.js",
+        include_str!("../../../web/lib/matrixview.js"),
+        JS,
+    ),
+    (
         "lib/tabledata.js",
         include_str!("../../../web/lib/tabledata.js"),
         JS,

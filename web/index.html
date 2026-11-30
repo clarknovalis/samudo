@@ -149,10 +149,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             <button type="button" data-view="list">Liste</button>
             <button type="button" data-view="board">Board</button>
             <button type="button" data-view="table">Tabelle</button>
+            <button type="button" data-view="matrix">Matrix</button>
           </div>
+          <select id="view-menu" class="view-menu" aria-label="Darstellung">
+            <option value="list">Liste</option>
+            <option value="board">Board</option>
+            <option value="table">Tabelle</option>
+            <option value="matrix">Matrix</option>
+          </select>
           <button type="button" id="board-columns" aria-expanded="false" aria-controls="board-menu" hidden>Spalten</button>
           <button type="button" id="board-full" aria-pressed="false" aria-label="Vollbild" title="Board im Vollbild (z)" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
           <button type="button" id="table-columns" aria-expanded="false" aria-controls="table-menu" hidden>Spalten</button>
+          <button type="button" id="matrix-rule" aria-expanded="false" aria-controls="matrix-menu" title="Was als wichtig und dringend gilt (ADR 0149)" hidden>Regel</button>
+          <div id="matrix-menu" class="board-menu matrix-menu" role="dialog" aria-label="Regel der Matrix" hidden></div>
           <div id="board-menu" class="board-menu" hidden></div>
           <div id="table-menu" class="board-menu table-menu" role="dialog" aria-label="Spalten der Tabelle" hidden></div>
           <div id="order-menu" class="board-menu order-menu" role="dialog" aria-label="Anordnen" hidden></div>

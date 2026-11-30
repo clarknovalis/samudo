@@ -14,7 +14,7 @@ import { $, el, replace } from "./dom.js";
 import { openObject } from "./address.js";
 import { noteEditor } from "./noteedit.js";
 import { calendarView } from "./calendar.js";
-import { setDone, toggleSequential } from "./detail.js";
+import { setDone, statesOf, toggleSequential } from "./detail.js";
 import { progress } from "./checklist.js";
 import { closeTableMenu, drawTable, drawTables, renderTableMenu, tableMenuOpen, toggleTableMenu } from "./table.js";
 import { assemble, blockFolded, isBlocks, passes } from "./blocks.js";
@@ -22,12 +22,14 @@ import { openBlocks } from "./blockdialog.js";
 import { queryWords } from "./blocklines.js";
 import { columnsOf } from "./tabledata.js";
 import { QUADRANTS, quadrantOf, ruleOf } from "./matrix.js";
+import { closeMatrixMenu, drawMatrix, matrixMenuOpen, renderMatrixMenu, toggleMatrixMenu } from "./matrixview.js";
 import { habitControl, habitOf } from "./habits.js";
 import { reportView } from "./report.js";
 import { asksForClosed, asksForWaiting, chipText, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
 import { rowDrop } from "./reorder.js";
 import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectives, searchOf } from "./perspectives.js";
 import { forecastDay, inView, reviewProjects, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
+import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
 import { addDays, dueText, pathOf, shortDay, tagPath, today } from "./words.js";
 import { fieldParts } from "./rowfields.js";
@@ -413,7 +415,7 @@ const orderKey = () =>
 // grouped by project, so each project draws its tree.
 export function ownOrder() {
   const chosen = chosenOrder();
-  return !asBoard() && chosen.sort === "position" && !chosen.desc && chosen.group === "project";
+  return !asBoard() && !asMatrix() && chosen.sort === "position" && !chosen.desc && chosen.group === "project";
 }
 
 // What a view arranges by when nothing is chosen (ADR 0042 §5, §6).
@@ -742,6 +744,10 @@ const asBoard = () => boardable() && chosenOrder().view === "board";
 // The table goes where the board goes (ADR 0115 §1).
 const asTable = () => boardable() && chosenOrder().view === "table";
 
+// The matrix as well (ADR 0149 §1); a block perspective draws its blocks
+// as lists and tables.
+const asMatrix = () => boardable() && !blocksShown() && chosenOrder().view === "matrix";
+
 // The columns of the table here: a perspective's on the server, else this
 // browser's for the view (§7).
 const tableColumns = (chosen) => columnsOf(chosen.table);
@@ -872,21 +878,32 @@ function renderOrder() {
   // A block perspective is arranged block by block (ADR 0116 §5).
   box.hidden = ["stuck", "review", "forecast", "calendar", "time"].includes(shown().kind) || Boolean(blocksShown());
   if (box.hidden) {
-    $("middle").classList.remove("boarded", "tabled");
+    $("middle").classList.remove("boarded", "tabled", "matrixed");
     return;
   }
   const chosen = chosenOrder();
   const board = asBoard();
   const table = asTable();
+  const matrix = asMatrix();
+  // The quadrants group and each sorts on its own (ADR 0149 §5): the
+  // matrix has nothing to arrange.
+  if (matrix && orderMenuOpen) orderMenuOpen = false;
+  $("order-button").hidden = matrix;
   renderOrderMenu(chosen, board);
+  const view = board ? "board" : table ? "table" : matrix ? "matrix" : "list";
   for (const button of document.querySelectorAll("#view-switch button")) {
-    const on = button.dataset.view === (board ? "board" : table ? "table" : "list");
+    const on = button.dataset.view === view;
     button.classList.toggle("current", on);
     button.setAttribute("aria-pressed", String(on));
   }
   $("view-switch").hidden = !boardable();
+  // The same choice as a menu, which a narrow screen shows instead (§1).
+  $("view-menu").hidden = !boardable();
+  $("view-menu").value = view;
   $("middle").classList.toggle("boarded", board);
   $("middle").classList.toggle("tabled", table);
+  $("middle").classList.toggle("matrixed", matrix);
+  renderMatrixMenu(matrix, shown().kind === "perspective" ? perspective() : null);
   renderBoardMenu(board ? chosen : { ...chosen, view: "list" }, orderKey(), shown());
   renderTableMenu(table, tableColumns(chosen), (columns) => chooseOrder(orderKey(), { table: { columns } }));
 }
@@ -933,6 +950,34 @@ export function wireOrder() {
   for (const button of document.querySelectorAll("#view-switch button")) {
     button.addEventListener("click", () => chooseOrder(orderKey(), { view: button.dataset.view }));
   }
+  $("view-menu").addEventListener("change", (event) => chooseOrder(orderKey(), { view: event.target.value }));
+  // The rule of the matrix (ADR 0149 §9): a perspective's own in a menu
+  // here, the account's in the settings.
+  $("matrix-rule").addEventListener("click", () => {
+    if (shown().kind !== "perspective") {
+      openSettings(null, "matrix");
+      return;
+    }
+    if (!matrixMenuOpen()) {
+      setOrderMenu(false);
+      closeRowMenu();
+    }
+    toggleMatrixMenu();
+  });
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (!matrixMenuOpen() || event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeMatrixMenu();
+      $("matrix-rule").focus();
+    },
+    true,
+  );
+  document.addEventListener("mousedown", (event) => {
+    if (matrixMenuOpen() && !event.target.closest("#matrix-menu, #matrix-rule")) closeMatrixMenu();
+  });
   $("board-columns").addEventListener("click", () => {
     setOrderMenu(false);
     toggleBoardMenu();
@@ -949,6 +994,7 @@ export function wireOrder() {
       setOrderMenu(false);
       closeBoardMenu();
       closeTableMenu();
+      closeMatrixMenu();
     }
     toggleRowMenu();
   });
@@ -1066,6 +1112,10 @@ function drawList() {
   }
   if (asTable()) {
     drawTable($("list"), tableContext(statuses, chosen, compare));
+    return;
+  }
+  if (asMatrix()) {
+    drawMatrix($("list"), matrixContext());
     return;
   }
   const sections = groups(statuses, chosen.group).map(([key, heading, list, subtitle]) => section(heading, list, compare, subtitle, key));
@@ -1265,6 +1315,27 @@ function boardContext(chosen, compare) {
       node.classList.add("card");
       return node;
     },
+    visit: (id) => {
+      if (!order.includes(id)) order.push(id);
+    },
+  };
+}
+
+// What the matrix needs of the list (ADR 0149 §5, §6): the open tasks of
+// the view through its filter, each on its own, and the rule of the view.
+function matrixContext() {
+  place = "full";
+  return {
+    key: orderKey(),
+    rule: ruleOf(state.accountSettings, ownMatrix(), state.tags),
+    statuses: flat(state.statuses.filter((s) => inView(s) && (!filtered() || matches(s)))),
+    titles: QUADRANT_TITLES,
+    lead,
+    lines,
+    rowClick,
+    // What is being worked on: in a state, and not the first of its
+    // workflow.
+    working: (s) => Boolean(s.state) && statesOf(s)[0]?.id !== s.state,
     visit: (id) => {
       if (!order.includes(id)) order.push(id);
     },
