@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.samudo.app.mobile.CalendarRow
 import de.samudo.app.mobile.ForecastSettings
+import de.samudo.app.mobile.MatrixSettings
 import de.samudo.app.mobile.MemberRow
 import de.samudo.app.mobile.Samu
 import de.samudo.app.mobile.ScopeCaptureRow
@@ -208,6 +209,7 @@ fun SettingsScreen(tick: Int, changed: () -> Unit, start: String? = null, back: 
         "places", "tags" -> PlacesScreen(section!!, tick, changed, if (section == "places") start else null) { section = null }
         "bar" -> BarSection(tick, changed) { section = null }
         "forecast" -> ForecastSection(tick, changed) { section = null }
+        "matrix" -> MatrixSection(tick, changed) { section = null }
         "lists" -> ListsSection(tick, changed) { section = null }
         "calendars" -> CalendarsSection(tick, changed) { section = null }
         "reminders" -> RemindersSection { section = null }
@@ -224,6 +226,7 @@ fun SettingsScreen(tick: Int, changed: () -> Unit, start: String? = null, back: 
                     Triple("places", tr("Projekte und Ordner"), tr("Anlegen, umbenennen, verschieben, Art und Status")),
                     Triple("tags", "Tags", tr("Anlegen, umbenennen, verschieben")),
                     Triple("forecast", "Forecast", tr("Tage, Markiert, Zurückgestelltes, Forecast-Tag")),
+                    Triple("matrix", "Matrix", tr("Was wichtig und was dringend ist")),
                     Triple("lists", tr("Listen"), tr("Unteraufgaben einer Gruppe, die ein Treffer ist")),
                     Triple("calendars", tr("Kalender"), tr("Ein/aus, Name, Farbe, jetzt abrufen")),
                     Triple("reminders", tr("Erinnerungen"), tr("An Termine erinnern, nur auf diesem Gerät")),
@@ -385,6 +388,82 @@ private fun ForecastSection(tick: Int, changed: () -> Unit, back: () -> Unit) {
                 }
             }
         }
+        item { Spacer(Modifier.heightIn(min = 96.dp)) }
+    }
+}
+
+/**
+ * What the Eisenhower matrix takes as important and urgent (ADR 0149 §9):
+ * the account's settings, the same on every device; changed through the
+ * outbox, offline too. A perspective's own are set in the web or the CLI.
+ */
+@Composable
+private fun MatrixSection(tick: Int, changed: () -> Unit, back: () -> Unit) {
+    val context = LocalContext.current
+    val t = LocalTokens.current
+    val act = rememberAct(changed)
+    var settings by remember { mutableStateOf<MatrixSettings?>(null) }
+    var tags by remember { mutableStateOf<List<MemberRow>>(emptyList()) }
+    var pickTag by remember { mutableStateOf(false) }
+    LaunchedEffect(tick) {
+        withContext(Dispatchers.IO) {
+            val samu = Store.get(context)
+            settings = runCatching { samu.matrixSettings() }.getOrNull()
+            // The tags as the scope settings list them, any scope will do.
+            tags = runCatching {
+                samu.scopes().firstOrNull()?.let { s -> samu.scopeMembers(s.id).filter { it.kind == "tag" } }
+            }.getOrNull() ?: emptyList()
+        }
+    }
+    val s = settings
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item { TextButton(onClick = back) { Text(tr("‹ Einstellungen")) } }
+        if (s == null || !s.known) {
+            item { Text(tr("Die Einstellungen kommen mit dem nächsten Sync."), color = t.muted) }
+            return@LazyColumn
+        }
+        item {
+            Heading(tr("WICHTIG"))
+            Text(tr("Wichtig ist eine Aufgabe mit Priorität"), color = t.muted, fontSize = 12.sp)
+        }
+        listOf("B" to tr("A oder B"), "A" to tr("nur A")).forEach { (value, text) ->
+            item(key = "important-$value") {
+                Row(
+                    Modifier.fillMaxWidth().clickable { act { setMatrixSetting("important", value) } },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = s.important == value, onClick = { act { setMatrixSetting("important", value) } })
+                    Text(text, color = t.fg, fontSize = 14.sp)
+                }
+            }
+        }
+        item {
+            Heading(tr("DRINGEND"))
+            Text(tr("Dringend ist, was überfällig oder bald fällig ist, und dazu:"), color = t.muted, fontSize = 12.sp)
+            Box {
+                TextButton(onClick = { pickTag = true }) { Text(tr("Dringend-Tag: ") + (s.urgentTagPath ?: tr("keiner"))) }
+                DropdownMenu(expanded = pickTag, onDismissRequest = { pickTag = false }) {
+                    DropdownMenuItem(text = { Text(tr("keiner")) }, onClick = { pickTag = false; act { setMatrixSetting("urgent_tag", "") } })
+                    tags.forEach { tag ->
+                        DropdownMenuItem(
+                            text = { Text("  ".repeat(tag.depth.toInt()) + tag.title) },
+                            onClick = { pickTag = false; act { setMatrixSetting("urgent_tag", tag.id) } },
+                        )
+                    }
+                }
+            }
+            Text(tr("Seine Aufgaben, und die der Tags darunter, sind dringend."), color = t.muted, fontSize = 12.sp)
+        }
+        item(key = "flag") {
+            Row(
+                Modifier.fillMaxWidth().clickable { act { setMatrixSetting("flag", if (s.flag) "off" else "on") } },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = s.flag, onCheckedChange = { now -> act { setMatrixSetting("flag", if (now) "on" else "off") } })
+                Text(tr("Markierte Aufgaben sind dringend"), color = t.fg, fontSize = 14.sp)
+            }
+        }
+        item { Text(tr("Gilt für das Konto, auf allen Geräten."), color = t.muted, fontSize = 12.sp) }
         item { Spacer(Modifier.heightIn(min = 96.dp)) }
     }
 }

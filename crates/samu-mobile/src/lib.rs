@@ -419,6 +419,21 @@ pub struct ForecastSettings {
     pub events: bool,
 }
 
+/// The account's matrix settings (ADR 0149 §9), for the settings screen.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct MatrixSettings {
+    /// The settings object has come from the server; until then these are
+    /// the defaults and cannot be changed.
+    pub known: bool,
+    /// From which priority on a task is important: `A` or `B`.
+    pub important: String,
+    /// The tag that makes a task urgent, it or one below it.
+    pub urgent_tag: Option<String>,
+    pub urgent_tag_path: Option<String>,
+    /// A flagged task is urgent.
+    pub flag: bool,
+}
+
 /// A tag to filter by, with the open tasks it would show.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct TagChip {
@@ -2207,6 +2222,59 @@ impl Samu {
                 return Err(input("the settings come with the next sync"));
             };
             if field == "forecast_tag"
+                && let Some(tag) = json.as_str()
+                && !objects.tags.iter().any(|t| t.id.to_string() == tag)
+            {
+                return Err(input(format!("no tag {tag}")));
+            }
+            Ok(vec![Change::Set {
+                object: settings.id,
+                field: field.into(),
+                value: json.clone(),
+                note: None,
+                hlc: stamp(),
+            }])
+        })
+    }
+
+    /// The account's matrix settings (ADR 0149 §9).
+    pub fn matrix_settings(&self) -> Result<MatrixSettings, MobileError> {
+        let cache = self.cache()?;
+        let (objects, _) = Self::view(&cache)?;
+        let names = Names::new(&objects);
+        let settings = objects.settings.as_ref();
+        let tag = settings.and_then(|s| s.matrix_urgent_tag);
+        Ok(MatrixSettings {
+            known: settings.is_some(),
+            important: match settings.and_then(|s| s.matrix_important) {
+                Some(samu_api::Priority::A) => "A".into(),
+                _ => "B".into(),
+            },
+            urgent_tag: tag.map(|t| t.to_string()),
+            urgent_tag_path: tag.map(|t| names.tag_path(t)),
+            flag: settings.is_some_and(|s| s.matrix_flag),
+        })
+    }
+
+    /// Sets one matrix setting through the outbox, offline too:
+    /// `important` (`A` or `B`), `urgent_tag` (an id, or empty for none),
+    /// `flag` (`on`/`off`).
+    pub fn set_matrix_setting(&self, key: String, value: String) -> Result<(), MobileError> {
+        let (field, json) = match (key.as_str(), value.trim()) {
+            ("important", "A" | "B") => ("matrix_important", json!(value.trim())),
+            ("important", _) => return Err(input("important: A or B")),
+            ("urgent_tag", "") => ("matrix_urgent_tag", Value::Null),
+            ("urgent_tag", id) => ("matrix_urgent_tag", json!(parse_id(id)?)),
+            ("flag", "on" | "true") => ("matrix_flag", json!(true)),
+            ("flag", "off" | "false") => ("matrix_flag", json!(false)),
+            ("flag", _) => return Err(input("flag: on or off")),
+            _ => return Err(input(format!("no matrix setting {key:?}"))),
+        };
+        self.queue(|objects, stamp| {
+            let Some(settings) = &objects.settings else {
+                return Err(input("the settings come with the next sync"));
+            };
+            if field == "matrix_urgent_tag"
                 && let Some(tag) = json.as_str()
                 && !objects.tags.iter().any(|t| t.id.to_string() == tag)
             {

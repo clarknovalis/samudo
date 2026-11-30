@@ -6059,3 +6059,157 @@ fn stored_title(client: &Client, id: &str) -> String {
         .unwrap_or_default()
         .to_owned()
 }
+
+/// ADR 0149 §12: the app shows a matrix perspective as a list grouped by
+/// quadrant, with the account's rule and the perspective's own; any list
+/// can group by quadrant; the settings go through the outbox.
+#[test]
+fn a_matrix_is_a_list_by_quadrant() {
+    let server = Server::start();
+    let other = server.other_client();
+    let samu = phone(&server);
+    let today = day(&samu, 0);
+    let now = make_tag(&other, "jetzt", None);
+    let soon = make_tag(&other, "gleich", Some(&now));
+    make_task(
+        &other,
+        "A fällig",
+        json!({"priority": "A", "due": {"date": today}}),
+    );
+    make_task(&other, "A ruhig", json!({"priority": "A"}));
+    make_task(&other, "B ruhig", json!({"priority": "B"}));
+    let mut c_tagged = tagged(&soon);
+    c_tagged["priority"] = json!("C");
+    make_task(&other, "C mit Tag", c_tagged);
+    make_task(
+        &other,
+        "C markiert",
+        json!({"priority": "C", "flagged": true}),
+    );
+    let done = make_task(&other, "A erledigt", json!({"priority": "A"}));
+    make_task(&other, "Zettel", json!({}));
+    let matrix = make_perspective(
+        &other,
+        "Matrix",
+        json!({"view": "matrix", "filter": "all", "arrange": {"group": "tag", "sort": "title"}}),
+    );
+    let own = make_perspective(
+        &other,
+        "Streng",
+        json!({"view": "matrix", "position": 1,
+               "matrix": {"important": "A", "urgent_tag": now, "flag": true}}),
+    );
+    samu.sync().unwrap();
+    samu.complete(done).unwrap();
+
+    // The defaults: important from B, urgent only by its date.
+    let settings = samu.matrix_settings().unwrap();
+    assert!(settings.known);
+    assert_eq!(
+        (
+            settings.important.as_str(),
+            settings.urgent_tag,
+            settings.flag
+        ),
+        ("B", None, false)
+    );
+    let key = format!("perspective:{matrix}");
+    assert!(samu.groups_itself(key.clone()).unwrap());
+    assert!(!samu.groups_itself("inbox".into()).unwrap());
+    assert_eq!(
+        samu.arrange(key.clone()).unwrap(),
+        arranged("quadrant", "title", None, false),
+        "by quadrant, whatever it groups by elsewhere"
+    );
+    assert_eq!(
+        section_titles(&samu.perspective(matrix.clone(), None).unwrap()),
+        [
+            (Some("Wichtig und dringend"), vec!["A fällig"]),
+            (Some("Wichtig, nicht dringend"), vec!["A ruhig", "B ruhig"]),
+            (
+                Some("Weder wichtig noch dringend"),
+                vec!["C markiert", "C mit Tag"]
+            ),
+            (Some("Nicht eingeordnet"), vec!["Zettel"]),
+            (Some("Abgeschlossen"), vec!["A erledigt"]),
+        ]
+    );
+    let blocks = samu.blocks(matrix.clone(), None, None).unwrap();
+    assert_eq!(blocks.len(), 1);
+    assert_eq!(
+        blocks[0].sections[0].title.as_deref(),
+        Some("Wichtig und dringend"),
+        "the same as one block"
+    );
+
+    // The account's settings, offline too: a tag with those below it, and
+    // the flag.
+    samu.set_matrix_setting("urgent_tag".into(), now.clone())
+        .unwrap();
+    samu.set_matrix_setting("flag".into(), "on".into()).unwrap();
+    assert_eq!(
+        section_titles(&samu.perspective(matrix.clone(), None).unwrap())[2],
+        (
+            Some("Dringend, nicht wichtig"),
+            vec!["C markiert", "C mit Tag"]
+        )
+    );
+    samu.set_matrix_setting("flag".into(), "off".into())
+        .unwrap();
+    samu.sync().unwrap();
+    let settings = samu.matrix_settings().unwrap();
+    assert_eq!(settings.urgent_tag.as_deref(), Some(now.as_str()));
+    assert_eq!(settings.urgent_tag_path.as_deref(), Some("jetzt"));
+    assert!(!settings.flag);
+
+    // A perspective's own settings in place of the account's.
+    assert_eq!(
+        section_titles(&samu.perspective(own.clone(), None).unwrap()),
+        [
+            (Some("Wichtig und dringend"), vec!["A fällig"]),
+            (Some("Wichtig, nicht dringend"), vec!["A ruhig"]),
+            (
+                Some("Dringend, nicht wichtig"),
+                vec!["C markiert", "C mit Tag"]
+            ),
+            (Some("Weder wichtig noch dringend"), vec!["B ruhig"]),
+            (Some("Nicht eingeordnet"), vec!["Zettel"]),
+        ]
+    );
+
+    // Sorting a matrix leaves the grouping it keeps for its other displays.
+    samu.set_arrange(key.clone(), arranged("none", "priority", None, false))
+        .unwrap();
+    samu.sync().unwrap();
+    assert_eq!(
+        stored(&other, &matrix)["arrange"],
+        json!({"group": "tag", "sort": "priority"})
+    );
+    assert_eq!(
+        samu.arrange(key).unwrap(),
+        arranged("quadrant", "priority", None, false)
+    );
+
+    // Any list groups by quadrant, by the account's settings.
+    samu.set_arrange("inbox".into(), arranged("quadrant", "title", None, false))
+        .unwrap();
+    assert_eq!(
+        section_titles(&samu.inbox(None).unwrap())[2],
+        (Some("Dringend, nicht wichtig"), vec!["C mit Tag"])
+    );
+
+    assert!(
+        samu.set_matrix_setting("important".into(), "C".into())
+            .is_err()
+    );
+    samu.set_matrix_setting("important".into(), "A".into())
+        .unwrap();
+    samu.set_matrix_setting("urgent_tag".into(), String::new())
+        .unwrap();
+    samu.sync().unwrap();
+    let settings = samu.matrix_settings().unwrap();
+    assert_eq!(
+        (settings.important.as_str(), settings.urgent_tag),
+        ("A", None)
+    );
+}

@@ -58,10 +58,10 @@ object Arranging {
         "available" to tr("Verfügbar"), "remaining" to tr("Verbleibend"), "all" to tr("Alle"),
     )
 
-    /** Gruppieren, in the web's order; „Tag“ is the same word in English. */
+    /** Gruppieren, in the web's order; „Tag“ and „Quadrant“ are the same words in English. */
     fun groups() = listOf(
         "project" to tr("Projekt"), "folder" to tr("Ordner"), "tag" to "Tag", "state" to tr("Zustand"),
-        "priority" to tr("Priorität"), "date" to tr("Datum"), "none" to tr("keine"),
+        "priority" to tr("Priorität"), "date" to tr("Datum"), "quadrant" to "Quadrant", "none" to tr("keine"),
     )
 
     fun sorts() = listOf(
@@ -112,6 +112,8 @@ fun ArrangeSheet(key: String, changed: () -> Unit, close: () -> Unit) {
     val (loadedValue, error) = loaded(0, key to Arranging.rev.intValue) { it.arrange(key) }
     // None for a list without a choice (Verfügbar, Heute).
     val (show, _) = loaded(0, key to Arranging.rev.intValue) { it.show(key) }
+    // A matrix is shown by quadrant (ADR 0149 §12): no grouping to choose.
+    val (fixed, _) = loaded(0, key to Arranging.rev.intValue) { it.groupsItself(key) }
     var failed by remember { mutableStateOf<String?>(null) }
     val set: (Arrange) -> Unit = { next ->
         scope.launch {
@@ -140,7 +142,7 @@ fun ArrangeSheet(key: String, changed: () -> Unit, close: () -> Unit) {
             val a = loadedValue ?: return@Column
             val noThen = a.sort == "position"
             show?.let { ArrangeRow(tr("Zeigen"), Arranging.shows(), it.value, setShow) }
-            ArrangeRow(tr("Gruppieren"), Arranging.groups(), a.group, { set(a.copy(group = it)) })
+            ArrangeRow(tr("Gruppieren"), Arranging.groups(), a.group, { set(a.copy(group = it)) }, enabled = fixed != true)
             ArrangeRow(
                 tr("Sortieren"), Arranging.sorts(), a.sort, { set(a.copy(sort = it, then = a.then.takeIf { k -> k != it })) },
                 desc = a.desc, flip = { set(a.copy(desc = !a.desc)) },

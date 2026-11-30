@@ -15,15 +15,17 @@ use std::collections::HashMap;
 use jiff::Timestamp;
 use jiff::civil::{Date, Weekday};
 use samu_api::{
-    Id, PerspectiveArrange, PerspectiveFilter, PerspectiveGroup, PerspectiveSort, Task,
+    AccountSettings, Id, PerspectiveArrange, PerspectiveFilter, PerspectiveGroup,
+    PerspectiveMatrix, PerspectiveSort, PerspectiveView, Priority, Tag, Task,
 };
 use samu_core::availability::TaskState;
+use samu_core::matrix::{Quadrant, Rule, tag_tree};
 use samu_core::query::Lang;
 use samu_core::workflow::placement;
 use serde_json::Value;
 
 use crate::{
-    MobileError, Names, Samu, Section, TaskRow, input, is_open, parse_id, period_minutes, say,
+    Due, MobileError, Names, Samu, Section, TaskRow, input, is_open, parse_id, period_minutes, say,
 };
 
 /// A task, its home project (none in the inbox) and its row.
@@ -32,7 +34,8 @@ type Hit = (Task, Option<Id>, TaskRow);
 /// How a list is arranged, by the names on the wire (ADR 0090 §1).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Arrange {
-    /// `project`, `folder`, `tag`, `state`, `priority`, `date` or `none`.
+    /// `project`, `folder`, `tag`, `state`, `priority`, `date`,
+    /// `quadrant` or `none`.
     pub group: String,
     /// `position`, `due`, `planned`, `defer`, `title`, `created`,
     /// `modified`, `estimate` or `priority`.
@@ -163,6 +166,17 @@ impl TryFrom<Arrange> for PerspectiveArrange {
     }
 }
 
+/// A perspective's arrangement as the app shows it: a matrix is a list
+/// grouped by quadrant, whatever grouping it keeps for its other
+/// displays (ADR 0149 §12).
+pub(crate) fn as_shown(perspective: &samu_api::Perspective) -> PerspectiveArrange {
+    let mut arrange = settled(perspective.arrange.clone().unwrap_or_default());
+    if perspective.view == PerspectiveView::Matrix {
+        arrange.group = PerspectiveGroup::Quadrant;
+    }
+    arrange
+}
+
 /// Projekt, Ordnung ↑: the list in its own order, as a tree.
 fn plain(a: &PerspectiveArrange) -> bool {
     a.group == PerspectiveGroup::Project && a.sort == PerspectiveSort::Position && !a.desc
@@ -265,6 +279,47 @@ fn short_day(day: Date, lang: Lang) -> String {
     format!("{name}, {:02}.{:02}.", day.day(), day.month())
 }
 
+/// The rule of the matrix for a list (ADR 0149 §9): the account's
+/// settings, each replaced by the list's `own`; the defaults until the
+/// settings have come from the server.
+fn matrix_rule(
+    settings: Option<&AccountSettings>,
+    own: Option<&PerspectiveMatrix>,
+    tags: &[Tag],
+) -> Rule {
+    match settings {
+        Some(settings) => Rule::new(settings, own, tags),
+        None => Rule {
+            important: match own.and_then(|m| m.important) {
+                Some(Priority::A) => Priority::A,
+                _ => Priority::B,
+            },
+            urgent_tags: own
+                .and_then(|m| m.urgent_tag)
+                .map(|root| tag_tree(root, tags))
+                .unwrap_or_default(),
+            flag: own.and_then(|m| m.flag).unwrap_or(false),
+        },
+    }
+}
+
+/// The heading of a quadrant, as the web names it; none is what is
+/// closed, which is not in the matrix (ADR 0149 §4).
+fn quadrant_title(quadrant: Option<Quadrant>, lang: Lang) -> &'static str {
+    match quadrant {
+        Some(Quadrant::Do) => say(lang, "Wichtig und dringend", "Important and urgent"),
+        Some(Quadrant::Schedule) => say(lang, "Wichtig, nicht dringend", "Important, not urgent"),
+        Some(Quadrant::Delegate) => say(lang, "Dringend, nicht wichtig", "Urgent, not important"),
+        Some(Quadrant::Drop) => say(
+            lang,
+            "Weder wichtig noch dringend",
+            "Neither important nor urgent",
+        ),
+        Some(Quadrant::Unsorted) => say(lang, "Nicht eingeordnet", "Not sorted"),
+        None => say(lang, "Abgeschlossen", "Closed"),
+    }
+}
+
 /// A heading of its own, not a project.
 fn headed(title: String, rows: Vec<TaskRow>) -> Section {
     Section {
@@ -317,19 +372,33 @@ impl Samu {
         let found = match perspective_of(key)? {
             Some(id) => {
                 let (objects, _) = Self::view(&cache)?;
-                objects
+                let perspective = objects
                     .perspectives
                     .iter()
                     .find(|p| p.id == id)
-                    .ok_or_else(|| input(format!("no perspective {id}")))?
-                    .arrange
-                    .clone()
+                    .ok_or_else(|| input(format!("no perspective {id}")))?;
+                return Ok(as_shown(perspective));
             }
             None => cache
                 .meta(&format!("{META}{key}"))?
                 .and_then(|text| serde_json::from_str(&text).ok()),
         };
         Ok(settled(found.unwrap_or_default()))
+    }
+
+    /// The matrix settings a list holds of its own: a perspective's, none
+    /// for a view of this phone.
+    fn own_matrix(&self, key: &str) -> Result<Option<PerspectiveMatrix>, MobileError> {
+        let Some(id) = perspective_of(key)? else {
+            return Ok(None);
+        };
+        let cache = self.cache()?;
+        let (objects, _) = Self::view(&cache)?;
+        Ok(objects
+            .perspectives
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| p.matrix.clone()))
     }
 
     /// What the view `key` shows: its choice on this phone, else its
@@ -356,13 +425,16 @@ impl Samu {
         show: PerspectiveFilter,
     ) -> Result<Vec<Section>, MobileError> {
         let arrange = self.arrangement(key)?;
-        self.listed_as(&arrange, tag, pick, home, show)
+        let matrix = self.own_matrix(key)?;
+        self.listed_as(&arrange, matrix.as_ref(), tag, pick, home, show)
     }
 
-    /// [`Self::listed`] with the arrangement given.
+    /// [`Self::listed`] with the arrangement given, and the matrix
+    /// settings the list holds of its own.
     pub(crate) fn listed_as(
         &self,
         arrange: &PerspectiveArrange,
+        matrix: Option<&PerspectiveMatrix>,
         tag: Option<&str>,
         pick: impl Fn(&Task, &TaskState) -> bool,
         home: impl Fn(Option<Id>) -> bool,
@@ -378,7 +450,7 @@ impl Samu {
         }
         let mut hits = self.picked(tag, pick)?;
         hits.retain(|h| home(h.1));
-        self.arranged(hits, arrange.group, &order(arrange))
+        self.arranged(hits, arrange.group, matrix, &order(arrange))
     }
 
     /// Sections of hits in groups as the web draws them
@@ -387,6 +459,7 @@ impl Samu {
         &self,
         mut hits: Vec<Hit>,
         group: PerspectiveGroup,
+        matrix: Option<&PerspectiveMatrix>,
         order: &impl Fn(&Hit, &Hit) -> Ordering,
     ) -> Result<Vec<Section>, MobileError> {
         let lang = self.ui_lang();
@@ -523,10 +596,21 @@ impl Samu {
                     order,
                 )
             }
+            // The four quadrants, what is not sorted, then what is closed
+            // (ADR 0149 §10, §12). Availability computed whether it is
+            // due; the rest is the task's own.
+            PerspectiveGroup::Quadrant => {
+                let rule = matrix_rule(objects.settings.as_ref(), matrix, &objects.tags);
+                flat_groups(
+                    hits,
+                    |h| vec![rule.quadrant(&h.0, h.2.due_state != Due::None)],
+                    |k| (last(k.is_some()), *k),
+                    |k| quadrant_title(*k, lang).to_owned(),
+                    order,
+                )
+            }
             // By project in its order; `hits` already stand so.
-            // By quadrant is by project here until the app knows the
-            // matrix (ADR 0149 §12).
-            PerspectiveGroup::Project | PerspectiveGroup::Quadrant | PerspectiveGroup::Unknown => {
+            PerspectiveGroup::Project | PerspectiveGroup::Unknown => {
                 let mut sections: Vec<(Option<Id>, Vec<Hit>)> = Vec::new();
                 for hit in hits {
                     match sections.last_mut() {
@@ -580,8 +664,15 @@ impl Samu {
         let wire = PerspectiveArrange::try_from(arrange)?;
         match perspective_of(&key)? {
             Some(id) => self.queue(|objects, stamp| {
-                if !objects.perspectives.iter().any(|p| p.id == id) {
+                let Some(found) = objects.perspectives.iter().find(|p| p.id == id) else {
                     return Err(input(format!("no perspective {id}")));
+                };
+                let mut wire = wire.clone();
+                if found.view == PerspectiveView::Matrix {
+                    // The matrix groups by itself: the grouping the
+                    // perspective keeps for a list or a board stays.
+                    wire.group = found.arrange.as_ref().map(|a| a.group).unwrap_or_default();
+                    wire = settled(wire);
                 }
                 let value = serde_json::to_value(&wire).map_err(|e| input(e.to_string()))?;
                 Ok(vec![crate::edit::set(id, "arrange", value, stamp())])
@@ -597,6 +688,20 @@ impl Samu {
                 Ok(())
             }
         }
+    }
+
+    /// Whether a list groups by itself: a perspective that is a matrix is
+    /// shown by quadrant (ADR 0149 §12), and Anordnen offers no grouping.
+    pub fn groups_itself(&self, key: String) -> Result<bool, MobileError> {
+        let Some(id) = perspective_of(&key)? else {
+            return Ok(false);
+        };
+        let cache = self.cache()?;
+        let (objects, _) = Self::view(&cache)?;
+        Ok(objects
+            .perspectives
+            .iter()
+            .any(|p| p.id == id && p.view == PerspectiveView::Matrix))
     }
 
     /// The tasks with a tag of the bar, or one below it (ADR 0102 §1),

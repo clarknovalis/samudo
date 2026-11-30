@@ -320,7 +320,8 @@ impl Samu {
             .iter()
             .find(|p| p.id == id)
             .ok_or_else(|| input(format!("no perspective {id}")))?;
-        let arrange = perspective.arrange.clone().unwrap_or_default();
+        let arrange = crate::arrange::as_shown(perspective);
+        let matrix = perspective.matrix.as_ref();
         if !perspective.blocks.is_empty() {
             // A block perspective: every block's tasks once, as
             // `/available?perspective=` answers it (ADR 0116 §4). The
@@ -334,7 +335,8 @@ impl Samu {
             .collect();
             let pick = |t: &Task, _: &samu_core::availability::TaskState| hits.contains(&t.id);
             return self.listed_as(
-                &settled(arrange),
+                &arrange,
+                matrix,
                 tag.as_deref(),
                 pick,
                 |_| true,
@@ -357,7 +359,7 @@ impl Samu {
         } else {
             PerspectiveFilter::Remaining
         };
-        self.listed_as(&settled(arrange), tag.as_deref(), pick, |_| true, show)
+        self.listed_as(&arrange, matrix, tag.as_deref(), pick, |_| true, show)
     }
 
     /// A block perspective block by block, as the web shows it (ADR 0147
@@ -387,12 +389,13 @@ impl Samu {
         let found =
             samu_core::views::blocks(&objects, &settings, Timestamp::now(), scope, id, filter)
                 .map_err(|e| input(e.to_string()))?;
-        let own = objects
-            .perspectives
-            .iter()
-            .find(|p| p.id == id)
-            .and_then(|p| p.arrange.clone())
-            .unwrap_or_default();
+        // A plain perspective is one block: a matrix by quadrant, with
+        // its own settings (ADR 0149 §12).
+        let shown = objects.perspectives.iter().find(|p| p.id == id);
+        let own = (
+            shown.map(crate::arrange::as_shown).unwrap_or_default(),
+            shown.and_then(|p| p.matrix.clone()),
+        );
         found
             .into_iter()
             .map(|section| {
@@ -415,7 +418,7 @@ impl Samu {
         &self,
         section: BlockSection,
         perspectives: &[samu_api::Perspective],
-        own: &PerspectiveArrange,
+        own: &(PerspectiveArrange, Option<samu_api::PerspectiveMatrix>),
         tag: Option<&str>,
         filter: Option<PerspectiveFilter>,
         lang: samu_core::query::Lang,
@@ -458,10 +461,15 @@ impl Samu {
             });
         }
         let hits: HashSet<Id> = section.tasks.iter().map(|s| s.task.id).collect();
-        let arrange: PerspectiveArrange = match (&block.query, target, &block.view) {
-            (Some(query), _, _) => query.arrange.clone().unwrap_or_default(),
-            (None, Some(p), _) => p.arrange.clone().unwrap_or_default(),
-            (None, None, Some(name)) => self.arrangement(name).unwrap_or_default(),
+        // A matrix in a block is a list in its own arrangement, as a
+        // board is; its settings count where it groups by quadrant.
+        let (arrange, matrix) = match (&block.query, target, &block.view) {
+            (Some(query), _, _) => (
+                query.arrange.clone().unwrap_or_default(),
+                query.matrix.clone(),
+            ),
+            (None, Some(p), _) => (p.arrange.clone().unwrap_or_default(), p.matrix.clone()),
+            (None, None, Some(name)) => (self.arrangement(name).unwrap_or_default(), None),
             // A plain perspective is one block of its own.
             _ => own.clone(),
         };
@@ -471,6 +479,7 @@ impl Samu {
             let pick = |t: &Task, _: &samu_core::availability::TaskState| hits.contains(&t.id);
             self.listed_as(
                 &settled(arrange),
+                matrix.as_ref(),
                 tag,
                 pick,
                 |_| true,
