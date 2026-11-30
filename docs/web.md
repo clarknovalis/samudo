@@ -230,6 +230,15 @@ so, and a failure shows its reason with "Try again".
 
 ![A voice note in the inbox; the inspector shows the player, the transcript under it and "Transcribe again"](img/web-voice-note.png)
 
+Where the server names an [editor for drawings](self-hosting.md#drawings),
+"Drawing …" beside "● Record" opens it over the page. Nothing is made
+until you save; the first save hangs the drawing on the task or project,
+named after it, and every later save replaces its file. "Edit drawing" at
+a drawing opens it again. If someone saved the same drawing elsewhere in
+between, you are asked before anything is written: keep yours as a second
+drawing, overwrite, or do not save. Without an editor a drawing is a
+picture among the attachments.
+
 ### Selecting many
 
 Ctrl- or ⌘-click adds a row, Shift-click a range, Space the current row,

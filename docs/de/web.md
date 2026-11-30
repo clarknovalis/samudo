@@ -252,6 +252,16 @@ arbeitet, steht das da, und ein Fehlschlag zeigt seinen Grund mit
 
 ![Eine Sprachnotiz in der Inbox; der Inspektor zeigt den Player, darunter das Transkript und „Neu transkribieren“](img/web-voice-note.png)
 
+Nennt der Server einen [Editor für Zeichnungen](self-hosting.md#zeichnungen),
+öffnet „Zeichnung …“ neben „● Aufnehmen“ ihn über der Seite. Nichts
+entsteht, bevor du speicherst; die erste Speicherung hängt die Zeichnung
+an die Aufgabe oder das Projekt, benannt nach ihr, und jede weitere
+ersetzt ihre Datei. „Zeichnung bearbeiten“ an einer Zeichnung öffnet sie
+wieder. Hat inzwischen jemand dieselbe Zeichnung woanders gespeichert,
+wirst du gefragt, bevor etwas geschrieben wird: deine als zweite
+Zeichnung behalten, überschreiben oder nicht speichern. Ohne Editor ist
+eine Zeichnung ein Bild unter den Anhängen.
+
 ### Viele auswählen
 
 Strg- oder ⌘-Klick nimmt eine Zeile dazu, Umschalt-Klick einen Bereich,

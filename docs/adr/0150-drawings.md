@@ -130,12 +130,17 @@ server because of them.
   frame that can read nothing of samudo. Whoever serves the editor can
   see what is drawn; that is why the operator names it.
 - Without a connection to the editor there is no drawing, only looking.
-- An older client that gets a change of `blob` for an attachment has to
-  take it. To be checked on the replica and in the app before the first
-  drawing is saved.
+- An older client takes a replaced file like any other update: clients
+  receive whole objects, not single fields.
 
 ## Changes
 
 - 2026-12-01: accepted. The replica follows the server (§13); the
   question before overwriting (§7), the link by id (§9) and a
   changeable file for drawings only (§6) stand as drafted.
+- 2026-12-01: §7 had the web UI answer `saved { ok: false, conflict }`
+  at once and then offer the choice. As built, the editor waits for its
+  answer while the question is open: `ok` after "keep as a second
+  drawing" or "overwrite", `ok: false` with `conflict` after "do not
+  save". Consequences asked to check older clients before the first
+  drawing is saved; the code settles it.

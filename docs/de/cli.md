@@ -325,6 +325,7 @@ samu attachments 4f2a91c3
 samu blob get <sha256> > datei
 samu attach 4f2a91c3 memo.m4a --transcribe
 samu transcribe 9c1d77e0
+samu attach 9c1d77e0 plan.excalidraw.svg --replace
 ```
 
 `--transcribe` bittet zusammen mit dem Anhang um das Transkript einer
@@ -333,6 +334,12 @@ dessen ID. Beides braucht einen Server mit
 [Transkript-Dienst](self-hosting.md#transkripte). Der Text entsteht im
 Hintergrund und steht in `samu attachments` (`transcript`,
 `transcript_state`).
+
+`--replace` legt die Datei unter einen vorhandenen Anhang, statt einen
+neuen anzulegen; die ID ist dann die des Anhangs. Nur eine
+[Zeichnung](self-hosting.md#zeichnungen) (ein Name auf `.excalidraw.svg`)
+bekommt eine neue Datei; jeder andere Anhang behält seine. `samu session`
+nennt den Editor des Servers für Zeichnungen als `draw_editor`.
 
 Kommentare sind Org oder Markdown; `samu render` zeigt, wie ein Text
 gelesen wird.

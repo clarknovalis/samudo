@@ -97,6 +97,7 @@ reached directly: then anyone could send these headers.
 | `--transcribe-model` | `SAMU_TRANSCRIBE_MODEL` | `whisper-1` | the model the service is asked for |
 | `--transcribe-token-file` | `SAMU_TRANSCRIBE_TOKEN_FILE` | none | a file with the service's bearer token |
 | `--transcribe-language` | `SAMU_TRANSCRIBE_LANGUAGE` | detected | the language spoken, like `de` |
+| `--draw-editor` | `SAMU_DRAW_EDITOR` | none | the address of an editor for drawings; see [Drawings](#drawings) |
 
 ## Accounts
 
@@ -221,6 +222,32 @@ model: you point it at a service.
   for the answer, so a small machine is enough. A failure is kept with
   its reason at the attachment and can be asked again. What waited when
   the server stopped is sent when it starts.
+
+## Drawings
+
+A drawing is an attachment the web UI can open again and change: a file
+`*.excalidraw.svg`, an SVG that every client shows as a picture and that
+carries its scene. samudo ships no editor. You point it at a page that
+is one.
+
+- **Without `SAMU_DRAW_EDITOR` nothing changes.** No button shows, the
+  web UI may open no frame, and a drawing that is already there is a
+  picture like any other.
+- With it, the web UI offers "Drawing …" on a task or project and "Edit
+  drawing" on a drawing, and opens the page at that address in a frame.
+  The server lets the web UI frame that one origin and no other.
+- The page has to speak the small message protocol of
+  [decision record 0150](adr/0150-drawings.md), §4. `drawframe`, a static
+  page around [Excalidraw](https://github.com/excalidraw/excalidraw), is
+  the editor samudo is developed against; any web server can hand it out.
+- The editor needs **an address of its own**: another host or another
+  port than samudo's. One at samudo's own address is refused, because
+  the frame would share its session.
+- The editor gets the drawing and gives one back. It sees no session and
+  no other data, but whoever serves it can see what is drawn, so name an
+  editor you run or trust.
+- A [replica](profiles.md) on a computer takes the address from its
+  server.
 
 ## A public instance
 
