@@ -41,6 +41,9 @@ pub struct HabitRow {
     /// The goal of the period, the habit's `times`.
     pub target: u32,
     pub unit: Option<String>,
+    /// The amounts to offer in the picker; empty without a unit (ADR 0091
+    /// §6).
+    pub presets: Vec<u32>,
     /// Periods met in a row; for `avoid` the days free since the last
     /// relapse.
     pub streak: u32,
@@ -138,6 +141,7 @@ pub(crate) fn habit_row(status: &HabitStatus) -> Option<HabitRow> {
         amount: status.period.amount,
         target: status.period.target,
         unit: habit.unit.clone(),
+        presets: status.presets.clone(),
         streak: status.streak,
         today: word(serde_json::to_value(status.day)),
         met: status.period.met,

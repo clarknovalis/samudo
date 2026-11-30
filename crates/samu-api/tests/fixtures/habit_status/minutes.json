@@ -1,0 +1,21 @@
+{
+  "task": {
+    "id": "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c94",
+    "created": "2026-11-01T08:00:00Z",
+    "modified": "2026-11-01T08:00:00Z",
+    "title": "Lesen",
+    "flagged": false,
+    "sequential": false,
+    "complete_with_last_child": false,
+    "position": 0,
+    "habit": {"kind": "build", "times": 150, "per": "week", "unit": "min"}
+  },
+  "presets": [10, 20, 30, 45, 60],
+  "today": "2026-11-13",
+  "day": "done",
+  "period": {"from": "2026-11-09", "to": "2026-11-15", "amount": 90, "target": 150, "met": false},
+  "streak": 2,
+  "longest": 3,
+  "recent": {"met": 3, "of": 4},
+  "year": {"met": 4, "of": 5}
+}

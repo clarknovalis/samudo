@@ -2224,7 +2224,8 @@ fn check_chips(
 }
 
 /// Checks what makes a task a habit (ADR 0091 §1): a kind and a period
-/// this server knows, a goal of at least 1, a unit of 1-32 bytes.
+/// this server knows, a goal of at least 1, a unit of 1-32 bytes, and
+/// presets only with a unit, at most 8, each from 1 to 100000.
 fn check_habit(habit: &crate::core::api::Habit) -> Result<(), Refused> {
     use crate::core::api::{HabitKind, HabitPer};
     if habit.kind == HabitKind::Unknown {
@@ -2240,6 +2241,19 @@ fn check_habit(habit: &crate::core::api::Habit) -> Result<(), Refused> {
         && (unit.trim().is_empty() || unit.len() > 32)
     {
         return Err("a unit is a word of at most 32 bytes".into());
+    }
+    if !habit.presets.is_empty() {
+        use crate::core::habit::{MAX_PRESET, MAX_PRESETS};
+        if habit.unit.is_none() {
+            return Err("presets only for a habit with a unit".into());
+        }
+        if habit.presets.len() > MAX_PRESETS
+            || habit.presets.iter().any(|p| !(1..=MAX_PRESET).contains(p))
+        {
+            return Err(format!(
+                "at most {MAX_PRESETS} presets, each from 1 to {MAX_PRESET}"
+            ));
+        }
     }
     Ok(())
 }

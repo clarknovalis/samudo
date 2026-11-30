@@ -345,6 +345,10 @@ pub enum ForecastWhy {
 pub struct HabitStatus {
     /// The task; its `habit` is set.
     pub task: Task,
+    /// The amounts to offer when entering one: the habit's own `presets`,
+    /// or the defaults for its unit; empty without a unit. Since 0.1.68.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presets: Vec<u32>,
     /// The day the rest is computed for, in the account's zone.
     pub today: jiff::civil::Date,
     /// What today is.

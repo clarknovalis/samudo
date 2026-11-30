@@ -15,6 +15,11 @@ use crate::api::{
     HabitRatio, HabitStatus, Task,
 };
 
+/// At most this many presets for one habit (ADR 0091 §1).
+pub const MAX_PRESETS: usize = 8;
+/// The largest amount a preset may offer.
+pub const MAX_PRESET: u32 = 100_000;
+
 /// How far back the rate of the last weeks reaches.
 const RECENT_DAYS: i64 = 28;
 
@@ -72,6 +77,7 @@ pub fn status(
 
     Some(HabitStatus {
         task: task.clone(),
+        presets: presets(habit),
         today,
         day: days.state(today),
         period,
@@ -83,6 +89,28 @@ pub fn status(
         history,
         entries: listed,
     })
+}
+
+/// The amounts offered when entering a habit with a unit (ADR 0091 §6):
+/// its own `presets`, else 10, 20, 30, 45 and 60 for a unit of minutes and
+/// 1, 2, 3, 5 and 10 for any other. Empty without a unit or for `avoid`.
+#[must_use]
+pub fn presets(habit: &Habit) -> Vec<u32> {
+    let Some(unit) = habit.unit.as_deref() else {
+        return Vec::new();
+    };
+    if habit.kind == HabitKind::Avoid {
+        return Vec::new();
+    }
+    if !habit.presets.is_empty() {
+        return habit.presets.clone();
+    }
+    let minutes = ["min", "mins", "minute", "minuten", "minutes"];
+    if minutes.contains(&unit.trim().to_lowercase().as_str()) {
+        vec![10, 20, 30, 45, 60]
+    } else {
+        vec![1, 2, 3, 5, 10]
+    }
 }
 
 /// The entries folded per day.
@@ -372,6 +400,7 @@ mod tests {
                 times,
                 per,
                 unit: None,
+                presets: Vec::new(),
             }),
             title: "h".into(),
             note: None,
@@ -606,5 +635,33 @@ mod tests {
         let e = vec![done(&other, TODAY)];
         let s = status(&t, TODAY, &e, TODAY, None).unwrap();
         assert_eq!(s.day, HabitDay::None);
+    }
+
+    /// ADR 0091 §6: a habit's own presets win; without, minutes get 10 to
+    /// 60 and any other unit 1 to 10; nothing without a unit or to avoid.
+    #[test]
+    fn presets_are_the_habits_own_or_the_defaults_of_its_unit() {
+        let with = |unit: Option<&str>, own: Vec<u32>| Habit {
+            unit: unit.map(str::to_owned),
+            presets: own,
+            ..Habit::default()
+        };
+        assert_eq!(presets(&with(Some("min"), vec![15, 25])), [15, 25]);
+        assert_eq!(
+            presets(&with(Some("Minuten"), vec![])),
+            [10, 20, 30, 45, 60]
+        );
+        assert_eq!(presets(&with(Some("Glas"), vec![])), [1, 2, 3, 5, 10]);
+        assert!(presets(&with(None, vec![])).is_empty());
+        let avoid = Habit {
+            kind: HabitKind::Avoid,
+            ..with(Some("min"), vec![])
+        };
+        assert!(presets(&avoid).is_empty());
+
+        let mut t = habit(HabitKind::Build, 150, HabitPer::Week);
+        t.habit = Some(with(Some("min"), vec![]));
+        let s = status(&t, TODAY, &[], TODAY, None).unwrap();
+        assert_eq!(s.presets, [10, 20, 30, 45, 60]);
     }
 }

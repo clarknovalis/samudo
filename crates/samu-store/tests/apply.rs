@@ -135,16 +135,29 @@ fn habits_and_their_entries_are_checked() {
         json!({"kind": "sometimes", "per": "day"}),
         json!({"kind": "build", "per": "fortnight"}),
         json!({"kind": "build", "unit": " "}),
+        json!({"kind": "build", "times": 8, "per": "day", "presets": [1, 2]}),
+        json!({"kind": "build", "unit": "min", "presets": [0, 10]}),
+        json!({"kind": "build", "unit": "min", "presets": [100_001]}),
+        json!({"kind": "build", "unit": "min", "presets": [1, 2, 3, 4, 5, 6, 7, 8, 9]}),
     ] {
         let outcome = set(&mut store, habit_id, "habit", bad.clone(), stamp(3, "a"));
         assert!(is_rejected(&outcome), "{bad}");
     }
+    // ADR 0091 §1: presets with a unit come back as written.
+    assert!(is_applied(&set(
+        &mut store,
+        habit_id,
+        "habit",
+        json!({"kind": "build", "times": 150, "per": "week", "unit": "min", "presets": [15, 30]}),
+        stamp(4, "a")
+    )));
+    assert_eq!(task_of(&store, habit_id).habit.unwrap().presets, [15, 30]);
     assert!(is_applied(&set(
         &mut store,
         habit_id,
         "habit",
         json!({"kind": "build", "times": 3, "per": "week"}),
-        stamp(4, "a")
+        stamp(5, "a")
     )));
 
     let entry = |habit: Id, day: &str, more: Value| {

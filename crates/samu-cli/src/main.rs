@@ -1573,7 +1573,9 @@ pub(crate) fn warning_text(warning: &CaptureWarning) -> String {
             format!("{text}: no repetition I know; it stays in the title")
         }
         CaptureWarning::UnknownHabit { text } => {
-            format!("{text}: no habit I know (habit:, 3/w, 8/d:Glas, avoid); it stays in the title")
+            format!(
+                "{text}: no habit I know (habit:, 3/w, 8/d:Glas, 150/w:min:15,30, avoid); it stays in the title"
+            )
         }
         CaptureWarning::UnknownProperty { text } => {
             format!(

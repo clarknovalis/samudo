@@ -642,6 +642,7 @@ mod tests {
                 times,
                 per,
                 unit: None,
+                presets: Vec::new(),
             }),
             ..task(n, "Habit")
         }

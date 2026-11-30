@@ -255,6 +255,10 @@ pub struct Habit {
     /// A word for the amount, like `Glas`; without one every entry counts 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
+    /// The amounts offered when entering one with a unit, like
+    /// `[10, 20, 30]`; empty for the defaults of `samu-core`. Since 0.1.68.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presets: Vec<u32>,
 }
 
 impl Default for Habit {
@@ -264,6 +268,7 @@ impl Default for Habit {
             times: 1,
             per: HabitPer::Day,
             unit: None,
+            presets: Vec::new(),
         }
     }
 }

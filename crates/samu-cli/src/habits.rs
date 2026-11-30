@@ -106,7 +106,8 @@ pub(crate) fn run(config: &Config, format: Format, command: HabitCommand) -> Res
                 format,
                 &[shown(&habit)],
                 &[
-                    "short", "today", "progress", "streak", "longest", "recent", "marks", "title",
+                    "short", "today", "progress", "presets", "streak", "longest", "recent",
+                    "marks", "title",
                 ],
             )?;
         }
@@ -208,7 +209,7 @@ pub(crate) fn run(config: &Config, format: Format, command: HabitCommand) -> Res
             let answer = client.call("POST", "/capture", Some(&serde_json::to_value(&request)?))?;
             let edited: CaptureResponse = serde_json::from_value(answer.json()?)?;
             if edited.task.habit.is_none() {
-                bail!("{goal:?}: no habit I know (1/d, 3/w, 8/d:Glas, avoid)");
+                bail!("{goal:?}: no habit I know (1/d, 3/w, 8/d:Glas, 150/w:min:15,30, avoid)");
             }
             print_capture(format, &edited, true, &["short", "title"])?;
         }
@@ -337,6 +338,7 @@ pub(crate) fn record(h: &HabitStatus) -> Value {
         "title": h.task.title,
         "today": word(h.day),
         "progress": progress(h),
+        "presets": h.presets.iter().map(u32::to_string).collect::<Vec<_>>().join(","),
         "streak": h.streak,
         "longest": h.longest,
         "recent": format!("{}/{}", h.recent.met, h.recent.of),

@@ -1439,8 +1439,35 @@ pub fn parse(text: &str, now: Timestamp, zone: &TimeZone) -> Draft {
 }
 
 /// The value of `habit:` (ADR 0091 §5): empty for once a day, `avoid`,
-/// `N/d`, `N/w`, `N/m`, each with an optional `:unit`, like `8/d:Glas`.
+/// `N/d`, `N/w`, `N/m`, each with an optional `:unit`, like `8/d:Glas`,
+/// and after the unit optionally the amounts to offer, like
+/// `150/w:min:10,20,30`.
 fn parse_habit(value: &str) -> Option<Habit> {
+    // The last part is presets only when it is nothing but digits and
+    // commas, so that a unit like `a:b` stays a unit.
+    if let Some((rest, list)) = value.rsplit_once(':')
+        && rest.contains(':')
+        && !list.is_empty()
+        && list.bytes().all(|b| b.is_ascii_digit() || b == b',')
+    {
+        let presets: Vec<u32> = list
+            .split(',')
+            .map(|n| {
+                n.parse()
+                    .ok()
+                    .filter(|n| (1..=crate::habit::MAX_PRESET).contains(n))
+            })
+            .collect::<Option<_>>()?;
+        if presets.len() > crate::habit::MAX_PRESETS {
+            return None;
+        }
+        let mut habit = parse_habit(rest)?;
+        if !habit.presets.is_empty() {
+            return None;
+        }
+        habit.presets = presets;
+        return Some(habit);
+    }
     if value.eq_ignore_ascii_case("avoid") {
         return Some(Habit {
             kind: HabitKind::Avoid,
@@ -1451,7 +1478,14 @@ fn parse_habit(value: &str) -> Option<Habit> {
         return Some(Habit::default());
     }
     let (goal, unit) = match value.split_once(':') {
-        Some((goal, unit)) if !unit.is_empty() && unit.len() <= 32 => (goal, Some(unit)),
+        // A unit of only digits is presets without a unit.
+        Some((goal, unit))
+            if !unit.is_empty()
+                && unit.len() <= 32
+                && !unit.bytes().all(|b| b.is_ascii_digit() || b == b',') =>
+        {
+            (goal, Some(unit))
+        }
         Some(_) => return None,
         None => (value, None),
     };
@@ -1468,6 +1502,7 @@ fn parse_habit(value: &str) -> Option<Habit> {
         times,
         per,
         unit: unit.map(str::to_owned),
+        presets: Vec::new(),
     })
 }
 
@@ -2429,12 +2464,26 @@ mod tests {
             "habit:3",
             "habit:8/d:",
             "habit:oft",
+            "habit:8/d:10,20",
+            "habit:150/w:min:0,10",
+            "habit:150/w:min:10,,20",
+            "habit:150/w:min:1,2,3,4,5,6,7,8,9",
+            "habit:150/w:min:100001",
+            "habit:150/w:min:10:20",
         ] {
             let d = draft(&format!("X {bad}"));
             assert!(d.habit.is_none(), "{bad}");
             assert_eq!(d.title, format!("X {bad}"));
             assert_eq!(d.warnings, vec![Warning::UnknownHabit { text: bad.into() }]);
         }
+        // After the unit the amounts to offer; a unit with a colon stays one.
+        let h = draft("Lesen habit:150/w:min:15,30,45").habit.unwrap();
+        assert_eq!((h.times, h.unit.as_deref()), (150, Some("min")));
+        assert_eq!(h.presets, [15, 30, 45]);
+        let h = draft("X habit:2/d:a:b").habit.unwrap();
+        assert_eq!((h.unit.as_deref(), h.presets.len()), (Some("a:b"), 0));
+        let h = draft("X habit:2/d:a:b:5").habit.unwrap();
+        assert_eq!((h.unit.as_deref(), h.presets), (Some("a:b"), vec![5]));
         // A template holds it; the line wins over it.
         assert!(check_template_text("#Haus @habit habit:1/d").is_ok());
         let habit = [template("Habit", "#Haus habit:1/d")];
