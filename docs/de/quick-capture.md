@@ -32,7 +32,7 @@ erscheinen unter dem Feld.
 | `every+:` | Wiederholung, fest, verpasste Termine bis heute übersprungen |
 | `every!:` | Wiederholung, Fälligkeit ab dem Tag des Erledigens gezählt |
 | `prop:key=wert` | setzt eine Property: `prop:ticket=ABC-345`, `prop:ort="zwei Wörter"`; der Key klein, mehrere erlaubt. Ein Key, der nicht passt, oder ein Systemschlüssel (`org_id`, `source`) bleibt im Titel, mit Warnung |
-| `habit:` | macht eine [Gewohnheit](habits.md) daraus: `habit:` (täglich), `habit:3/w`, `habit:2/m`, `habit:8/d:glas`, `habit:avoid` |
+| `habit:` | macht eine [Gewohnheit](habits.md) daraus: `habit:` (täglich), `habit:3/w`, `habit:2/m`, `habit:8/d:glas`, `habit:150/w:min:15,30,45` (mit den Mengen des Wählers), `habit:avoid` |
 | `z:` | schon verbrachte Zeit buchen: `z:1h30` (endet jetzt), `z:gestern 2h`, `z:14-15:30`, `z:gestern 14:00-15:30` |
 | `x:` | gleich als erledigt anlegen: `x:` (jetzt), `x:gestern` |
 | `/name` | eine [Vorlage](#vorlagen) anwenden |

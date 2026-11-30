@@ -16,6 +16,7 @@ A task becomes a habit through `habit:` in quick capture:
 | `habit:3/w` | three times a week (Monday to Sunday) |
 | `habit:2/m` | twice a calendar month |
 | `habit:8/d:glass` | an amount with a unit: eight glasses a day |
+| `habit:150/w:min:15,30,45` | with a unit, plus the amounts the picker offers |
 | `habit:avoid` | something to avoid: only relapses are entered |
 
 ```sh
@@ -36,8 +37,9 @@ entries stay.
 
 There are three kinds of entry:
 
-- **done:** done once. With a unit, each entry counts 1, so tap again for
-  the next glass. On the command line `--amount 2` enters two at once.
+- **done:** done once. With a unit, an entry carries an amount: the
+  button asks how much (see below), and on the command line `--amount 30`
+  enters thirty. Without `--amount` an entry counts 1.
 - **fail:** not done, on purpose. This is different from entering nothing.
   For a habit to avoid it is a relapse.
 - **pause:** holiday or illness. The streak does not break. On the command
@@ -46,13 +48,24 @@ There are three kinds of entry:
 An entry is for today or a day before, never a later day. A wrong entry is
 deleted, never changed. Two phones that each tap +1 offline add up to 2.
 
+**How much, with a unit.** For a habit with a unit, the button asks
+how much instead of entering 1. It offers the habit's presets, a number of
+your own and the day, which is today unless you pick another one. Set the
+presets after the unit, up to 8 whole numbers: `habit:150/w:min:15,30,45`,
+or `samu habit set <id> 150/w:min:15,30,45`. Without your own presets a
+unit of minutes (`min`, `minutes`, `Minuten`) offers 10, 20, 30, 45 and 60,
+and any other unit 1, 2, 3, 5 and 10. `samu habit show` lists them.
+
 ### Web
 
-- In every list the row shows a button instead of the circle: ✓, or **+1**
-  with `5/8` beside it. The button turns green once the goal is met. A habit
+- In every list the row shows a button instead of the circle: ✓, **+1**
+  with `5/8` beside it, or **+…** for a habit with a unit, which opens the
+  picker beside it (a preset enters at once, Enter enters your own number,
+  Escape closes it). The button turns green once the goal is met. A habit
   to avoid shows "free for n d" and a button **Relapse**. The small figure
   beside it is the streak.
-- The context menu has "Done today" (not for a habit to avoid),
+- The context menu has "Done today" (for a habit with a unit "Enter …",
+  which opens the picker; not for a habit to avoid),
   "Not done today" (for a habit to avoid "Relapse today") and
   "Pause today".
 - The inspector's part **Streak** shows the goal, the streak, the longest
@@ -61,12 +74,17 @@ deleted, never changed. Two phones that each tap +1 offline add up to 2.
 
 ### App
 
-- **Row:** ✓ or **+1** with `5/8` and 🔥 with the streak. A habit to avoid
+- **Row:** ✓, **+1**, or **+…** for a habit with a unit, with `5/8` and 🔥
+  with the streak. **+…** opens a sheet: the chips on top pick today,
+  yesterday or another day, so choose the day first; the presets enter at
+  once, the wheel and "Enter" enter a number of your own. A habit to avoid
   shows "free for n d" and has no button.
-- **Swipe right** means "today done" and never completes the habit. For a
+- **Swipe right** means "today done" (with a unit it opens the sheet) and
+  never completes the habit. For a
   habit to avoid, swiping does nothing, so a relapse cannot happen by
   accident.
-- **Long press** opens a menu: "Done today" or "+1 today", "Not done
+- **Long press** opens a menu: "Done today", "+1 today" or, with a unit,
+  "Enter …", "Not done
   today" (for a habit to avoid "Relapse today"), "Pause today", and
   "Complete", which ends the habit. While you are picking tasks, a
   long press picks as usual.
@@ -84,7 +102,8 @@ Drag "samudo · Habits" onto the home screen. It lists every open habit, in
 the order of projects and positions, including habits that are only shown
 in their own scope.
 
-- **✓ or +1** enters today as done. The row fades once the goal is met.
+- **✓ or +1** enters today as done, also for a habit with a unit, where it
+  counts 1. The row fades once the goal is met.
 - **The title** opens the task with its section "Streak", where you take
   back a wrong tap.
 - **A habit to avoid** shows "free for n d" without a button. Enter a

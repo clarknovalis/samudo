@@ -31,7 +31,7 @@ type and warnings appear under the field.
 | `every+:` | repeat, fixed, skipping missed occurrences up to today |
 | `every!:` | repeat, due counted from the day you complete it |
 | `prop:key=value` | set a property: `prop:ticket=ABC-345`, `prop:place="two words"`; the key in lower case, several allowed. A key that does not read or a system key (`org_id`, `source`) stays in the title, with a warning |
-| `habit:` | make it a [habit](habits.md): `habit:` (daily), `habit:3/w`, `habit:2/m`, `habit:8/d:glass`, `habit:avoid` |
+| `habit:` | make it a [habit](habits.md): `habit:` (daily), `habit:3/w`, `habit:2/m`, `habit:8/d:glass`, `habit:150/w:min:15,30,45` (with the picker's amounts), `habit:avoid` |
 | `z:` | book time already spent: `z:1h30` (ending now), `z:yesterday 2h`, `z:14-15:30`, `z:yesterday 14:00-15:30` |
 | `x:` | made already completed: `x:` (now), `x:yesterday` |
 | `/name` | apply a [template](#templates) |

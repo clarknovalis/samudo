@@ -62,6 +62,12 @@ links work as on any task. A tag named `habit` has no meaning of its own.
   fields).
 - **`unit`**: optionally a word for the amount, such as "glass". Without
   a unit every entry counts 1, and `times` is the number of entries.
+- **`presets`**: with a unit, optionally the amounts the picker of §6
+  offers, at most 8 whole numbers from 1 to 100000. Without them
+  `samu-core` offers 10, 20, 30, 45 and 60 for a unit of minutes and 1,
+  2, 3, 5 and 10 for any other; `HabitStatus.presets` carries the
+  resolved list, so no client computes it. A client older than
+  `samu-api` 0.1.68 drops them when it writes `habit` anew.
 
 A habit has no repetition and no dates. Availability (ADR 0006) treats it
 like any open task without dates. Completing or dropping it ends the
@@ -141,6 +147,10 @@ Quick capture (ADR 0011) knows `habit:`:
 - `habit:` or `habit:1/d` daily, `habit:3/w` three times a week,
   `habit:2/m` twice a month;
 - `habit:8/d:glass` an amount with a unit;
+- `habit:150/w:min:15,30,45` with the picker's presets after the unit.
+  The last part counts as presets only when it is nothing but digits and
+  commas, so a unit with a colon stays a unit; a unit of only digits is
+  refused;
 - `habit:avoid` avoiding.
 
 So a template `/habit` captures a habit in one go, for instance
@@ -150,7 +160,11 @@ same syntax, also for existing habits.
 ### 6. Interfaces
 
 - **Row in every list** (web; the app per ADR 0092): instead of the
-  circle, `build` has a ✓ button; with a unit +1 and `5/8` beside it;
+  circle, `build` has a ✓ button; +1 and `5/8` beside it for a goal above
+  1; with a unit +… that asks how much: the presets enter at once, a
+  number of one's own and a day up to today can be chosen (web: a picker
+  beside the button; app: a sheet with a wheel, also on swipe and in the
+  day's sheet; the widget keeps +1);
   `avoid` shows "free for n days" with a "Relapse" button. Fail and pause
   are in the context menu. The streak stands beside it as a small number.
 - **Inspector:** part `series` (foreseen in ADR 0072 §6) with streak,
@@ -192,3 +206,5 @@ same syntax, also for existing habits.
 
 - 2026-11-13 (ADR 0093): §7 left habits without a daily reminder,
   because reminders hung on dates (ADR 0030).
+- 2026-11-30: §1 `presets`, §5 their short form, §6 the picker for a
+  habit with a unit instead of +1 (`samu-api` 0.1.68).

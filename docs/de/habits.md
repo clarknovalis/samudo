@@ -17,6 +17,7 @@ Eine Aufgabe wird durch `habit:` in der Schnellerfassung zur Gewohnheit:
 | `habit:3/w` | dreimal die Woche (Montag bis Sonntag) |
 | `habit:2/m` | zweimal im Kalendermonat |
 | `habit:8/d:glas` | eine Menge mit Einheit: acht Gläser am Tag |
+| `habit:150/w:min:15,30,45` | mit Einheit, dazu die Mengen, die der Wähler anbietet |
 | `habit:avoid` | etwas zum Vermeiden: Eingetragen werden nur Rückfälle |
 
 ```sh
@@ -38,9 +39,9 @@ bleiben.
 
 Es gibt drei Arten von Einträgen:
 
-- **geschafft:** einmal getan. Mit Einheit zählt jeder Eintrag 1, also für
-  das nächste Glas noch einmal tippen. Auf der Kommandozeile trägt
-  `--amount 2` zwei auf einmal ein.
+- **geschafft:** einmal getan. Mit Einheit trägt ein Eintrag eine Menge:
+  Der Knopf fragt, wie viel (siehe unten), und auf der Kommandozeile trägt
+  `--amount 30` dreißig ein. Ohne `--amount` zählt ein Eintrag 1.
 - **nicht geschafft:** bewusst nicht getan. Das ist etwas anderes, als
   nichts einzutragen. Bei einer Gewohnheit zum Vermeiden ist es ein
   Rückfall.
@@ -51,13 +52,25 @@ Ein Eintrag gilt für heute oder einen Tag davor, nie für einen späteren
 Tag. Ein falscher Eintrag wird gelöscht, nie geändert. Zwei Handys, die
 offline je +1 tippen, ergeben zusammen 2.
 
+**Wie viel, mit Einheit.** Bei einer Gewohnheit mit Einheit fragt der Knopf,
+wie viel, statt 1 einzutragen. Er bietet die Vorgaben der Gewohnheit, eine
+eigene Zahl und den Tag an, der heute ist, solange man keinen anderen
+wählt. Die Vorgaben stehen hinter der Einheit, bis zu 8 ganze Zahlen:
+`habit:150/w:min:15,30,45` oder `samu habit set <id> 150/w:min:15,30,45`.
+Ohne eigene Vorgaben bietet eine Einheit in Minuten (`min`, `minutes`,
+`Minuten`) 10, 20, 30, 45 und 60 an, jede andere 1, 2, 3, 5 und 10.
+`samu habit show` nennt sie.
+
 ### Web
 
-- In jeder Liste zeigt die Zeile einen Knopf statt des Kreises: ✓ oder
-  **+1** mit `5/8` daneben. Der Knopf wird grün, sobald das Ziel erreicht
+- In jeder Liste zeigt die Zeile einen Knopf statt des Kreises: ✓, **+1**
+  mit `5/8` daneben oder **+…** bei einer Gewohnheit mit Einheit, das den
+  Wähler daneben öffnet (eine Vorgabe trägt sofort ein, Enter die eigene
+  Zahl, Escape schließt ihn). Der Knopf wird grün, sobald das Ziel erreicht
   ist. Eine Gewohnheit zum Vermeiden zeigt „frei seit n T“ und einen Knopf
   **Rückfall**. Die kleine Zahl daneben ist die Serie.
-- Das Kontextmenü hat „Heute geschafft“ (nicht bei einer Gewohnheit zum
+- Das Kontextmenü hat „Heute geschafft“ (bei einer Gewohnheit mit Einheit
+  „Eintragen …“, das den Wähler öffnet; nicht bei einer Gewohnheit zum
   Vermeiden), „Heute nicht geschafft“ (bei einer Gewohnheit zum Vermeiden
   „Rückfall heute“) und „Pause heute“.
 - Der Teil **Serie** in den Details zeigt das Ziel, die Serie, die
@@ -67,12 +80,18 @@ offline je +1 tippen, ergeben zusammen 2.
 
 ### App
 
-- **Zeile:** ✓ oder **+1** mit `5/8` und 🔥 mit der Serie. Eine Gewohnheit
+- **Zeile:** ✓, **+1** oder **+…** bei einer Gewohnheit mit Einheit, mit
+  `5/8` und 🔥 mit der Serie. **+…** öffnet ein Blatt: Die Chips oben
+  wählen heute, gestern oder einen anderen Tag, also zuerst den Tag; die
+  Vorgaben tragen sofort ein, das Rad und „Eintragen“ eine eigene Zahl.
+  Eine Gewohnheit
   zum Vermeiden zeigt „frei seit n T“ und hat keinen Knopf.
-- **Nach rechts wischen** heißt „heute geschafft“ und erledigt die
+- **Nach rechts wischen** heißt „heute geschafft“ (mit Einheit öffnet es
+  das Blatt) und erledigt die
   Gewohnheit nie. Bei einer Gewohnheit zum Vermeiden tut Wischen nichts,
   damit ein Rückfall nicht aus Versehen passiert.
-- **Langes Drücken** öffnet ein Menü: „Heute geschafft“ oder „+1 heute“,
+- **Langes Drücken** öffnet ein Menü: „Heute geschafft“, „+1 heute“ oder,
+  mit Einheit, „Eintragen …“,
   „Heute nicht geschafft“ (bei einer Gewohnheit zum Vermeiden „Rückfall
   heute“), „Pause heute“ und „Erledigen“, das die Gewohnheit beendet.
   Während man Aufgaben auswählt, wählt langes Drücken wie gewohnt.
@@ -91,7 +110,8 @@ offline je +1 tippen, ergeben zusammen 2.
 Gewohnheit, in der Reihenfolge von Projekten und Positionen, auch
 Gewohnheiten, die nur in ihrem eigenen Scope erscheinen.
 
-- **✓ oder +1** trägt heute als geschafft ein. Die Zeile verblasst, sobald
+- **✓ oder +1** trägt heute als geschafft ein, auch bei einer Gewohnheit mit
+  Einheit, dort mit der Menge 1. Die Zeile verblasst, sobald
   das Ziel erreicht ist.
 - **Der Titel** öffnet die Aufgabe mit ihrem Abschnitt „Serie“, wo man
   einen falschen Tap zurücknimmt.
