@@ -18,13 +18,15 @@
 import { tr } from "./i18n.js";
 
 // Where an action works. `task` works on the list and the board, `list` and
-// `board` only there, `any` everywhere. Two places overlap unless one is
-// `list` and the other `board`.
+// `board` only there, `matrix` only in the matrix (which is a list to the
+// others), `any` everywhere. Two places overlap unless one is `board` and
+// the other `list` or `matrix`.
 export const PLACES = [
   ["any", tr("Überall")],
   ["task", tr("Aufgaben in Liste und Board")],
   ["list", tr("Liste")],
   ["board", "Board"],
+  ["matrix", "Matrix"],
   ["go", tr("Springen")],
 ];
 
@@ -63,6 +65,11 @@ export const ACTIONS = [
   { id: "board.left", title: tr("Karte eine Spalte nach links"), key: "Alt+ArrowLeft", place: "board" },
   { id: "board.right", title: tr("Karte eine Spalte nach rechts"), key: "Alt+ArrowRight", place: "board" },
   { id: "fold.all", title: tr("alle Gruppen zu / auf"), key: "Z", place: "task", hint: tr("Alt-Klick auf einen Pfeil: nur diese Gruppe offen") },
+  { id: "matrix.do", title: tr("einordnen: wichtig und dringend"), key: "1", place: "matrix", picks: true },
+  { id: "matrix.schedule", title: tr("einordnen: wichtig, nicht dringend"), key: "2", place: "matrix", picks: true },
+  { id: "matrix.delegate", title: tr("einordnen: dringend, nicht wichtig"), key: "3", place: "matrix", picks: true },
+  { id: "matrix.drop", title: tr("einordnen: weder wichtig noch dringend"), key: "4", place: "matrix", picks: true },
+  { id: "matrix.unsorted", title: tr("zurück zu „Nicht eingeordnet“"), key: "0", place: "matrix", picks: true },
   { id: "board.full", title: tr("Board: Vollbild an / aus"), key: "z", place: "board" },
   { id: "capture.child", title: tr("Unteraufgabe anlegen"), key: "N", place: "task" },
   {
@@ -179,7 +186,8 @@ export function canon(binding) {
   return steps.includes(null) || steps.length > 2 ? null : steps.join(" ");
 }
 
-export const overlaps = (a, b) => !((a === "list" && b === "board") || (a === "board" && b === "list"));
+const BESIDE_BOARD = ["list", "matrix"];
+export const overlaps = (a, b) => !((BESIDE_BOARD.includes(a) && b === "board") || (a === "board" && BESIDE_BOARD.includes(b)));
 
 // Whether two bindings get in each other's way: the same, or one is the
 // first key of the other (§6: a key is a prefix or a binding, not both).

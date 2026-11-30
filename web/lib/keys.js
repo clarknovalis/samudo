@@ -33,6 +33,7 @@ import { $ } from "./dom.js";
 import { cycleState, pickState, toggleFlag, toggleSequential } from "./detail.js";
 import { ACTIONS, action, conflicts, effective, inEffect, normalize, pretty } from "./keymap.js";
 import { foldHeadings, order, setDone } from "./list.js";
+import { sortSelected } from "./matrixview.js";
 import { copyLink, menuKey, menuOpen, openMenuHere } from "./menu.js";
 import { shiftTask } from "./reorder.js";
 import { indent, openBlockPalette, openGoPalette, openPalette, outdent } from "./palette.js";
@@ -119,6 +120,11 @@ const RUN = {
   "shift.down": (s) => s && shiftTask(s, 1),
   "board.left": () => shiftSelected(-1),
   "board.right": () => shiftSelected(1),
+  "matrix.do": () => sortSelected("do"),
+  "matrix.schedule": () => sortSelected("schedule"),
+  "matrix.delegate": () => sortSelected("delegate"),
+  "matrix.drop": () => sortSelected("drop"),
+  "matrix.unsorted": () => sortSelected("unsorted"),
   "fold.all": () => foldHeadings(),
   "board.full": () => onBoard() && setBoardFull(!boardFull()),
   "capture.child": (s) => {
@@ -170,6 +176,7 @@ function due(s, day) {
 function here(a) {
   if (a.place === "board") return onBoard();
   if (a.place === "list") return !onBoard();
+  if (a.place === "matrix") return $("middle").classList.contains("matrixed");
   return true;
 }
 

@@ -17,16 +17,22 @@
 //   working(status)   in a state that is not the first of its workflow
 //   visit(id)  a row drawn, for j/k
 //
+// Sorting (§7, §8): a row dragged onto a quadrant or the strip, onto a
+// zone in a quadrant's head, or sent there by a key. What that writes is
+// decided by matrix.js (`sortInto`); here it becomes one write, after the
+// small choice of a date where one is wanted.
+//
 // What a browser remembers per view (§9): the sorting of each quadrant,
 // the strip folded and its width. Its search lasts as long as the page.
 
-import { change, api } from "./api.js";
+import { change, api, together } from "./api.js";
+import { draggedTasks, forgetDrag, pickedStatuses, rowDrag } from "./bulk.js";
 import { $, el, replace } from "./dom.js";
 import { tr } from "./i18n.js";
-import { nextSort, placed, quadrantOrder, SORTABLE, stripOrder, urgentTagOf } from "./matrix.js";
+import { dayChoices, nextSort, placed, quadrantOf, quadrantOrder, SORTABLE, sortInto, stripOrder, urgentTagOf, zonesOf } from "./matrix.js";
 import { matcher, searchFrom } from "./query.js";
-import { byId, state, tagTitle, update } from "./state.js";
-import { shortDay, tagPath } from "./words.js";
+import { byId, isOpen, state, statusOf, tagTitle, update } from "./state.js";
+import { shortDay, tagPath, today } from "./words.js";
 
 const FOUR = ["do", "schedule", "delegate", "drop"];
 
@@ -85,6 +91,190 @@ function toggleStrip(key) {
 
 const widthOf = (key) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Number(keptFor(key).width) || DEFAULT_WIDTH));
 
+// --- Sorting into a quadrant (§7, §8) -------------------------------------
+
+// The matrix on screen, for the keys.
+let last = null;
+
+// A drop that waits for its date: { key, rule, target, kind, plans }.
+let asking = null;
+
+const toChange = (id) => (op) =>
+  op.addTag ? change.addTag(id, op.addTag) : op.removeTag ? change.removeTag(id, op.removeTag) : change.set(id, op.set, op.value);
+
+// Writes the plans, all in one write. `day` is the date for those that
+// asked for one, null for none. The reload is waited for, because only
+// the server knows whether a date makes a task urgent (its warning
+// period): what did not arrive where it was sent is said.
+async function send({ rule, target, plans }, day = null) {
+  const changes = plans.flatMap((p) => [
+    ...p.ops.map(toChange(p.id)),
+    ...(p.ask ? [change.set(p.id, "due", day ? { date: day } : null)] : []),
+  ]);
+  if (!changes.length) return;
+  try {
+    await together(() => api.write(changes));
+  } catch (error) {
+    update({ message: error.message });
+    return;
+  }
+  const dated = plans.filter((p) => p.ask).map((p) => statusOf(p.id)).filter(Boolean);
+  const n = dated.filter((s) => quadrantOf(rule, s) !== target).length;
+  if (n) update({ message: tr("Nicht im gewählten Quadranten: {n}. Ob ein Datum dringend macht, entscheidet die Warnfrist.", { n }) });
+}
+
+// Sends the open tasks `ids` to `target` (a quadrant or "unsorted"),
+// through `zone` of its head or plainly.
+function sortTasks(key, rule, ids, target, zone = null) {
+  const plans = ids
+    .map(statusOf)
+    .filter((s) => s && isOpen(s.task))
+    .map((s) => ({ id: s.task.id, ...sortInto(rule, s, target, zone) }));
+  const kind = plans.find((p) => p.ask)?.ask ?? null;
+  const drop = { key, rule, target, kind, plans };
+  if (!kind) {
+    send(drop);
+    return;
+  }
+  asking = { ...drop, fresh: true };
+  update({ message: null });
+}
+
+// `1` to `4` and `0` (§7): the picked tasks, or the selected one, to a
+// quadrant or the strip. False where no matrix is shown.
+export function sortSelected(target) {
+  if (!last || !document.querySelector("#list > .matrix")) return false;
+  const ids = state.picked.size ? pickedStatuses().map((s) => s.task.id) : state.selected ? [state.selected] : [];
+  if (ids.length) sortTasks(last.key, last.rule, ids, target);
+  return true;
+}
+
+function answer(day) {
+  const drop = asking;
+  asking = null;
+  update({});
+  if (drop) send(drop, day);
+}
+
+// Cancelling leaves every task where it was.
+function cancelAsk() {
+  asking = null;
+  update({});
+}
+
+const DAY_NAMES = {
+  today: tr("heute"),
+  tomorrow: tr("morgen"),
+  week: tr("diese Woche"),
+  "next-week": tr("nächste Woche"),
+  month: tr("in einem Monat"),
+};
+
+// The small choice of a date, in the head of the quadrant asked about.
+function askBar() {
+  const n = asking.plans.filter((p) => p.ask).length;
+  const text = asking.kind === "due" ? tr("Fällig ({n}):", { n }) : tr("Neues Datum ({n}):", { n });
+  const choice = (k, label, day) => el("button", { type: "button", "data-k": k, text: label, title: day ? shortDay({ date: day }) : null, onclick: () => answer(day) });
+  return el(
+    "div",
+    {
+      class: "q-ask",
+      role: "group",
+      "aria-label": text,
+      // The keys of the page are not meant here.
+      onkeydown: (event) => {
+        event.stopPropagation();
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        cancelAsk();
+      },
+    },
+    [
+      el("span", { class: "q-ask-text", text }),
+      ...dayChoices(asking.kind, today()).map(([name, day]) => choice(name, DAY_NAMES[name], day)),
+      el("input", {
+        type: "date",
+        "data-k": "date",
+        "aria-label": tr("Datum …"),
+        title: tr("Datum …"),
+        onchange: (event) => event.target.value && answer(event.target.value),
+      }),
+      asking.kind === "later" ? choice("none", tr("ohne Datum"), null) : null,
+      el("button", { type: "button", "data-k": "cancel", class: "link", text: tr("Abbrechen"), onclick: cancelAsk }),
+    ],
+  );
+}
+
+// While a row is dragged the matrix shows its zones. The class is set a
+// moment later: a layout that changes in `dragstart` ends the drag.
+function undrag() {
+  for (const node of document.querySelectorAll(".matrix.dragging")) node.classList.remove("dragging");
+  for (const node of document.querySelectorAll(".matrix .drop-into")) node.classList.remove("drop-into");
+}
+
+function drag(id) {
+  const row = rowDrag(id);
+  return {
+    draggable: row.draggable,
+    ondragstart: (event) => {
+      row.ondragstart(event);
+      const matrix = event.currentTarget.closest(".matrix");
+      setTimeout(() => draggedTasks() && matrix?.classList.add("dragging"));
+    },
+    ondragend: (event) => {
+      row.ondragend(event);
+      undrag();
+    },
+  };
+}
+
+// A quadrant, the strip or a zone as the target of a drop.
+function dropOn(ctx, target, zone = null) {
+  return {
+    ondragover: (event) => {
+      if (!draggedTasks()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = "move";
+      // A zone lies in its quadrant: only the innermost is marked.
+      for (const node of document.querySelectorAll(".matrix .drop-into")) if (node !== event.currentTarget) node.classList.remove("drop-into");
+      event.currentTarget.classList.add("drop-into");
+    },
+    ondragleave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.classList.remove("drop-into");
+    },
+    ondrop: (event) => {
+      const ids = draggedTasks();
+      undrag();
+      if (!ids) return;
+      event.preventDefault();
+      event.stopPropagation();
+      forgetDrag();
+      sortTasks(ctx.key, ctx.rule, ids, target, zone);
+    },
+  };
+}
+
+const ZONE_NAMES = { due: tr("fällig …"), tag: "Tag", later: tr("Datum ändern …"), untag: tr("Tag weg") };
+const ZONE_TITLES = {
+  A: tr("Priorität A"),
+  B: tr("Priorität B"),
+  C: tr("Priorität C"),
+  due: tr("Dringend durch ein Fälligkeitsdatum"),
+  tag: tr("Dringend durch das Dringend-Tag"),
+  later: tr("Ein neues Fälligkeitsdatum"),
+  untag: tr("Nur das Dringend-Tag entfernen"),
+};
+
+// The zones in the head of a quadrant (§8); shown only while a row is
+// dragged.
+const zones = (ctx, name) =>
+  el(
+    "div",
+    { class: "q-zones", "aria-hidden": "true" },
+    zonesOf(ctx.rule, name).map((zone) => el("span", { class: "q-zone", "data-zone": zone, text: ZONE_NAMES[zone] ?? zone, title: ZONE_TITLES[zone], ...dropOn(ctx, name, zone) })),
+  );
+
 // --- Rows -----------------------------------------------------------------
 
 const rowClasses = (status, base) =>
@@ -109,7 +299,7 @@ function tagCell(ctx, task) {
 function quadrantRow(ctx, status) {
   const task = status.task;
   ctx.visit(task.id);
-  return el("tr", { class: rowClasses(status, "trow"), "data-id": task.id, onclick: (event) => ctx.rowClick(event, task.id) }, [
+  return el("tr", { class: rowClasses(status, "trow"), "data-id": task.id, onclick: (event) => ctx.rowClick(event, task.id), ...drag(task.id) }, [
     el("td", { class: "title-cell" }, el("span", { class: "lead" }, [...ctx.lead(status), el("span", { class: "q-text" }, [ctx.lines(task), stateChip(status)])])),
     el("td", { class: "q-priority" }, task.priority ? el("span", { class: `prio prio-${task.priority}`, text: task.priority }) : ""),
     el("td", { class: "q-due" }, dueCell(status)),
@@ -121,7 +311,7 @@ function quadrantRow(ctx, status) {
 function stripRow(ctx, status) {
   const task = status.task;
   ctx.visit(task.id);
-  return el("li", { class: rowClasses(status, "row"), "data-id": task.id, onclick: (event) => ctx.rowClick(event, task.id) }, [
+  return el("li", { class: rowClasses(status, "row"), "data-id": task.id, onclick: (event) => ctx.rowClick(event, task.id), ...drag(task.id) }, [
     ...ctx.lead(status),
     ctx.lines(task),
     el("span", { class: "meta" }, [
@@ -154,12 +344,14 @@ function quadrant(ctx, name, statuses) {
       }),
     );
   };
-  return el("section", { class: `quadrant q-${name}`, "data-quadrant": name, "aria-label": ctx.titles[name] }, [
+  return el("section", { class: `quadrant q-${name}`, "data-quadrant": name, "aria-label": ctx.titles[name], ...dropOn(ctx, name) }, [
     el("div", { class: "q-head" }, [
       el("h3", { text: ctx.titles[name] }),
       el("span", { class: "q-verb", text: VERBS[name] }),
       el("span", { class: "count", text: String(rows.length) }),
+      zones(ctx, name),
     ]),
+    asking?.target === name ? askBar() : null,
     el(
       "div",
       { class: "q-scroll", "data-scroll": name },
@@ -191,7 +383,8 @@ function strip(ctx, statuses) {
     el("h3", { text: ctx.titles.unsorted, onclick: () => toggleStrip(key) }),
     el("span", { class: "count", text: String(statuses.length) }),
   ]);
-  if (folded) return el("aside", { class: "matrix-strip folded", "data-quadrant": "unsorted", "aria-label": ctx.titles.unsorted }, [head]);
+  const drop = dropOn(ctx, "unsorted");
+  if (folded) return el("aside", { class: "matrix-strip folded", "data-quadrant": "unsorted", "aria-label": ctx.titles.unsorted, ...drop }, [head]);
 
   const line = searches.get(key) ?? "";
   const { searchChips, search } = searchFrom(line);
@@ -226,7 +419,7 @@ function strip(ctx, statuses) {
       } else if (event.key === "Escape") event.target.blur();
     },
   });
-  return el("aside", { class: "matrix-strip", "data-quadrant": "unsorted", "aria-label": ctx.titles.unsorted }, [
+  return el("aside", { class: "matrix-strip", "data-quadrant": "unsorted", "aria-label": ctx.titles.unsorted, ...drop }, [
     head,
     field,
     el(
@@ -304,7 +497,7 @@ function matrixView(ctx) {
   // Drawn in the order j/k walk: the quadrants, then the strip.
   const quadrants = FOUR.map((name) => quadrant(ctx, name, at[name]));
   const side = strip(ctx, at.unsorted);
-  node = el("div", { class: `matrix${folded ? " strip-folded" : ""}`, "data-view-key": ctx.key, style: `--strip: ${widthOf(ctx.key)}px` }, [
+  node = el("div", { class: `matrix${folded ? " strip-folded" : ""}${draggedTasks() ? " dragging" : ""}`, "data-view-key": ctx.key, style: `--strip: ${widthOf(ctx.key)}px` }, [
     side,
     folded ? null : resizer(ctx.key, () => node),
     el("div", { class: "matrix-grid" }, [
@@ -324,11 +517,15 @@ function matrixView(ctx) {
 export function drawMatrix(node, ctx) {
   const before = node.querySelector(":scope > .matrix");
   const same = before?.dataset.viewKey === ctx.key;
+  last = { key: ctx.key, rule: ctx.rule };
+  // A question belongs to the view it was asked in.
+  if (asking && asking.key !== ctx.key) asking = null;
   const scrolls = new Map();
   if (same) for (const box of before.querySelectorAll("[data-scroll]")) scrolls.set(box.dataset.scroll, box.scrollTop);
   const active = document.activeElement;
   const typing = same && active?.classList?.contains("strip-search") ? [active.selectionStart, active.selectionEnd] : null;
   const onBar = same && active?.classList?.contains("matrix-resizer");
+  const inAsk = same && active?.closest?.(".q-ask") ? active.dataset.k : null;
   replace(node, matrixView(ctx));
   for (const box of node.querySelectorAll("[data-scroll]")) {
     const top = scrolls.get(box.dataset.scroll);
@@ -340,6 +537,11 @@ export function drawMatrix(node, ctx) {
     field?.setSelectionRange?.(typing[0], typing[1]);
   }
   if (onBar) node.querySelector(".matrix-resizer")?.focus();
+  // The choice of a date takes the focus when it opens and keeps it.
+  if (asking?.fresh || inAsk) {
+    if (asking) asking.fresh = false;
+    (node.querySelector(`.q-ask [data-k="${inAsk ?? ""}"]`) ?? node.querySelector(".q-ask button"))?.focus();
+  }
 }
 
 // --- The button "Regel" and its menu (§9) ---------------------------------

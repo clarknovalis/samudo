@@ -1492,6 +1492,18 @@ body[data-demo="on"] #gate { min-height: calc(100vh - var(--demo-h, 0px)); }
 .quadrant .q-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .quadrant .q-head .q-verb { font-size: 12px; color: var(--muted); }
 .quadrant .q-head .count { margin-left: auto; font-size: 12px; }
+/* Sorting (§7, §8): a quadrant and the strip take a dragged row, the zones
+   in a head show only while one is dragged, and a date is asked for below
+   the head. */
+.quadrant.drop-into, .matrix-strip.drop-into { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--select); }
+.quadrant .q-head { position: relative; }
+.quadrant .q-zones { display: none; position: absolute; inset: 0 6px 0 auto; align-items: center; gap: 4px; padding-left: 12px; background: var(--pane); }
+.matrix.dragging .q-zones { display: flex; }
+.q-zone { border: 1px dashed var(--muted); border-radius: 6px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
+.q-zone.drop-into { border: 1px solid var(--accent); background: var(--accent); color: var(--pane); }
+.q-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--accent); font-size: 13px; }
+.q-ask input[type="date"] { min-width: 0; }
+.matrix [draggable="true"] { cursor: grab; }
 .quadrant .q-scroll { flex: 1; min-height: 0; overflow: auto; }
 .quadrant .q-scroll > .empty { margin: 10px; }
 .q-table thead th { position: sticky; top: 0; z-index: 1; background: var(--pane); }

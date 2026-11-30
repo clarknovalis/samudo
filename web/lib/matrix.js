@@ -140,3 +140,104 @@ export function nextSort(sort, column) {
   if (sort?.by !== column) return { by: column, desc: false };
   return sort.desc ? null : { by: column, desc: true };
 }
+
+// --- Sorting a task into a quadrant (§7, §8) ------------------------------
+
+const FOUR = ["do", "schedule", "delegate", "drop"];
+const UPPER = ["do", "schedule"];
+const URGENT = ["do", "delegate"];
+
+const isImportant = (rule, task) => ["A", "B", "C"].includes(task.priority) && task.priority <= rule.important;
+
+// The drop zones in the head of a quadrant (§8), only what makes sense
+// there: the priorities of its row, then the means of its column. `due`
+// and `later` ask for a date; `tag` and `untag` need an urgent tag.
+export function zonesOf(rule, quadrant) {
+  if (!FOUR.includes(quadrant)) return [];
+  const strict = rule.important === "A";
+  const row = UPPER.includes(quadrant) ? (strict ? ["A"] : ["A", "B"]) : strict ? ["B", "C"] : ["C"];
+  const column = URGENT.includes(quadrant) ? ["due", rule.urgentTag ? "tag" : null] : ["later", rule.urgentTag ? "untag" : null];
+  return [...row, ...column.filter(Boolean)];
+}
+
+// What a drop of the task of `status` on `target` writes (§7): a quadrant
+// or "unsorted", with `zone` one of zonesOf(rule, target) or null for the
+// plain drop. Answers `{ ops, ask }`. `ops` are the writes, each
+// `{ set, value }`, `{ addTag }` or `{ removeTag }`. `ask` says that a
+// date is wanted before anything is written: "due" for one that makes the
+// task urgent, "later" for one that lets it be urgent no longer; the date
+// then goes to the field `due`.
+export function sortInto(rule, status, target, zone = null) {
+  const task = status.task;
+  const ops = [];
+  if (target === "unsorted") {
+    // On the strip only the priority goes.
+    if (task.priority) ops.push({ set: "priority", value: null });
+    return { ops, ask: null };
+  }
+  if (!FOUR.includes(target)) return { ops, ask: null };
+
+  // The row: the priority, without a dialog.
+  let priority = task.priority ?? null;
+  if (["A", "B", "C"].includes(zone)) priority = zone;
+  else if (!UPPER.includes(target)) priority = "C";
+  else if (!isImportant(rule, task)) priority = "A";
+  if (priority !== (task.priority ?? null)) ops.push({ set: "priority", value: priority });
+
+  // The column: what makes it urgent, or what made it.
+  const carried = (task.tags ?? []).map((t) => t.tag).filter((t) => rule.urgentTags.has(t));
+  let ask = null;
+  if (URGENT.includes(target)) {
+    const named = rule.urgentTag && !carried.includes(rule.urgentTag) ? [{ addTag: rule.urgentTag }] : [];
+    if (zone === "due") ask = "due";
+    else if (zone === "tag") ops.push(...named);
+    else if (!urgent(rule, status)) {
+      if (rule.urgentTag) ops.push(...named);
+      else if (rule.flag) ops.push({ set: "flagged", value: true });
+      else ask = "due";
+    }
+  } else {
+    for (const tag of carried) ops.push({ removeTag: tag });
+    if (zone !== "untag") {
+      if (rule.flag && task.flagged) ops.push({ set: "flagged", value: false });
+      // Urgent by its date, it would jump back.
+      if (zone === "later" || status.due === "soon" || status.due === "overdue") ask = "later";
+    }
+  }
+  return { ops, ask };
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+const dayText = (date) => `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+const dayDate = (day) => new Date(`${day}T00:00:00Z`);
+
+function plusDays(day, days) {
+  const date = dayDate(day);
+  date.setUTCDate(date.getUTCDate() + days);
+  return dayText(date);
+}
+
+// The days the small choice offers (§7) on `today` ("2026-03-10"), as
+// `[name, day]`: for "due" today, tomorrow and the Sunday of this week;
+// for "later" the Monday of next week and the same day a month on (the
+// last of that month where it has no such day).
+export function dayChoices(ask, today) {
+  const weekday = dayDate(today).getUTCDay();
+  if (ask === "due") {
+    return [
+      ["today", today],
+      ["tomorrow", plusDays(today, 1)],
+      ["week", plusDays(today, (7 - weekday) % 7)],
+    ];
+  }
+  const month = dayDate(today);
+  const day = month.getUTCDate();
+  month.setUTCDate(1);
+  month.setUTCMonth(month.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+  month.setUTCDate(Math.min(day, last));
+  return [
+    ["next-week", plusDays(today, ((8 - weekday) % 7) || 7)],
+    ["month", dayText(month)],
+  ];
+}
