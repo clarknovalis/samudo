@@ -13,6 +13,8 @@
 
 import { api, change } from "./api.js";
 import { $, el, uuidv7 } from "./dom.js";
+import { drawOffered, drawable, newDrawing, openDrawing } from "./draw.js";
+import { isDrawing } from "./drawing.js";
 import { richText } from "./rich.js";
 import { info } from "./message.js";
 import { state, update } from "./state.js";
@@ -43,6 +45,10 @@ const byAge = (a, b) => a.created.localeCompare(b.created) || a.id.localeCompare
 
 export const commentsOf = (owner) => state.comments.filter((c) => c.owner === owner).sort(byAge);
 export const attachmentsOf = (owner) => state.attachments.filter((a) => a.owner === owner).sort(byAge);
+
+// The title of the task or project `owner`, for the name of a drawing.
+const titleOf = (owner) =>
+  (state.tasks.find((t) => t.id === owner) ?? state.projects.find((p) => p.id === owner))?.title ?? "";
 
 function sizeText(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -136,7 +142,10 @@ function attachmentView(a) {
   const type = a.media_type.split(";")[0];
   let view;
   if (type.startsWith("image/")) {
-    view = el("a", { href: url, target: "_blank", rel: "noopener" }, el("img", { src: url, alt: a.name, loading: "lazy" }));
+    // A drawing is white in its file and shown inverted in the dark
+    // (ADR 0150 §5).
+    const img = el("img", { src: url, alt: a.name, loading: "lazy", class: isDrawing(a) ? "drawing" : null });
+    view = el("a", { href: url, target: "_blank", rel: "noopener" }, img);
   } else if (type.startsWith("audio/")) {
     view = el("audio", { src: url, controls: true, preload: "metadata" });
   } else if (type.startsWith("video/")) {
@@ -149,6 +158,11 @@ function attachmentView(a) {
       el("a", { href: url, download: a.name, text: a.name }),
       el("span", { class: "quiet", text: sizeText(a.size) }),
       a.created_by?.kind === "agent" ? el("span", { class: "agent", text: "Agent" }) : null,
+      // Only with an editor, and only on what this kind of session wrote:
+      // the server refuses a new file for any other (ADR 0150 §6, §8).
+      mine(a) && drawable(a)
+        ? el("button", { type: "button", text: tr("Zeichnung bearbeiten"), onclick: () => openDrawing(a) })
+        : null,
       mine(a) ? deleteButton(a) : null,
     ]),
   ]);
@@ -388,6 +402,11 @@ function composer(owner) {
         text: recordingHere ? tr("■ Aufnahme beenden") : tr("● Aufnehmen"),
         onclick: () => toggleRecording(owner),
       }),
+      // Only where the server names an editor (ADR 0150 §8). The drawing
+      // hangs on the task or project itself and is named after it.
+      drawOffered()
+        ? el("button", { type: "button", text: tr("Zeichnung …"), onclick: () => newDrawing(owner, titleOf(owner)) })
+        : null,
       picker,
     ]),
     el("p", {
