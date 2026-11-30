@@ -3761,6 +3761,11 @@ fn habit_entries_count_offline_and_never_complete_the_habit() {
     );
     assert_eq!(lines[0].habit.target, 8);
     assert_eq!(lines[0].habit.unit.as_deref(), Some("Glas"));
+    // ADR 0091 §6: the picker's amounts, the defaults of a unit; none
+    // without one; today's date for its "yesterday".
+    assert_eq!(lines[0].habit.presets, [1, 2, 3, 5, 10]);
+    assert!(lines[2].habit.presets.is_empty());
+    assert_eq!(lines[0].habit.date.len(), 10);
     assert_eq!(lines[1].habit.kind, "avoid");
     assert_eq!(lines[2].habit.per, "week");
     assert!(samu.task(plain.clone()).unwrap().row.habit.is_none());
@@ -3791,6 +3796,15 @@ fn habit_entries_count_offline_and_never_complete_the_habit() {
         (2, "partial", false)
     );
     assert!(!row.done, "an entry never completes the habit");
+    // An amount from the picker (ADR 0091 §6) counts as such; taken back.
+    let five = samu
+        .enter_habit(water.clone(), "done".into(), None, Some(5))
+        .unwrap();
+    let habit = samu.task(water.clone()).unwrap().row.habit.unwrap();
+    assert_eq!(habit.amount, 7);
+    samu.remove_habit_entry(five).unwrap();
+    let habit = samu.task(water.clone()).unwrap().row.habit.unwrap();
+    assert_eq!(habit.amount, 2);
 
     // What the phone refuses before the server does.
     assert!(
@@ -3834,7 +3848,8 @@ fn habit_entries_count_offline_and_never_complete_the_habit() {
     assert!(detail.entries[0].pending);
 
     let report = samu.sync().unwrap();
-    assert_eq!((report.pushed, report.rejected), (before + 3, 0));
+    // The amount of 5 and its taking back go too; the server sums 2.
+    assert_eq!((report.pushed, report.rejected), (before + 5, 0));
     let server_side: Value = other
         .call("GET", &format!("/habits/{water}"), None)
         .unwrap()

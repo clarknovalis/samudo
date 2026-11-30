@@ -49,6 +49,9 @@ pub struct HabitRow {
     pub streak: u32,
     /// What today is: `done`, `partial`, `fail`, `pause`, `none`.
     pub today: String,
+    /// Today's date in the account's zone, `YYYY-MM-DD`, for the picker's
+    /// "yesterday".
+    pub date: String,
     /// The period's goal is reached; for `avoid` no relapse in it.
     pub met: bool,
 }
@@ -144,6 +147,7 @@ pub(crate) fn habit_row(status: &HabitStatus) -> Option<HabitRow> {
         presets: status.presets.clone(),
         streak: status.streak,
         today: word(serde_json::to_value(status.day)),
+        date: status.today.to_string(),
         met: status.period.met,
     })
 }

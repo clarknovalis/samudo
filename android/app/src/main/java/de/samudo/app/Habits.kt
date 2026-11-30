@@ -13,17 +13,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -37,8 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.samudo.app.mobile.HabitDayRow
@@ -70,7 +76,12 @@ internal fun HabitMark(habit: HabitRow, tap: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (counts && !habit.met) "+1" else "✓",
+            when {
+                habit.met -> "✓"
+                habit.unit != null -> "+…"
+                counts -> "+1"
+                else -> "✓"
+            },
             color = if (habit.met) t.ok else t.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         )
     }
@@ -98,10 +109,14 @@ internal fun HabitFigures(habit: HabitRow) {
  * or relapse, a pause today, and completing, which ends the habit.
  */
 @Composable
-internal fun HabitMenu(id: String, habit: HabitRow, open: Boolean, close: () -> Unit, act: (Samu.() -> Unit) -> Unit) {
+internal fun HabitMenu(
+    id: String, habit: HabitRow, open: Boolean, close: () -> Unit, act: (Samu.() -> Unit) -> Unit, pick: () -> Unit,
+) {
     val avoid = habit.kind == "avoid"
     DropdownMenu(expanded = open, onDismissRequest = close) {
-        if (!avoid) {
+        if (!avoid && habit.unit != null) {
+            DropdownMenuItem(text = { Text(tr("Eintragen …")) }, onClick = { close(); pick() })
+        } else if (!avoid) {
             DropdownMenuItem(
                 text = { Text(if (Words.habitCounts(habit)) tr("+1 heute") else tr("Heute geschafft")) },
                 onClick = { close(); act { enterHabit(id, "done", null, null) } },
@@ -213,6 +228,10 @@ private fun HabitDaySheet(id: String, d: HabitDetail, day: String, act: (Samu.()
     val avoid = d.row.kind == "avoid"
     val state = d.days.firstOrNull { it.day == day }
     val entries = d.entries.filter { it.day == day || (it.status == "pause" && it.day <= day && (it.until ?: it.day) >= day) }
+    var amount by remember { mutableStateOf(false) }
+    if (amount) {
+        HabitAmountSheet(Words.day(day), d.row, day, { on, n -> act { enterHabit(id, "done", on, n) } }) { amount = false }
+    }
     ModalBottomSheet(onDismissRequest = close) {
         Column(Modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(Words.day(day) + (if (day == d.today) tr(" · heute") else ""), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = t.fg)
@@ -226,10 +245,91 @@ private fun HabitDaySheet(id: String, d: HabitDetail, day: String, act: (Samu.()
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (avoid) OutlinedButton(onClick = { act { freeFrom(id, day) } }) { Text(tr("Frei ab hier")) }
+                else if (d.row.unit != null) OutlinedButton(onClick = { amount = true }) { Text(tr("Eintragen …")) }
                 else OutlinedButton(onClick = { act { enterHabit(id, "done", day, null) } }) { Text(if (Words.habitCounts(d.row)) "+1" else tr("Geschafft")) }
                 OutlinedButton(onClick = { act { enterHabit(id, "fail", day, null) } }) { Text(if (avoid) tr("Rückfall") else tr("Nicht geschafft")) }
                 OutlinedButton(onClick = { act { enterHabit(id, "pause", day, null) } }) { Text(tr("Pause")) }
             }
         }
     }
+}
+
+/**
+ * How much, for a habit with a unit (ADR 0091 §6): a preset enters at
+ * once, the wheel and "Eintragen" a number of one's own. Without [day] it
+ * offers today, yesterday and another day up to today, above the presets
+ * because a preset enters at once; with one, that day.
+ * [enter] gets null for today.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun HabitAmountSheet(title: String, habit: HabitRow, day: String?, enter: (String?, UInt) -> Unit, close: () -> Unit) {
+    val t = LocalTokens.current
+    val context = LocalContext.current
+    val unit = habit.unit ?: ""
+    val presets = habit.presets
+    val top = ((presets.maxOrNull()?.toInt() ?: 10) * 4).coerceIn(20, 100_000)
+    var own by remember { mutableStateOf(presets.getOrNull(presets.size / 2)?.toInt() ?: 1) }
+    val today = habit.date
+    val yesterday = remember(today) { runCatching { java.time.LocalDate.parse(today).minusDays(1).toString() }.getOrNull() }
+    var picked by remember { mutableStateOf(day ?: today) }
+    val take: (Int) -> Unit = { n ->
+        close()
+        enter(if (day == null && picked == today) null else picked, n.toUInt())
+    }
+    ModalBottomSheet(onDismissRequest = close) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = t.fg)
+            Text(tr("Wie viel {unit}?", "unit" to unit), color = t.muted, fontSize = 13.sp)
+            if (day == null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = picked == today, onClick = { picked = today }, label = { Text(tr("Heute"), color = t.fg) })
+                    yesterday?.let { y ->
+                        FilterChip(selected = picked == y, onClick = { picked = y }, label = { Text(tr("Gestern"), color = t.fg) })
+                    }
+                    val other = picked != today && picked != yesterday
+                    FilterChip(
+                        selected = other,
+                        onClick = { pickPastDay(context, today) { picked = it } },
+                        label = { Text(if (other) Words.day(picked) else tr("Anderer Tag …"), color = t.fg) },
+                    )
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.forEach { n -> OutlinedButton(onClick = { take(n.toInt()) }) { Text("$n") } }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val fg = t.fg.toArgb()
+                AndroidView(
+                    factory = { ctx ->
+                        android.widget.NumberPicker(ctx).apply {
+                            minValue = 1
+                            maxValue = top
+                            value = own.coerceIn(1, top)
+                            wrapSelectorWheel = false
+                            setOnValueChangedListener { _, _, v -> own = v }
+                            if (android.os.Build.VERSION.SDK_INT >= 29) textColor = fg
+                        }
+                    },
+                )
+                Text(unit, color = t.muted, fontSize = 15.sp)
+                Spacer(Modifier.weight(1f))
+                Button(onClick = { take(own) }) { Text(tr("Eintragen")) }
+            }
+        }
+    }
+}
+
+/** A day up to [today] (`YYYY-MM-DD`) from the system's date picker. */
+private fun pickPastDay(context: android.content.Context, today: String, then: (String) -> Unit) {
+    val last = runCatching { java.time.LocalDate.parse(today) }.getOrElse { java.time.LocalDate.now() }
+    android.app.DatePickerDialog(context, { _, year, month, day ->
+        val picked = java.time.LocalDate.of(year, month + 1, day)
+        if (!picked.isAfter(last)) then(picked.toString())
+    }, last.year, last.monthValue - 1, last.dayOfMonth).apply {
+        datePicker.maxDate = last.atTime(23, 59).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }.show()
 }

@@ -426,6 +426,8 @@ internal fun SwipeRow(row: TaskRow, changed: () -> Unit, why: String? = null, pl
     val scope = rememberCoroutineScope()
     val habit = row.habit
     var menu by remember { mutableStateOf(false) }
+    // How much, for a habit with a unit (ADR 0091 §6).
+    var amount by remember { mutableStateOf(false) }
     val act: (Samu.() -> Unit) -> Unit = { action ->
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { Store.get(context).action() } }
@@ -447,6 +449,7 @@ internal fun SwipeRow(row: TaskRow, changed: () -> Unit, why: String? = null, pl
                 runCatching { Closing.run(context, listOf(row.id), dropped = false, title = row.title) }
                 changed()
             }
+            habit.kind != "avoid" && habit.unit != null -> amount = true
             habit.kind != "avoid" -> act { enterHabit(row.id, "done", null, null) }
         }
     }
@@ -477,6 +480,7 @@ internal fun SwipeRow(row: TaskRow, changed: () -> Unit, why: String? = null, pl
             } else {
                 Box(Modifier.fillMaxSize().background(t.ok).padding(start = 20.dp), contentAlignment = Alignment.CenterStart) {
                     val text = when {
+                        habit?.unit != null -> tr("+…  wie viel?")
                         habit != null -> if (Words.habitCounts(habit)) tr("+1  heute") else tr("✓  Heute geschafft")
                         row.done -> tr("Wieder öffnen")
                         else -> tr("✓  Erledigt")
@@ -498,8 +502,11 @@ internal fun SwipeRow(row: TaskRow, changed: () -> Unit, why: String? = null, pl
                 picked = Picks.has(row.id),
                 fold = row.folded?.let { folded -> { act { setTaskFolded(row.id, !folded) } } },
             ) { if (Picks.active) Picks.toggle(row) else menu = true }
-            if (habit != null) HabitMenu(row.id, habit, menu, { menu = false }, act)
+            if (habit != null) HabitMenu(row.id, habit, menu, { menu = false }, act) { amount = true }
             else if (menu) TaskMenu(row, act, flag) { menu = false }
+            if (amount && habit != null) {
+                HabitAmountSheet(row.title, habit, null, { day, n -> act { enterHabit(row.id, "done", day, n) } }) { amount = false }
+            }
         }
     }
 }
