@@ -6134,6 +6134,78 @@ fn attachments_when(
     panic!("the attachment of {task} never got there");
 }
 
+/// ADR 0150 §6: `samu attach --replace` puts a new file under a drawing,
+/// and under nothing else.
+#[test]
+fn attach_replace_gives_a_drawing_a_new_file() {
+    let server = signed_in_server();
+    let task = json_out(&server.samu(&["add", "Plan", "--format", "json"], None));
+    let task = task[0]["id"].as_str().unwrap().to_string();
+    let first = server.dir.join("plan.excalidraw.svg");
+    std::fs::write(&first, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+    let attached = json_out(&server.samu(
+        &["attach", &task, first.to_str().unwrap(), "--format", "json"],
+        None,
+    ));
+    let id = attached[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(attached[0]["media_type"], "image/svg+xml");
+
+    let next = server.dir.join("next.svg");
+    let text = "<svg xmlns=\"http://www.w3.org/2000/svg\"><g/></svg>";
+    std::fs::write(&next, text).unwrap();
+    let replaced = server.samu(
+        &[
+            "attach",
+            &id,
+            next.to_str().unwrap(),
+            "--replace",
+            "--format",
+            "json",
+        ],
+        None,
+    );
+    assert_eq!(
+        code(&replaced),
+        0,
+        "{}",
+        String::from_utf8_lossy(&replaced.stderr)
+    );
+    let replaced = json_out(&replaced);
+    assert_eq!(replaced[0]["id"], id.as_str());
+    assert_ne!(replaced[0]["blob"], attached[0]["blob"]);
+    let all = json_out(&server.samu(&["attachments", &task, "--format", "json"], None));
+    assert_eq!(all.as_array().unwrap().len(), 1, "{all}");
+    assert_eq!(all[0]["name"], "plan.excalidraw.svg");
+    assert_eq!(all[0]["blob"], replaced[0]["blob"]);
+    assert_eq!(all[0]["size"], text.len());
+    let hash = all[0]["blob"].as_str().unwrap();
+    let back = server.samu(&["blob", "get", hash], None);
+    assert_eq!(stdout(&back), text);
+
+    // A file that is no SVG is not a drawing, and a picture keeps its file.
+    let png = server.dir.join("x.png");
+    std::fs::write(&png, b"not really a picture").unwrap();
+    let wrong = server.samu(&["attach", &id, png.to_str().unwrap(), "--replace"], None);
+    assert_ne!(code(&wrong), 0);
+    let picture = json_out(&server.samu(
+        &["attach", &task, png.to_str().unwrap(), "--format", "json"],
+        None,
+    ));
+    let picture = picture[0]["id"].as_str().unwrap().to_string();
+    let kept = server.samu(
+        &["attach", &picture, next.to_str().unwrap(), "--replace"],
+        None,
+    );
+    assert_ne!(code(&kept), 0);
+    assert!(
+        String::from_utf8_lossy(&kept.stderr).contains("not a drawing"),
+        "{}",
+        String::from_utf8_lossy(&kept.stderr)
+    );
+    let all = json_out(&server.samu(&["attachments", &task, "--format", "json"], None));
+    assert_eq!(all.as_array().unwrap().len(), 2, "{all}");
+}
+
 /// ADR 0140 §3: `samu attach --transcribe` asks with the attachment,
 /// `samu transcribe` for one that is there; the text shows in
 /// `samu attachments`.

@@ -1757,6 +1757,31 @@ fn create(
     Ok(ChangeOutcome::Applied { seq: as_seq(seq) })
 }
 
+/// The size of the file an attachment is to point at, or why it may not:
+/// only a drawing changes its file, and only to one that is on the server
+/// (ADR 0150 §6).
+fn drawing_size(
+    tx: &Connection,
+    attachment: &serde_json::Map<String, Json>,
+    blob: &Json,
+) -> Result<Result<i64, Refused>> {
+    let text = |key: &str| attachment.get(key).and_then(Json::as_str).unwrap_or("");
+    if !crate::core::drawing::is_drawing(text("name"), text("media_type")) {
+        return Ok(Err(
+            "blob cannot be set on this object: only a drawing gets a new file".into(),
+        ));
+    }
+    let Some(hash) = blob.as_str() else {
+        return Ok(Err("blob: not a hash".into()));
+    };
+    let size: Option<i64> = tx
+        .query_row("SELECT size FROM blob WHERE hash = ?1", [hash], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(size.ok_or_else(|| format!("blob {hash} is not on the server")))
+}
+
 /// A comment or attachment is changed and deleted only from a session of the
 /// kind that wrote it (ADR 0039 §3, §5); one from before counts as a
 /// person's.
@@ -1926,6 +1951,13 @@ fn set(
         .transpose()
         .map_err(|what| Error::Corrupt { what })?;
     json.insert(field.into(), value.clone());
+    // A drawing gets a new file, and the size is the file's (ADR 0150 §6).
+    if h.kind == ObjectKind::Attachment && field == "blob" {
+        match drawing_size(tx, &json, value)? {
+            Ok(size) => json.insert("size".into(), size.into()),
+            Err(reason) => return Ok(rejected(reason)),
+        };
+    }
     let mut object = match Object::from_json(h.kind, Json::Object(json)) {
         Ok(object) => object,
         Err(reason) => return Ok(rejected(format!("{field}: {reason}"))),

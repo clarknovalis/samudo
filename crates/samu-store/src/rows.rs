@@ -325,11 +325,12 @@ pub(crate) fn layout(kind: ObjectKind) -> Option<(&'static str, &'static [Column
 
 /// Whether `field` is a field `set` may change on this kind. A comment keeps
 /// its owner, and an attachment its owner and its file: only the text and the
-/// name change (ADR 0039 §3, §5).
+/// name change (ADR 0039 §3, §5). The file of a drawing is the exception
+/// (ADR 0150 §6), which `set` checks on the attachment itself.
 pub(crate) fn settable(kind: ObjectKind, field: &str) -> bool {
     match kind {
         ObjectKind::Comment => field == "body",
-        ObjectKind::Attachment => field == "name",
+        ObjectKind::Attachment => matches!(field, "name" | "blob"),
         // An entry is deleted, never changed (ADR 0091 §2).
         ObjectKind::HabitEntry => false,
         // The owner stays; text, tick and place change (ADR 0141 §1).

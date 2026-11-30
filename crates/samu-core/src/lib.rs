@@ -28,6 +28,7 @@ pub mod clocking;
 pub mod close;
 pub mod convert;
 pub mod delete;
+pub mod drawing;
 pub mod forecast;
 pub mod grant;
 pub mod habit;

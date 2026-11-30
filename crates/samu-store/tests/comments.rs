@@ -384,6 +384,96 @@ fn an_attachment_on_a_comment_and_only_its_name_changes() {
     assert!(rejected(&delete(&mut store, on, 2_003, &person())));
 }
 
+/// ADR 0150 §6: a drawing gets a new file under the same attachment, with
+/// the size of that file; nothing else about it changes, and a renamed
+/// drawing is a picture again.
+#[test]
+fn a_drawing_gets_a_new_file_and_its_size() {
+    const NEXT: &str = "486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7";
+    let (mut store, owner) = with_task();
+    store.add_blob(HASH, 5, "image/svg+xml", now()).unwrap();
+    store.add_blob(NEXT, 9, "image/svg+xml", now()).unwrap();
+    let (id, mut value) = attachment(owner, 5);
+    value["name"] = json!("plan.excalidraw.svg");
+    value["media_type"] = json!("image/svg+xml");
+    assert!(applied(&create(
+        &mut store,
+        ObjectKind::Attachment,
+        &value,
+        &person()
+    )));
+    let file = |store: &AccountStore| match store.get(id).unwrap() {
+        Some(Object::Attachment(a)) => (a.blob, a.size),
+        other => panic!("not an attachment: {other:?}"),
+    };
+
+    // A file that is not on the server, and a session of another kind.
+    let missing = json!("a".repeat(64));
+    assert!(rejected(&set(
+        &mut store,
+        id,
+        "blob",
+        missing,
+        2_000,
+        &person()
+    )));
+    assert!(rejected(&set(
+        &mut store,
+        id,
+        "blob",
+        json!(NEXT),
+        2_001,
+        &agent()
+    )));
+    assert!(rejected(&set(
+        &mut store,
+        id,
+        "blob",
+        json!(7),
+        2_002,
+        &person()
+    )));
+    assert_eq!(file(&store), (HASH.to_string(), 5));
+
+    assert!(applied(&set(
+        &mut store,
+        id,
+        "blob",
+        json!(NEXT),
+        2_003,
+        &person()
+    )));
+    assert_eq!(file(&store), (NEXT.to_string(), 9));
+    // An older stamp loses (last writer wins per field).
+    let late = set(&mut store, id, "blob", json!(HASH), 1_500, &person());
+    assert!(!applied(&late), "{late:?}");
+    assert_eq!(file(&store), (NEXT.to_string(), 9));
+    for (field, value) in [("size", json!(5)), ("media_type", json!("image/png"))] {
+        assert!(
+            rejected(&set(&mut store, id, field, value, 2_004, &person())),
+            "{field}"
+        );
+    }
+
+    // Renamed, it is a picture like any other and keeps its file.
+    assert!(applied(&set(
+        &mut store,
+        id,
+        "name",
+        json!("plan.svg"),
+        2_005,
+        &person()
+    )));
+    assert!(rejected(&set(
+        &mut store,
+        id,
+        "blob",
+        json!(HASH),
+        2_006,
+        &person()
+    )));
+}
+
 #[test]
 fn the_logbook_says_whether_a_person_or_an_agent_acted() {
     let (mut store, id) = with_task();

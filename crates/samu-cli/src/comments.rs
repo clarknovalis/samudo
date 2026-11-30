@@ -17,6 +17,7 @@ use samu_api::{
     AnyObject, Attachment, Author, AuthorKind, Blob, Change, ChangesPage, Comment, Id, ObjectKind,
     TranscriptState,
 };
+use samu_core::drawing::{DRAWING_SUFFIX, is_drawing};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -29,7 +30,7 @@ const MAX_BYTES: u64 = 50 * 1024 * 1024;
 
 #[derive(Debug, Args)]
 pub(crate) struct Attach {
-    /// The task or project.
+    /// The task or project; with `--replace` the drawing.
     pub(crate) id: String,
     /// The file.
     pub(crate) file: PathBuf,
@@ -46,6 +47,11 @@ pub(crate) struct Attach {
     /// without a transcript service drops the request.
     #[arg(long)]
     pub(crate) transcribe: bool,
+    /// Put the file under an attachment that is there instead of making
+    /// one: `id` is then a drawing (a name ending in `.excalidraw.svg`),
+    /// the only attachment whose file changes (ADR 0150 §6).
+    #[arg(long, conflicts_with_all = ["to_comment", "name", "transcribe"])]
+    pub(crate) replace: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -196,6 +202,9 @@ fn hex(bytes: &[u8]) -> String {
 
 /// `samu attach`: the file up (PUT /blobs/{sha256}), then the attachment.
 pub(crate) fn attach(client: &Client, format: Format, attach: &Attach) -> Result<()> {
+    if attach.replace {
+        return replace(client, format, attach);
+    }
     let owner = resolve(client, &attach.id)?;
     let owner = match &attach.to_comment {
         None => owner,
@@ -210,23 +219,7 @@ pub(crate) fn attach(client: &Client, format: Format, attach: &Attach) -> Result
             comment
         }
     };
-    let size = std::fs::metadata(&attach.file)
-        .with_context(|| attach.file.display().to_string())?
-        .len();
-    if size > MAX_BYTES {
-        bail!(
-            "{} has {size} bytes; the server keeps at most {MAX_BYTES}",
-            attach.file.display()
-        );
-    }
-    let bytes = std::fs::read(&attach.file).with_context(|| attach.file.display().to_string())?;
-    let hash = hex(&Sha256::digest(&bytes));
-    let media_type = attach
-        .media_type
-        .clone()
-        .unwrap_or_else(|| guess_type(&attach.file).to_string());
-    let answer = client.call_bytes("PUT", &format!("/blobs/{hash}"), &media_type, &[], &bytes)?;
-    let blob: Blob = serde_json::from_value(answer.json()?)?;
+    let blob = upload(client, attach)?;
     let name = match &attach.name {
         Some(name) => name.clone(),
         None => attach
@@ -268,6 +261,76 @@ pub(crate) fn attach(client: &Client, format: Format, attach: &Attach) -> Result
             "blob": attachment.blob,
             "media_type": attachment.media_type,
             "size": attachment.size,
+        })],
+        &["id"],
+    )
+}
+
+/// The file of `attach` on the server (PUT /blobs/{sha256}), as the
+/// server recorded it.
+fn upload(client: &Client, attach: &Attach) -> Result<Blob> {
+    let size = std::fs::metadata(&attach.file)
+        .with_context(|| attach.file.display().to_string())?
+        .len();
+    if size > MAX_BYTES {
+        bail!(
+            "{} has {size} bytes; the server keeps at most {MAX_BYTES}",
+            attach.file.display()
+        );
+    }
+    let bytes = std::fs::read(&attach.file).with_context(|| attach.file.display().to_string())?;
+    let hash = hex(&Sha256::digest(&bytes));
+    let media_type = attach
+        .media_type
+        .clone()
+        .unwrap_or_else(|| guess_type(&attach.file).to_string());
+    let answer = client.call_bytes("PUT", &format!("/blobs/{hash}"), &media_type, &[], &bytes)?;
+    Ok(serde_json::from_value(answer.json()?)?)
+}
+
+/// `samu attach --replace <drawing> <file>`: the file up, then the
+/// drawing points at it (ADR 0150 §6). Checked here first, so that no
+/// file goes up for an attachment that keeps its own.
+fn replace(client: &Client, format: Format, attach: &Attach) -> Result<()> {
+    let id = resolve(client, &attach.id)?;
+    let Some(drawing) = objects(client)?.into_iter().find_map(|o| match o {
+        AnyObject::Attachment(a) if a.id == id => Some(a),
+        _ => None,
+    }) else {
+        bail!("{:?} is not an attachment", attach.id);
+    };
+    if !is_drawing(&drawing.name, &drawing.media_type) {
+        bail!(
+            "{} is not a drawing: only a file named *{DRAWING_SUFFIX} is replaced",
+            drawing.name
+        );
+    }
+    let blob = upload(client, attach)?;
+    if !is_drawing(&drawing.name, &blob.media_type) {
+        bail!(
+            "{} is {}, not a drawing",
+            attach.file.display(),
+            blob.media_type
+        );
+    }
+    write(
+        client,
+        &[Change::Set {
+            object: id,
+            field: "blob".into(),
+            value: json!(blob.hash),
+            note: None,
+            hlc: placeholder(),
+        }],
+    )?;
+    emit(
+        format,
+        &[json!({
+            "id": id,
+            "short": short(&id),
+            "blob": blob.hash,
+            "media_type": blob.media_type,
+            "size": blob.size,
         })],
         &["id"],
     )
