@@ -556,6 +556,12 @@ enum Command {
         /// its own.
         #[arg(long, num_args = 0..=1, default_missing_value = "")]
         columns: Option<String>,
+        /// Each task with its quadrant in the Eisenhower matrix (ADR
+        /// 0149): do, schedule, delegate, drop or unsorted, by the
+        /// settings of the account. A perspective that is a matrix or
+        /// groups by quadrant shows it by itself, with its own settings.
+        #[arg(long, conflicts_with = "bare")]
+        quadrants: bool,
         /// With --format md|org: each task's note, comments and
         /// attachments too, as `samu show --format md|org` writes them.
         #[arg(long)]
@@ -1393,6 +1399,27 @@ fn print_blocks(
         emit(format, &out, &[])?;
     }
     Ok(())
+}
+
+/// The rule of the matrix for a list (ADR 0149 §9): the account's settings
+/// and tags from `page`, with a perspective's own on top.
+fn matrix_rule(
+    page: &ChangesPage,
+    own: Option<&samu_api::PerspectiveMatrix>,
+) -> Result<samu_core::matrix::Rule> {
+    let mut settings = None;
+    let mut tags = Vec::new();
+    for object in &page.objects {
+        match object {
+            AnyObject::Settings(s) => settings = Some(s),
+            AnyObject::Tag(t) => tags.push(t.clone()),
+            _ => {}
+        }
+    }
+    let Some(settings) = settings else {
+        bail!("the server has no settings object; it is older than samu-api 0.1.15");
+    };
+    Ok(samu_core::matrix::Rule::new(settings, own, &tags))
 }
 
 fn status_record(status: &TaskStatus, names: &Names) -> Value {
@@ -2415,8 +2442,12 @@ fn run(args: Args) -> Result<()> {
             perspective,
             bare,
             columns,
+            quadrants,
             full,
         } => {
+            // The matrix settings a perspective brings; `Some(None)` is
+            // the account's alone (ADR 0149 §9, §11).
+            let mut matrix: Option<Option<samu_api::PerspectiveMatrix>> = quadrants.then_some(None);
             if full && !matches!(args.format, Format::Md | Format::Org) {
                 return Err(output::Usage("--full is for --format md or org".into()).into());
             }
@@ -2470,6 +2501,12 @@ fn run(args: Args) -> Result<()> {
                         search: search.as_deref(),
                     };
                     return print_blocks(&client, args.format, sections, &by, asked.as_ref());
+                }
+                if found.view == samu_api::PerspectiveView::Matrix
+                    || found.arrange.as_ref().map(|a| a.group)
+                        == Some(samu_api::PerspectiveGroup::Quadrant)
+                {
+                    matrix = Some(found.matrix.clone());
                 }
                 if columns.is_none() && found.view == samu_api::PerspectiveView::Table {
                     columns = Some(found.table.map(|t| t.columns).unwrap_or_default());
@@ -2583,6 +2620,16 @@ fn run(args: Args) -> Result<()> {
             }
             let mut records: Vec<Value> =
                 statuses.iter().map(|s| status_record(s, &names)).collect();
+            if let Some(own) = &matrix {
+                let rule = matrix_rule(&page, own.as_ref())?;
+                for (record, status) in records.iter_mut().zip(&statuses) {
+                    let due = !matches!(status.due, samu_api::DueState::None);
+                    record["quadrant"] = json!(
+                        rule.quadrant(&status.task, due)
+                            .map(samu_core::matrix::Quadrant::name)
+                    );
+                }
+            }
             if let Some(columns) = columns {
                 let table =
                     table::Table::new(table::or_default(columns), &page, jiff::Timestamp::now());
@@ -2599,6 +2646,17 @@ fn run(args: Args) -> Result<()> {
                     lines.extend(statuses.iter().map(|s| table.line(&short(&s.task.id), s)));
                     emit(args.format, &lines, &table.keys())?;
                 }
+                return Ok(());
+            }
+            if matrix.is_some() {
+                emit(
+                    args.format,
+                    &records,
+                    &[
+                        "short", "st", "quadrant", "flag", "due_text", "project", "title", "tags",
+                        "why",
+                    ],
+                )?;
                 return Ok(());
             }
             emit(

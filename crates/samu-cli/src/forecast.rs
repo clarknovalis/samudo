@@ -162,7 +162,11 @@ pub(crate) enum SettingsCommand {
     /// to binding or null; `{}` is the defaults; ADR 0079), report-worked
     /// (events or fields: what the report counts as worked on; ADR 0080),
     /// hit-children (open or folded: how a group that a search finds
-    /// starts when its children are no hits; ADR 0021).
+    /// starts when its children are no hits; ADR 0021), matrix-important
+    /// (A or B: from which priority on a task is important in the
+    /// matrix), matrix-urgent-tag (a tag by name or path that makes a
+    /// task urgent, it or one below it, or none), matrix-flag (on or off:
+    /// a flagged task is urgent; ADR 0149).
     Set { key: String, value: String },
     /// Where a property's value leads (ADR 0054 §3): without arguments the
     /// templates, with a key its template, with a template (containing
@@ -212,7 +216,7 @@ fn tag_path(tags: &[samu_api::Tag], id: Id) -> String {
     parts.join("/")
 }
 
-fn on_off(value: &str) -> Result<bool> {
+pub(crate) fn on_off(value: &str) -> Result<bool> {
     match value {
         "on" | "an" | "true" | "ja" => Ok(true),
         "off" | "aus" | "false" | "nein" => Ok(false),
@@ -280,6 +284,23 @@ pub(crate) fn settings(
                 }
                 .to_owned(),
             ),
+            // ADR 0149 §9.
+            (
+                "matrix-important",
+                match settings.matrix_important {
+                    Some(samu_api::Priority::A) => "A",
+                    _ => "B",
+                }
+                .to_owned(),
+            ),
+            (
+                "matrix-urgent-tag",
+                settings
+                    .matrix_urgent_tag
+                    .map(|t| tag_path(&tags, t))
+                    .unwrap_or_default(),
+            ),
+            ("matrix-flag", on(settings.matrix_flag).to_owned()),
         ]
         .into_iter()
         .map(|(k, v)| json!({"key": k, "value": v}))
@@ -315,7 +336,16 @@ pub(crate) fn settings(
         "forecast-done" => ("forecast_done", json!(on_off(&value)?)),
         "forecast-events" => ("forecast_events", json!(on_off(&value)?)),
         "forecast-tag" if value == "none" || value.is_empty() => ("forecast_tag", Value::Null),
-        "forecast-tag" => {
+        // ADR 0149 §9.
+        "matrix-urgent-tag" if value == "none" || value.is_empty() => {
+            ("matrix_urgent_tag", Value::Null)
+        }
+        "matrix-important" => (
+            "matrix_important",
+            json!(crate::perspectives::threshold_of(&value)?),
+        ),
+        "matrix-flag" => ("matrix_flag", json!(on_off(&value)?)),
+        "forecast-tag" | "matrix-urgent-tag" => {
             let want = value.to_lowercase();
             let by_path: Vec<Id> = tags
                 .iter()
@@ -331,7 +361,8 @@ pub(crate) fn settings(
                 by_path
             };
             match found.as_slice() {
-                [one] => ("forecast_tag", json!(one)),
+                [one] if key == "forecast-tag" => ("forecast_tag", json!(one)),
+                [one] => ("matrix_urgent_tag", json!(one)),
                 [] => return Err(samu_client::Error::NotFound(format!("no tag {value:?}")).into()),
                 _ => bail!("{value:?} names more than one tag; give the path"),
             }

@@ -10,8 +10,8 @@ use anyhow::{Result, bail};
 use clap::Subcommand;
 use samu_api::{
     BlockQuery, Change, Id, ObjectKind, Perspective, PerspectiveArrange, PerspectiveBlock,
-    PerspectiveFilter, PerspectiveGroup, PerspectiveSort, PerspectiveTable, PerspectiveView,
-    ScopeChip, ScopeChipKind,
+    PerspectiveFilter, PerspectiveGroup, PerspectiveMatrix, PerspectiveSort, PerspectiveTable,
+    PerspectiveView, Priority, ScopeChip, ScopeChipKind,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -41,7 +41,7 @@ pub(crate) enum PerspectiveCommand {
         /// available, remaining or all.
         #[arg(long)]
         filter: Option<String>,
-        /// project, folder, tag, state, priority, date or none.
+        /// project, folder, tag, state, priority, date, quadrant or none.
         #[arg(long)]
         group: Option<String>,
         /// position, due, planned, defer, title, created, modified,
@@ -49,8 +49,12 @@ pub(crate) enum PerspectiveCommand {
         #[arg(long)]
         sort: Option<String>,
         /// Show it as a board.
-        #[arg(long, conflicts_with = "table")]
+        #[arg(long, conflicts_with_all = ["table", "matrix"])]
         board: bool,
+        /// Show it as an Eisenhower matrix (ADR 0149); its settings with
+        /// `samu perspective matrix`.
+        #[arg(long, conflicts_with = "table")]
+        matrix: bool,
         /// Show it as a table (ADR 0115).
         #[arg(long)]
         table: bool,
@@ -63,7 +67,7 @@ pub(crate) enum PerspectiveCommand {
         #[arg(
             long,
             num_args = 1..,
-            conflicts_with_all = ["words", "filter", "group", "sort", "board", "table"]
+            conflicts_with_all = ["words", "filter", "group", "sort", "board", "table", "matrix"]
         )]
         blocks: Vec<String>,
     },
@@ -144,7 +148,7 @@ pub(crate) enum PerspectiveCommand {
         #[arg(long, conflicts_with_all = ["group", "sort", "desc", "then", "then_desc"])]
         clear: bool,
     },
-    /// list, board or table; `--columns` sets the table's columns, which
+    /// list, board, table or matrix; `--columns` sets the table's columns, which
     /// stay while it shows a list or board. Without a value the default
     /// ones.
     View {
@@ -152,6 +156,26 @@ pub(crate) enum PerspectiveCommand {
         view: String,
         #[arg(long, num_args = 0..=1, default_missing_value = "")]
         columns: Option<String>,
+    },
+    /// The matrix settings a perspective holds of its own (ADR 0149 §9);
+    /// what it does not hold is the account's (`samu settings`). Without
+    /// options it prints them. An option changes that one and leaves the
+    /// others; the value `account` takes it off again.
+    Matrix {
+        name: String,
+        /// A or B: from which priority on a task is important.
+        #[arg(long, conflicts_with = "clear")]
+        important: Option<String>,
+        /// The tag that makes a task urgent, it or one below it, by name,
+        /// path or id.
+        #[arg(long, conflicts_with = "clear")]
+        urgent_tag: Option<String>,
+        /// on or off: a flagged task is urgent.
+        #[arg(long, conflicts_with = "clear")]
+        flag: Option<String>,
+        /// None of its own: the account's settings.
+        #[arg(long)]
+        clear: bool,
     },
     /// Give a perspective another name.
     Rename { name: String, title: String },
@@ -206,9 +230,34 @@ fn word<T: DeserializeOwned + serde::Serialize>(text: &str, what: &str, known: &
 }
 
 const FILTERS: &str = "available, remaining or all";
-const GROUPS: &str = "project, folder, tag, state, priority, date or none";
+const GROUPS: &str = "project, folder, tag, state, priority, date, quadrant or none";
 const SORTS: &str = "position, due, planned, defer, title, created, modified, estimate or priority";
-const VIEWS: &str = "list, board or table";
+const VIEWS: &str = "list, board, table or matrix";
+
+/// `A` or `B`, where "important" starts in a matrix (ADR 0149 §2).
+pub(crate) fn threshold_of(text: &str) -> Result<Priority> {
+    match text.to_uppercase().as_str() {
+        "A" => Ok(Priority::A),
+        "B" => Ok(Priority::B),
+        _ => bail!("{text:?}: important starts at A or B"),
+    }
+}
+
+/// A perspective's own matrix settings in words, empty where the
+/// account's hold.
+fn matrix_record(snapshot: &Snapshot, p: &Perspective) -> Value {
+    let own = p.matrix.clone().unwrap_or_default();
+    json!({
+        "id": p.id,
+        "important": own.important.map(|i| name_of(&i)).unwrap_or_default(),
+        "urgent_tag": own
+            .urgent_tag
+            .map(|t| crate::tags::tag_path(&snapshot.tags, t))
+            .unwrap_or_default(),
+        "flag": own.flag.map(|f| if f { "on" } else { "off" }).unwrap_or_default(),
+        "matrix": p.matrix,
+    })
+}
 
 fn filter_of(text: &str) -> Result<PerspectiveFilter> {
     word(text, "filter", FILTERS)
@@ -569,6 +618,7 @@ pub(crate) fn run(config: &Config, format: Format, command: PerspectiveCommand) 
             group,
             sort,
             board,
+            matrix,
             table,
             columns,
             blocks,
@@ -619,6 +669,8 @@ pub(crate) fn run(config: &Config, format: Format, command: PerspectiveCommand) 
                     PerspectiveView::Board
                 } else if table {
                     PerspectiveView::Table
+                } else if matrix {
+                    PerspectiveView::Matrix
                 } else {
                     PerspectiveView::List
                 },
@@ -748,6 +800,57 @@ pub(crate) fn run(config: &Config, format: Format, command: PerspectiveCommand) 
                 ));
             }
             write(&client, &changes)?;
+        }
+        PerspectiveCommand::Matrix {
+            name,
+            important,
+            urgent_tag,
+            flag,
+            clear,
+        } => {
+            let found = plain(all, &name)?;
+            if !clear && important.is_none() && urgent_tag.is_none() && flag.is_none() {
+                emit(
+                    format,
+                    &[matrix_record(&snapshot, found)],
+                    &["important", "urgent_tag", "flag"],
+                )?;
+                return Ok(());
+            }
+            let mut own = if clear {
+                PerspectiveMatrix::default()
+            } else {
+                found.matrix.clone().unwrap_or_default()
+            };
+            let account = |text: &str| text.eq_ignore_ascii_case("account");
+            if let Some(text) = important {
+                own.important = if account(&text) {
+                    None
+                } else {
+                    Some(threshold_of(&text)?)
+                };
+            }
+            if let Some(text) = urgent_tag {
+                own.urgent_tag = if account(&text) {
+                    None
+                } else {
+                    Some(crate::tags::find_tag(&snapshot.tags, &text)?.id)
+                };
+            }
+            if let Some(text) = flag {
+                own.flag = if account(&text) {
+                    None
+                } else {
+                    Some(crate::forecast::on_off(&text)?)
+                };
+            }
+            // With nothing of its own left, the field goes.
+            let value = if own == PerspectiveMatrix::default() {
+                Value::Null
+            } else {
+                serde_json::to_value(&own)?
+            };
+            write(&client, &[set(found.id, "matrix", value)])?;
         }
         PerspectiveCommand::Blocks {
             name,

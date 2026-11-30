@@ -5571,6 +5571,139 @@ fn demo_data_into_the_account() {
     );
 }
 
+/// ADR 0149 §11: the matrix on the command line. `samu list --quadrants`
+/// names each task's quadrant by the account's settings, a perspective
+/// that is a matrix or groups by quadrant by its own; the three settings
+/// and a perspective's own are set and shown.
+#[test]
+fn list_names_the_quadrant_and_the_matrix_has_settings() {
+    let server = signed_in_server();
+    let ok = |out: Output| {
+        assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+        out
+    };
+    let id_of = |out: Output| json_out(&ok(out))[0]["id"].as_str().unwrap().to_string();
+    ok(server.samu(&["tag", "add", "heute"], None));
+    ok(server.samu(&["tag", "add", "früh", "--parent", "heute"], None));
+    let add = |text: &str| id_of(server.samu(&["add", text, "--format", "json"], None));
+    let offer = add("Angebot !A");
+    let bill = add("Rechnung !B @heute");
+    let water = add("Gießen !C @früh");
+    let idea = add("Idee");
+    let talk = add("Vortrag !B !");
+    let quadrants = |args: &[&str]| {
+        let rows = json_out(&ok(server.samu(args, None)));
+        let rows = rows.as_array().unwrap().clone();
+        assert_eq!(rows.len(), 5, "every task is in the list");
+        move |id: &str| {
+            rows.iter().find(|r| r["id"] == id).unwrap()["quadrant"]
+                .as_str()
+                .map(str::to_owned)
+        }
+    };
+    let list = ["list", "--quadrants", "--format", "json"];
+
+    // The defaults: important from B, no tag and no flag make urgent.
+    let of = quadrants(&list);
+    assert_eq!(of(&offer).as_deref(), Some("schedule"));
+    assert_eq!(of(&bill).as_deref(), Some("schedule"));
+    assert_eq!(of(&water).as_deref(), Some("drop"));
+    assert_eq!(of(&idea).as_deref(), Some("unsorted"));
+    assert_eq!(of(&talk).as_deref(), Some("schedule"));
+    // Without the option a list says nothing about quadrants.
+    let rows = json_out(&ok(server.samu(&["list", "--format", "json"], None)));
+    assert!(rows[0].get("quadrant").is_none());
+
+    // The settings of the account.
+    let value = |key: &str| {
+        let rows = json_out(&ok(server.samu(&["settings", "--format", "json"], None)));
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["key"] == key)
+            .and_then(|r| r["value"].as_str().map(str::to_owned))
+    };
+    assert_eq!(value("matrix-important").as_deref(), Some("B"));
+    assert_eq!(value("matrix-urgent-tag").as_deref(), Some(""));
+    assert_eq!(value("matrix-flag").as_deref(), Some("off"));
+    ok(server.samu(&["settings", "set", "matrix-urgent-tag", "heute"], None));
+    ok(server.samu(&["settings", "set", "matrix-important", "a"], None));
+    assert_eq!(value("matrix-important").as_deref(), Some("A"));
+    assert_eq!(value("matrix-urgent-tag").as_deref(), Some("heute"));
+    assert_eq!(
+        code(&server.samu(&["settings", "set", "matrix-important", "C"], None)),
+        1
+    );
+    assert_eq!(
+        code(&server.samu(&["settings", "set", "matrix-urgent-tag", "morgen"], None)),
+        3
+    );
+    let of = quadrants(&list);
+    assert_eq!(of(&offer).as_deref(), Some("schedule"));
+    // B is not important any more; the tag and the tag below it are urgent.
+    assert_eq!(of(&bill).as_deref(), Some("delegate"));
+    assert_eq!(of(&water).as_deref(), Some("delegate"));
+    assert_eq!(of(&talk).as_deref(), Some("drop"));
+    assert_eq!(of(&idea).as_deref(), Some("unsorted"));
+    // plain: a column of its own.
+    let plain = stdout(&ok(server.samu(&["list", "--quadrants"], None)));
+    assert!(
+        plain
+            .lines()
+            .any(|l| l.contains("delegate") && l.contains("Rechnung")),
+        "{plain}"
+    );
+
+    // A matrix perspective with settings of its own: B again, and the flag.
+    ok(server.samu(
+        &["perspective", "add", "Zählt", "--matrix", "--filter", "all"],
+        None,
+    ));
+    let own = |args: &[&str]| {
+        let mut full = vec!["perspective", "matrix", "Zählt"];
+        full.extend_from_slice(args);
+        server.samu(&full, None)
+    };
+    ok(own(&["--important", "B", "--flag", "on"]));
+    assert_eq!(code(&own(&["--important", "C"])), 1);
+    let shown = json_out(&ok(own(&["--format", "json"])));
+    assert_eq!(shown[0]["important"], "B");
+    assert_eq!(shown[0]["flag"], "on");
+    assert_eq!(shown[0]["urgent_tag"], "");
+    let listed = json_out(&ok(
+        server.samu(&["perspective", "list", "--format", "json"], None)
+    ));
+    assert_eq!(listed[0]["view"], "matrix");
+    let through = ["list", "--perspective", "Zählt", "--format", "json"];
+    let of = quadrants(&through);
+    assert_eq!(of(&offer).as_deref(), Some("schedule"));
+    assert_eq!(of(&bill).as_deref(), Some("do"));
+    assert_eq!(of(&water).as_deref(), Some("delegate"));
+    assert_eq!(of(&talk).as_deref(), Some("do"));
+    assert_eq!(of(&idea).as_deref(), Some("unsorted"));
+    // One of its own goes, the other stays; with none left the field goes.
+    ok(own(&["--important", "account"]));
+    let shown = json_out(&ok(own(&["--format", "json"])));
+    assert_eq!(shown[0]["important"], "");
+    assert_eq!(shown[0]["flag"], "on");
+    ok(own(&["--clear"]));
+    let shown = json_out(&ok(own(&["--format", "json"])));
+    assert!(shown[0]["matrix"].is_null());
+
+    // A list that groups by quadrant names it as well; a completed task
+    // has none.
+    ok(server.samu(&["perspective", "view", "Zählt", "list"], None));
+    ok(server.samu(
+        &["perspective", "arrange", "Zählt", "--group", "quadrant"],
+        None,
+    ));
+    ok(server.samu(&["done", &offer], None));
+    let of = quadrants(&through);
+    assert_eq!(of(&offer), None);
+    assert_eq!(of(&bill).as_deref(), Some("delegate"));
+    ok(server.samu(&["perspective", "view", "Zählt", "matrix"], None));
+}
+
 /// ADR 0115 §8: `samu list --columns` shows the table's columns, an action
 /// group's estimate and worked time count its subtree, and a table
 /// perspective brings its own columns.
