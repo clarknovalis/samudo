@@ -741,6 +741,8 @@ fn session_info(replica: &Replica, account: &str, device: &str) -> Result<Sessio
         grant: None,
         demo_until: None,
         transcribe,
+        // The server's editor, as it said at the last sync (ADR 0150 §13).
+        draw_editor: samu_replica::draw_editor(&*replica.cache()?).map_err(replica_error)?,
     })
 }
 
@@ -1549,6 +1551,28 @@ async fn events(
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
+/// Lets the web UI open the server's drawing editor in a frame
+/// (ADR 0150 §13): the address is the one the server named at the last
+/// sync, so there is none before the first.
+async fn frame_policy(
+    State(replica): State<Arc<Replica>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let mut response = next.run(request).await;
+    if !crate::web::is_ui(response.headers()) {
+        return response;
+    }
+    let named = replica
+        .cache()
+        .ok()
+        .and_then(|cache| samu_replica::draw_editor(&cache).ok().flatten());
+    if let Some(editor) = named.and_then(|a| crate::web::DrawEditor::new(&a).ok()) {
+        crate::web::allow_frame(response.headers_mut(), &editor);
+    }
+    response
+}
+
 /// The replica's API: every route of `samu_api::ROUTES`, local or 503
 /// `offline` as [`locality`] says (ADR 0066 §5), behind the `Host` check
 /// (§8).
@@ -1650,6 +1674,10 @@ pub(crate) fn router(replica: Arc<Replica>) -> Router {
     }
     router
         .merge(signed_in)
+        .layer(middleware::from_fn_with_state(
+            replica.clone(),
+            frame_policy,
+        ))
         .layer(middleware::from_fn_with_state(
             replica.loopback.clone(),
             loopback_host,

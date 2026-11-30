@@ -22,7 +22,16 @@ use crate::replica::{Loopback, Replica, Where, locality};
 /// An upstream server on `address` (a free port without one) over `dir`;
 /// aborting the handle stops it taking connections.
 async fn upstream(dir: &std::path::Path, address: Option<SocketAddr>) -> (SocketAddr, Upstream) {
-    let state = Arc::new(AppState::new(dir).unwrap());
+    upstream_with(dir, address, |state| state).await
+}
+
+/// The same, with a state made to measure.
+async fn upstream_with(
+    dir: &std::path::Path,
+    address: Option<SocketAddr>,
+    made: impl FnOnce(AppState) -> AppState,
+) -> (SocketAddr, Upstream) {
+    let state = Arc::new(made(AppState::new(dir).unwrap()));
     let listener = tokio::net::TcpListener::bind(address.unwrap_or(([127, 0, 0, 1], 0).into()))
         .await
         .unwrap();
@@ -236,6 +245,70 @@ async fn the_replica_serves_the_web_ui_with_its_security_headers() {
         let answer = call(address, "GET", path, None, None).await;
         super::assert_ui_headers(path, &answer);
     }
+}
+
+/// ADR 0150 §13: the replica passes on the server's drawing editor and
+/// lets the UI frame it, once it has heard from the server; before that
+/// and for a server without one, nothing.
+#[tokio::test]
+async fn the_replica_follows_the_servers_drawing_editor() {
+    let up_dir = upstream_dir();
+    let (up, _upstream) = upstream_with(&up_dir.0, None, |s| {
+        s.with_draw_editor(Some(
+            crate::web::DrawEditor::new("https://draw.example/").unwrap(),
+        ))
+    })
+    .await;
+    let dir = TempDir::new();
+    let address = replica(up, &dir.0).await;
+    let before = call(address, "GET", "/", None, None).await;
+    assert!(
+        !super::policy_of(&before).contains("frame-src"),
+        "{}",
+        before.headers
+    );
+
+    let signed = sign_in(address).await;
+    assert_eq!(signed.status, 200, "{}", signed.body);
+    let token = signed.json()["token"].as_str().unwrap().to_string();
+    let session = call(address, "GET", "/session", Some(&token), None).await;
+    assert_eq!(
+        session.json()["draw_editor"],
+        "https://draw.example/",
+        "{}",
+        session.body
+    );
+    let page = call(address, "GET", "/", None, None).await;
+    super::assert_ui_headers("/", &page);
+    assert!(
+        super::policy_of(&page)
+            .split("; ")
+            .any(|p| p == "frame-src https://draw.example"),
+        "{}",
+        page.headers
+    );
+
+    // A server without an editor: its replica names none.
+    let plain_dir = upstream_dir();
+    let (plain, _plain) = upstream(&plain_dir.0, None).await;
+    let dir = TempDir::new();
+    let address = replica(plain, &dir.0).await;
+    let token = sign_in(address).await.json()["token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let session = call(address, "GET", "/session", Some(&token), None).await;
+    assert!(
+        session.json().get("draw_editor").is_none(),
+        "{}",
+        session.body
+    );
+    let page = call(address, "GET", "/", None, None).await;
+    assert!(
+        !super::policy_of(&page).contains("frame-src"),
+        "{}",
+        page.headers
+    );
 }
 
 /// ADR 0066 §5: every route has its place, and a new one without fails.

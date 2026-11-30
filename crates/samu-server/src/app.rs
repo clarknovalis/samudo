@@ -52,6 +52,9 @@ pub(crate) struct AppState {
     transcriber: Option<crate::transcribe::Service>,
     /// One recording at the service at a time.
     transcribing: tokio::sync::Mutex<()>,
+    /// The page drawings are made with (ADR 0150 §1); none without
+    /// `SAMU_DRAW_EDITOR`.
+    draw_editor: Option<crate::web::DrawEditor>,
     /// Failed sign-ins by account name (ADR 0097 §1).
     sign_ins: crate::brake::Brake,
     /// Failed pairing codes, all under one key (ADR 0097 §1).
@@ -137,6 +140,7 @@ impl AppState {
             writing: tokio::sync::Mutex::new(()),
             transcriber: None,
             transcribing: tokio::sync::Mutex::new(()),
+            draw_editor: None,
             sign_ins: crate::brake::Brake::new(crate::brake::PER_ACCOUNT, crate::brake::WINDOW),
             pairings: crate::brake::Brake::new(crate::brake::PAIRING, crate::brake::WINDOW),
             checks: tokio::sync::Semaphore::new(crate::brake::CHECKS_AT_ONCE),
@@ -155,6 +159,17 @@ impl AppState {
     pub(crate) fn with_transcriber(mut self, service: Option<crate::transcribe::Service>) -> Self {
         self.transcriber = service;
         self
+    }
+
+    /// With the page drawings are made with (ADR 0150 §1).
+    #[must_use]
+    pub(crate) fn with_draw_editor(mut self, editor: Option<crate::web::DrawEditor>) -> Self {
+        self.draw_editor = editor;
+        self
+    }
+
+    pub(crate) const fn draw_editor(&self) -> Option<&crate::web::DrawEditor> {
+        self.draw_editor.as_ref()
     }
 
     /// With the key that seals calendar sources.
@@ -835,6 +850,7 @@ fn signed_in_answer(token: String, row: samu_store::SessionRow, state: &AppState
             grant: row.grant,
             demo_until: None,
             transcribe: false,
+            draw_editor: None,
         },
         state,
     );
@@ -994,6 +1010,7 @@ async fn session(
             grant: session.grant,
             demo_until: None,
             transcribe: false,
+            draw_editor: None,
         },
         &state,
     ))
@@ -1059,6 +1076,7 @@ fn with_settings(mut info: SessionInfo, state: &AppState) -> SessionInfo {
     info.remind_time = Some(settings.remind_time);
     info.demo_until = demo_until(state, &info.account, &settings.zone);
     info.transcribe = state.transcriber().is_some();
+    info.draw_editor = state.draw_editor().map(|e| e.address().to_string());
     info
 }
 
@@ -2378,6 +2396,20 @@ async fn events(
 /// How often `/events` asks for the change number.
 const POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// Lets the web UI open the drawing editor in a frame, when the server
+/// has one (ADR 0150 §3).
+async fn frame_policy(
+    State(state): State<Arc<AppState>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let mut response = next.run(request).await;
+    if let Some(editor) = state.draw_editor() {
+        crate::web::allow_frame(response.headers_mut(), editor);
+    }
+    response
+}
+
 /// The whole API. Every route here is in `samu_api::ROUTES`, and a test
 /// holds the two against each other.
 pub(crate) fn router(state: Arc<AppState>) -> Router {
@@ -2468,6 +2500,7 @@ pub(crate) fn router(state: Arc<AppState>) -> Router {
             )),
         )
         .merge(signed_in)
+        .layer(middleware::from_fn_with_state(state.clone(), frame_policy))
         .with_state(state)
         .layer(tower_http::compression::CompressionLayer::new().compress_when(Text))
 }

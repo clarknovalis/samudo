@@ -75,7 +75,14 @@ pub fn remember_session(cache: &Cache, session: &SessionInfo) -> Result<(), Erro
         },
     )?;
     cache.set_meta("transcribe", session.transcribe.then_some("1"))?;
+    cache.set_meta("draw_editor", session.draw_editor.as_deref())?;
     Ok(())
+}
+
+/// The page drawings are made with (ADR 0150 §13), as the server said at
+/// the last sync.
+pub fn draw_editor(cache: &Cache) -> Result<Option<String>, Error> {
+    Ok(cache.meta("draw_editor")?)
 }
 
 /// Whether the server has a transcript service (ADR 0140 §3), as it said

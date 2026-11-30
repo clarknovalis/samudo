@@ -2737,6 +2737,88 @@ async fn the_web_ui_is_served_with_its_security_headers() {
     assert_ui_headers("/ (demo)", &page);
 }
 
+/// The policy of the answer to `path`, lower case.
+pub(crate) fn policy_of(answer: &Answer) -> String {
+    answer
+        .headers
+        .to_lowercase()
+        .lines()
+        .find_map(|line| line.strip_prefix("content-security-policy: "))
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// ADR 0150 §1–§3: without an editor the session names none and no frame
+/// is allowed; with one, the session names it and the files of the UI may
+/// frame its origin and nothing else. The API keeps its own headers.
+#[tokio::test]
+async fn a_drawing_editor_is_named_and_framed_only_when_set() {
+    let (plain, _dir) = start(true).await;
+    let token = sign_in(plain).await;
+    let session = call(plain, "GET", "/session", Some(&token), None).await;
+    assert!(
+        session.json().get("draw_editor").is_none(),
+        "{}",
+        session.body
+    );
+    let page = call(plain, "GET", "/", None, None).await;
+    assert!(!policy_of(&page).contains("frame-src"), "{}", page.headers);
+
+    let editor = crate::web::DrawEditor::new(" https://Draw.Example:8443/editor/ ").unwrap();
+    let (address, _dir) = start_with(true, |s| s.with_draw_editor(Some(editor))).await;
+    let token = sign_in(address).await;
+    let session = call(address, "GET", "/session", Some(&token), None).await;
+    assert_eq!(
+        session.json()["draw_editor"],
+        "https://Draw.Example:8443/editor/",
+        "{}",
+        session.body
+    );
+    for path in ["/", "/v/today", "/app.js", "/lib/dom.js"] {
+        let answer = call(address, "GET", path, None, None).await;
+        assert_ui_headers(path, &answer);
+        let policy = policy_of(&answer);
+        assert!(
+            policy
+                .split("; ")
+                .any(|p| p == "frame-src https://draw.example:8443"),
+            "{path}: {policy}"
+        );
+    }
+    assert!(
+        !session.headers.to_lowercase().contains("frame-src"),
+        "{}",
+        session.headers
+    );
+}
+
+/// ADR 0150 §1: the address is http or https with a host, and nothing in
+/// it can add to the policy.
+#[test]
+fn a_drawing_editor_needs_a_plain_address() {
+    for good in [
+        "https://draw.example/",
+        "http://127.0.0.1:8493",
+        "http://[::1]:8493/x",
+    ] {
+        assert!(crate::web::DrawEditor::new(good).is_ok(), "{good}");
+    }
+    for bad in [
+        "",
+        "draw.example",
+        "ftp://draw.example/",
+        "https://",
+        "https:///path",
+        "https://:8443/",
+        "https://user@draw.example/",
+        "https://draw.example; script-src *",
+        "https://draw.example/ x",
+        "https://*.example/",
+    ] {
+        assert!(crate::web::DrawEditor::new(bad).is_err(), "{bad}");
+    }
+}
+
 /// ADR 0046 §2, §5: a second running clock ends the first; the report
 /// splits at midnight in the account's zone (Berlin) and refuses a span
 /// backwards.

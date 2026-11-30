@@ -895,6 +895,9 @@ fn session_record(session: &SessionInfo) -> Value {
         "remind_time": session.remind_time.map(|t| t.to_string()),
         // A registered demo account goes then unless used (ADR 0099 §4).
         "demo_until": session.demo_until.map(|d| d.to_string()),
+        // The page drawings are made with, if the server has one
+        // (ADR 0150 §2).
+        "draw_editor": session.draw_editor,
         // Only from the replica on a computer (ADR 0066 §6).
         "replica": session.replica.as_ref().map(|r| r.upstream.clone()),
         "online": session.replica.as_ref().map(|r| r.online),

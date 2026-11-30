@@ -70,7 +70,7 @@ enum Command {
         #[command(flatten)]
         limits: Limits,
         #[command(flatten)]
-        transcribe: Transcribe,
+        services: Box<Services>,
     },
     /// The replica on a computer (ADR 0066): the same API and web UI on
     /// the loopback, from a mirror of the server, also while it is away.
@@ -123,6 +123,28 @@ enum Command {
     /// (ADR 0099).
     #[command(subcommand)]
     Account(AccountCommand),
+}
+
+/// What the server may use beside itself; each is off until it is named.
+#[derive(Debug, Clone, Default, clap::Args)]
+struct Services {
+    #[command(flatten)]
+    transcribe: Transcribe,
+    /// The address of a page that drawings are made with, opened in a
+    /// frame by the web UI (ADR 0150): a `drawframe` or anything that
+    /// speaks its protocol. Without it there is no drawing.
+    #[arg(long = "draw-editor", env = "SAMU_DRAW_EDITOR")]
+    draw_editor: Option<String>,
+}
+
+impl Services {
+    fn draw_editor(&self) -> Result<Option<web::DrawEditor>> {
+        self.draw_editor
+            .as_deref()
+            .filter(|a| !a.trim().is_empty())
+            .map(web::DrawEditor::new)
+            .transpose()
+    }
 }
 
 /// The transcript service (ADR 0140 §1); without an address no recording
@@ -415,7 +437,7 @@ fn profile(name: &str, command: Option<ProfileCommand>) -> Result<()> {
                 // A profile is asked on the loopback, never through a proxy.
                 false,
                 &Limits::default(),
-                &Transcribe::default(),
+                &Services::default(),
                 Some(Some(host)),
             ))
         }
@@ -431,7 +453,7 @@ async fn serve(
     secret_key: Option<String>,
     trust_proxy: bool,
     limits: &Limits,
-    transcribe: &Transcribe,
+    services: &Services,
     loopback: Option<Option<String>>,
 ) -> Result<()> {
     let key = secret_key
@@ -443,7 +465,8 @@ async fn serve(
         app::AppState::new(&data)?
             .with_secret_key(key)
             .with_trust_proxy(trust_proxy)
-            .with_transcriber(transcribe.service()?)
+            .with_transcriber(services.transcribe.service()?)
+            .with_draw_editor(services.draw_editor()?)
             .with_blob_limits(limits.blobs())
             .with_calendar_hosts(limits.calendar_hosts())?
             .with_unbraked(&limits.brake_exempt)
@@ -578,14 +601,14 @@ fn main() -> Result<()> {
             secret_key,
             trust_proxy,
             limits,
-            transcribe,
+            services,
         } => tokio::runtime::Runtime::new()?.block_on(serve(
             args.data,
             listen,
             secret_key,
             trust_proxy,
             &limits,
-            &transcribe,
+            &services,
             None,
         )),
         Command::Replica {

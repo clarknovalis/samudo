@@ -417,6 +417,61 @@ pub(crate) const CONTENT_SECURITY: &str = "default-src 'none'; script-src 'self'
      style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; \
      base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
+/// The page drawings are made with (ADR 0150 §1): its address, and the
+/// origin the web UI may open in a frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DrawEditor {
+    address: String,
+    origin: String,
+}
+
+impl DrawEditor {
+    /// An `http` or `https` address with a host. The origin goes into a
+    /// header, so nothing in it may end a directive or start another.
+    pub(crate) fn new(address: &str) -> anyhow::Result<Self> {
+        let address = address.trim();
+        let (scheme, rest) = address
+            .split_once("://")
+            .filter(|(scheme, _)| matches!(*scheme, "http" | "https"))
+            .ok_or_else(|| anyhow::anyhow!("SAMU_DRAW_EDITOR is not an http or https address"))?;
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']');
+        if authority.is_empty() || authority.starts_with(':') || !authority.chars().all(plain) {
+            anyhow::bail!("SAMU_DRAW_EDITOR names no host: {address}");
+        }
+        if address.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            anyhow::bail!("SAMU_DRAW_EDITOR has a blank in it");
+        }
+        Ok(Self {
+            address: address.to_string(),
+            origin: format!("{scheme}://{}", authority.to_ascii_lowercase()),
+        })
+    }
+
+    pub(crate) fn address(&self) -> &str {
+        &self.address
+    }
+}
+
+/// Whether these are the headers of a file of the UI.
+pub(crate) fn is_ui(headers: &HeaderMap) -> bool {
+    headers
+        .get(CONTENT_SECURITY_POLICY)
+        .is_some_and(|policy| policy.as_bytes() == CONTENT_SECURITY.as_bytes())
+}
+
+/// Lets a file of the UI open the editor in a frame, and nothing else
+/// (ADR 0150 §3). Answers of the API and blobs keep their own policy.
+pub(crate) fn allow_frame(headers: &mut HeaderMap, editor: &DrawEditor) {
+    if !is_ui(headers) {
+        return;
+    }
+    let policy = format!("{CONTENT_SECURITY}; frame-src {}", editor.origin);
+    if let Ok(value) = HeaderValue::from_str(&policy) {
+        headers.insert(CONTENT_SECURITY_POLICY, value);
+    }
+}
+
 /// The headers every file of the UI goes out with: the policy above, the
 /// type as declared and nothing guessed, no address of this instance in a
 /// `Referer` to the links people keep in their tasks, and for browsers

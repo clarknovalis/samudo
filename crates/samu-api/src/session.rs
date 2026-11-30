@@ -86,6 +86,10 @@ pub struct SessionInfo {
     /// offers transcripts only then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub transcribe: bool,
+    /// The address of the page drawings are made with (ADR 0150 §2); a
+    /// client offers drawing only with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_editor: Option<String>,
 }
 
 /// One session of the account in `GET /sessions` (ADR 0095 §7), without
