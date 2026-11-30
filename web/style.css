@@ -444,6 +444,13 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 .habit-tap.met { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 .habit-amount { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .habit-amount.met { color: var(--ok); }
+/* ADR 0091 §6: how much, for a habit with a unit. */
+.amount-picker { position: fixed; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--pane); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font-size: 13px; }
+.amount-presets { display: flex; flex-wrap: wrap; gap: 6px; max-width: 16rem; }
+.amount-presets button { min-width: 2.6rem; font-variant-numeric: tabular-nums; }
+.amount-row { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.amount-own { width: 6rem; }
+.amount-unit { color: var(--muted); }
 .habit-streak { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .habit-free { font-size: 12px; color: var(--ok); }
 .habit-free.failed { color: var(--overdue); }

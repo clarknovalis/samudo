@@ -75,6 +75,7 @@ web-check:
 	node web/tests/table.mjs
 	node web/tests/exporttext.mjs
 	node web/tests/clicks.mjs
+	node web/tests/amount.mjs
 	node web/tests/blocks.mjs
 	node web/tests/blocklines.mjs
 	node web/tests/close.mjs

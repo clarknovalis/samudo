@@ -257,7 +257,7 @@ export function captureWarningText(w) {
     case "unknown_clock":
       return tr("„{text}“: keine Zeit, die ich kenne; bleibt im Titel", { text: w.text });
     case "unknown_habit":
-      return tr("„{text}“: kein Habit, das ich kenne (habit:, 3/w, 8/d:Glas, avoid); bleibt im Titel", { text: w.text });
+      return tr("„{text}“: kein Habit, das ich kenne (habit:, 3/w, 8/d:Glas, 150/w:min:15,30, avoid); bleibt im Titel", { text: w.text });
     case "unknown_property":
       return tr("„{text}“: keine Property, die ich setzen kann (prop:key=wert, Key klein); bleibt im Titel", { text: w.text });
     default:

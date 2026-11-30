@@ -6,6 +6,7 @@
 // streak and its history come from GET /habits, computed in samu-core;
 // here they are drawn, and taps become entries over /changes.
 
+import { readAmount, readDay, MAX_AMOUNT } from "./amount.js";
 import { api, change } from "./api.js";
 import { el, uuidv7 } from "./dom.js";
 import { state, update } from "./state.js";
@@ -80,14 +81,21 @@ export function habitControl(status) {
     ]);
   }
   const done = h.period.met;
-  const tap = stop(() => enter(id, "done", todayOf(h)));
+  // With a unit the tap asks how much (ADR 0091 §6); without, +1.
+  const tap = habit.unit
+    ? (event) => {
+        event.stopPropagation();
+        openAmountPicker(h, event.currentTarget);
+      }
+    : stop(() => enter(id, "done", todayOf(h)));
   if (habit.unit || h.period.target > 1) {
     return el("span", { class: "habit-control" }, [
       el("button", {
         type: "button",
         class: `habit-tap${done ? " met" : ""}`,
-        title: `+1${habit.unit ? ` ${habit.unit}` : ""}`,
-        text: "+1",
+        title: habit.unit ? tr("Wie viel {unit}?", { unit: habit.unit }) : "+1",
+        "aria-haspopup": habit.unit ? "dialog" : null,
+        text: habit.unit ? "+…" : "+1",
         onclick: tap,
       }),
       el("span", {
@@ -110,6 +118,81 @@ export function habitControl(status) {
   ]);
 }
 
+// The amount picker of a habit with a unit (ADR 0091 §6): its presets
+// enter at once, or a number of one's own; the day is today unless picked.
+// One at a time, on its own beside the list, so a list drawn anew under it
+// leaves it open.
+let picker = null;
+
+export function closeAmountPicker() {
+  if (!picker) return;
+  picker.node.remove();
+  document.removeEventListener("mousedown", picker.away, true);
+  window.removeEventListener("resize", closeAmountPicker);
+  picker = null;
+}
+
+export function openAmountPicker(h, anchor) {
+  closeAmountPicker();
+  const id = h.task.id;
+  const unit = h.task.habit.unit ?? "";
+  const day = el("input", { type: "date", class: "amount-day", value: todayOf(h), max: todayOf(h), "aria-label": tr("Tag") });
+  const own = el("input", {
+    type: "number",
+    class: "amount-own",
+    min: "1",
+    max: String(MAX_AMOUNT),
+    step: "1",
+    inputmode: "numeric",
+    placeholder: unit,
+    "aria-label": tr("Wie viel {unit}?", { unit }),
+  });
+  const take = (amount) => {
+    const d = readDay(day.value, todayOf(h));
+    if (!d) return update({ message: tr("Ein Tag bis heute, bitte.") });
+    if (amount === null) return update({ message: tr("Eine ganze Zahl ab 1, bitte.") });
+    closeAmountPicker();
+    enter(id, "done", d, { amount });
+  };
+  const node = el(
+    "div",
+    {
+      class: "amount-picker",
+      role: "dialog",
+      "aria-label": tr("{title}: wie viel {unit}?", { title: h.task.title, unit }),
+      onkeydown: (event) => {
+        event.stopPropagation();
+        if (event.key === "Escape") closeAmountPicker();
+        if (event.key === "Enter" && event.target === own) take(readAmount(own.value));
+      },
+    },
+    [
+      el("div", { class: "amount-presets" }, (h.presets ?? []).map((n) =>
+        el("button", { type: "button", text: `${n}`, title: `${n} ${unit}`, onclick: () => take(n) }),
+      )),
+      el("div", { class: "amount-row" }, [
+        own,
+        el("span", { class: "amount-unit", text: unit }),
+        el("button", { type: "button", class: "primary", text: tr("Eintragen"), onclick: () => take(readAmount(own.value)) }),
+      ]),
+      el("label", { class: "amount-row" }, [el("span", { text: tr("Tag") }), day]),
+    ],
+  );
+  document.body.append(node);
+  const box = anchor?.getBoundingClientRect() ?? { left: 40, bottom: 80 };
+  const width = node.offsetWidth;
+  node.style.left = `${Math.max(4, Math.min(box.left, window.innerWidth - width - 4))}px`;
+  const below = box.bottom + 4;
+  node.style.top = `${below + node.offsetHeight > window.innerHeight - 4 ? Math.max(4, box.top - node.offsetHeight - 4) : below}px`;
+  const away = (event) => {
+    if (!node.contains(event.target)) closeAmountPicker();
+  };
+  document.addEventListener("mousedown", away, true);
+  window.addEventListener("resize", closeAmountPicker);
+  picker = { node, away };
+  (node.querySelector(".amount-presets button") ?? own).focus();
+}
+
 // The entries of the context menu for a habit (ADR 0091 §6).
 export function habitMenu(task) {
   const h = habitOf(task.id);
@@ -118,7 +201,11 @@ export function habitMenu(task) {
   const avoid = h.task.habit.kind === "avoid";
   return [
     { label: "Habit", header: true },
-    avoid ? null : { label: tr("Heute geschafft"), run: () => enter(task.id, "done", day) },
+    avoid
+      ? null
+      : h.task.habit.unit
+        ? { label: tr("Eintragen …"), run: () => openAmountPicker(h, document.querySelector(`#list [data-id="${task.id}"] .habit-tap`)) }
+        : { label: tr("Heute geschafft"), run: () => enter(task.id, "done", day) },
     { label: avoid ? tr("Rückfall heute") : tr("Heute nicht geschafft"), run: () => enter(task.id, "fail", day) },
     { label: tr("Pause heute"), run: () => enter(task.id, "pause", day) },
     "-",
