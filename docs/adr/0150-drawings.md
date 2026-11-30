@@ -1,7 +1,7 @@
 ---
 number: 0150
 title: Drawings – an optional editor in a frame, the drawing as an attachment, a picture in the note
-status: draft
+status: accepted
 date: 2026-12-01
 adds_to: ["0025", "0039", "0058"]
 ---
@@ -111,6 +111,10 @@ server because of them.
     which setting names it. samudo ships no editor and names no public
     instance: a drawing leaves the browser only for an address the
     operator chose.
+13. **The replica on a computer** serves the web UI too. It passes on
+    the server's `draw_editor` in its own `/session` and builds its
+    policy from it; while it has not heard from the server, there is no
+    drawing.
 
 ## Consequences
 
@@ -130,18 +134,8 @@ server because of them.
   take it. To be checked on the replica and in the app before the first
   drawing is saved.
 
-## Open
-
-- **The replica on a computer** serves the web UI too and answers
-  `/session` itself. Proposal: it passes on the server's `draw_editor`
-  and builds its policy from it; while it has not heard from the server,
-  no drawing.
-- **§7:** whether the question before overwriting is worth its code, or
-  plain last-writer-wins is enough for one person on a few devices.
-- **§9:** the link by id, as proposed, survives renaming but is not
-  readable in the text; a link by file name would be readable but needs
-  the owner to resolve and breaks on renaming.
-- **§6:** only drawings get a changeable file, as proposed, or every
-  attachment.
-
 ## Changes
+
+- 2026-12-01: accepted. The replica follows the server (§13); the
+  question before overwriting (§7), the link by id (§9) and a
+  changeable file for drawings only (§6) stand as drafted.
