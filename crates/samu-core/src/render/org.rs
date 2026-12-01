@@ -748,6 +748,7 @@ impl<'a> Context<'a> {
                     target: target_text,
                     class,
                     alt: String::new(),
+                    object: None,
                 },
                 next,
             ));

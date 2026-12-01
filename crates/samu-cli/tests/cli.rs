@@ -3802,6 +3802,46 @@ fn render_reads_org_and_markdown() {
     assert_ne!(code(&missing), 0);
 }
 
+/// ADR 0150 §9: an image or a bare link to an attachment of the account
+/// comes back with the attachment as its object, and a note with nothing
+/// but such an image is looked up at all.
+#[test]
+fn render_names_the_attachment_behind_an_image() {
+    let server = signed_in_server();
+    let task = json_out(&server.samu(&["add", "Garten", "--format", "json"], None));
+    let task = task[0]["id"].as_str().unwrap().to_string();
+    let file = server.dir.join("plan.excalidraw.svg");
+    std::fs::write(&file, b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+    let attached = json_out(&server.samu(
+        &["attach", &task, file.to_str().unwrap(), "--format", "json"],
+        None,
+    ));
+    let id = attached[0]["id"].as_str().unwrap().to_string();
+
+    let markdown = json_out(&server.samu(
+        &["render", "--format", "json"],
+        Some(&format!(
+            "![Plan](samu:{id}) ![](samu:01936f5e-8a00-7c3e-9b1a-3f2d4c5b6fff)"
+        )),
+    ));
+    let content = &markdown[0]["document"]["blocks"][0]["content"];
+    assert_eq!(content[0]["type"], "image");
+    assert_eq!(content[0]["object"]["id"], id.as_str());
+    assert_eq!(content[0]["object"]["kind"], "attachment");
+    // One that is not there stays a plain image, shown as a link.
+    assert_eq!(content[2]["type"], "image");
+    assert!(content[2].get("object").is_none(), "{content}");
+
+    let org = json_out(&server.samu(
+        &["render", "--format", "json", "--as", "org"],
+        Some(&format!("[[samu:{id}]]")),
+    ));
+    let link = &org[0]["document"]["blocks"][0]["content"][0];
+    assert_eq!(link["type"], "link");
+    assert_eq!(link["object"]["kind"], "attachment");
+    assert!(link.get("task").is_none(), "{link}");
+}
+
 /// ADR 0068: `samu appointment` reaches its routes and says no with the
 /// right exit codes where samu may not write: an ICS calendar is read-only
 /// (exit 1), an appointment that is not there is exit 3, an edit without a

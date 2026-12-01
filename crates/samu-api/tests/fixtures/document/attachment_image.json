@@ -1,0 +1,19 @@
+{
+  "format": "markdown",
+  "blocks": [
+    {
+      "type": "paragraph",
+      "at": { "start": 0, "end": 50 },
+      "content": [
+        {
+          "type": "image",
+          "at": { "start": 0, "end": 50 },
+          "target": "samu:01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c07",
+          "class": "task",
+          "alt": "Plan",
+          "object": { "id": "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c07", "kind": "attachment" }
+        }
+      ]
+    }
+  ]
+}

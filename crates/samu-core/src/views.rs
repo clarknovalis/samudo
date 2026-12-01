@@ -925,6 +925,7 @@ pub fn has_task_link(blocks: &[Block]) -> bool {
     fn inlines(content: &[Inline]) -> bool {
         content.iter().any(|inline| match inline {
             Inline::Link { class, content, .. } => *class == LinkClass::Task || inlines(content),
+            Inline::Image { class, .. } => *class == LinkClass::Task,
             Inline::Strong { content, .. }
             | Inline::Emphasis { content, .. }
             | Inline::Underline { content, .. }
@@ -950,8 +951,8 @@ pub fn has_task_link(blocks: &[Block]) -> bool {
 }
 
 /// Resolve the `task` links of `documents` in the account: `samu:` by id
-/// among tasks, projects, folders and tags, `id:` by `org_id` of a task or
-/// project (ADR 0058 §4, ADR 0077 §1).
+/// among tasks, projects, folders, tags and attachments, `id:` by `org_id`
+/// of a task or project (ADR 0058 §4, ADR 0077 §1, ADR 0150 §9).
 pub fn resolve_task_links(documents: &mut [crate::api::Document], objects: &Objects) {
     let find = linked_objects(objects);
     for document in documents {
@@ -969,6 +970,12 @@ pub fn linked_objects(objects: &Objects) -> impl Fn(&TaskRef) -> Option<LinkedOb
         .chain(objects.projects.iter().map(|p| (p.id, ObjectKind::Project)))
         .chain(objects.folders.iter().map(|f| (f.id, ObjectKind::Folder)))
         .chain(objects.tags.iter().map(|t| (t.id, ObjectKind::Tag)))
+        .chain(
+            objects
+                .attachments
+                .iter()
+                .map(|a| (a.id, ObjectKind::Attachment)),
+        )
         .collect();
     let org_ids: HashMap<&str, LinkedObject> = objects
         .tasks

@@ -364,6 +364,7 @@ impl Frame {
                 class: link_class(&target),
                 target,
                 alt: plain(&self.inlines),
+                object: None,
             }),
         }
     }

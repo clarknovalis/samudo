@@ -219,17 +219,24 @@ pub enum Inline {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<Id>,
         /// Any object a `task` link leads to: a task, project, folder or
-        /// tag (ADR 0077 §2).
+        /// tag (ADR 0077 §2), and since samu-api 0.1.72 an attachment
+        /// (ADR 0150 §9).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         object: Option<LinkedObject>,
         content: Vec<Inline>,
     },
-    /// An image is never loaded, only shown as a link to its target.
+    /// An image is never loaded, only shown as a link to its target,
+    /// unless that target is an attachment of the account (ADR 0150 §9).
     Image {
         at: Span,
         target: String,
         class: LinkClass,
         alt: String,
+        /// Since samu-api 0.1.72: the object a `task` image leads to, as
+        /// on a link. A client shows an attachment that is a picture from
+        /// the file it knows; anything else stays a link.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        object: Option<LinkedObject>,
     },
     Timestamp {
         at: Span,

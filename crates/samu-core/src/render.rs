@@ -224,6 +224,18 @@ fn resolve_inlines(inlines: &mut [Inline], find: &impl Fn(&TaskRef) -> Option<Li
                 }
                 resolve_inlines(content, find);
             }
+            // An image has no `task`: an older client shows it as a link
+            // either way (ADR 0150 §9).
+            Inline::Image {
+                target,
+                class,
+                object,
+                ..
+            } => {
+                if *class == LinkClass::Task {
+                    *object = TaskRef::of(target).iter().find_map(find);
+                }
+            }
             Inline::Strong { content, .. }
             | Inline::Emphasis { content, .. }
             | Inline::Underline { content, .. }
@@ -467,6 +479,46 @@ mod tests {
             &content[0],
             Inline::Link { task: None, object: Some(o), .. }
                 if o.id == known && o.kind == ObjectKind::Project
+        ));
+    }
+
+    /// ADR 0150 §9: an image whose target is an object of the account
+    /// carries it, in Markdown as an image and in Org as the bare link.
+    #[test]
+    fn an_image_of_an_attachment_carries_the_object() {
+        let known: Id = TASK.parse().unwrap_or_default();
+        let attachment = LinkedObject {
+            id: known,
+            kind: ObjectKind::Attachment,
+        };
+        let find = |r: &TaskRef| match r {
+            TaskRef::Id(id) if *id == known => Some(attachment),
+            _ => None,
+        };
+        let other = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6fff";
+        let text = format!("![Plan](samu:{TASK}) ![](samu:{other}) ![](https://x.org/a.png)");
+        let mut document = render(&text, DocumentFormat::Markdown);
+        resolve_links(&mut document, &find);
+        let Block::Paragraph { content, .. } = &document.blocks[0] else {
+            panic!("{document:?}")
+        };
+        let objects: Vec<Option<LinkedObject>> = content
+            .iter()
+            .filter_map(|inline| match inline {
+                Inline::Image { object, .. } => Some(*object),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(objects, [Some(attachment), None, None]);
+
+        let mut document = render(&format!("[[samu:{TASK}]]"), DocumentFormat::Org);
+        resolve_links(&mut document, &find);
+        let Block::Paragraph { content, .. } = &document.blocks[0] else {
+            panic!("{document:?}")
+        };
+        assert!(matches!(
+            &content[0],
+            Inline::Link { task: None, object: Some(o), .. } if *o == attachment
         ));
     }
 
