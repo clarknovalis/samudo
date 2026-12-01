@@ -56,9 +56,22 @@ the days it began and runs out; "End" ends one. The current one ends with
 "Sign out".
 
 `[` cycles the sidebar through full, narrow (icons, and tiles with two
-initials or the emoji of a folder or project) and hidden; the choice is
-kept in the browser. Folders and projects can be created, renamed, moved
+initials or the emoji of a folder or project) and hidden. Folders and projects can be created, renamed, moved
 and folded here, and tasks can be dragged onto a project or the inbox.
+
+The inspector can be closed, which gives its column to the middle: `i`
+closes and opens it. While it is closed, a click on a row only selects
+the task; Enter, "Open" in the menu or a click on a block in the calendar
+brings the inspector for that task, and Escape takes it away again. A
+double click and `]` open the task across the full width as before. The
+button with the three columns in the header (`w`) sets both sides at
+once: *Everything*, *No inspector*, *No sidebar*, *Middle only*; a narrow
+sidebar stays narrow. The choice is kept in the browser for each kind of
+view, so the calendar can stand without the inspector and the lists with
+it: lists and tables, the board, the matrix, the calendar and the report
+each have their own
+([ADR 0151](adr/0151-window-layouts.md)). Below 800 px the inspector
+cannot be closed.
 
 The views and perspectives at the top can be **arranged**
 ([ADR 0142](adr/0142-arranging-the-sidebar.md)). A perspective's menu
@@ -412,6 +425,8 @@ server stay English.
 | `1` `2` `3` `4`, `0` | in the matrix: sort the task into a quadrant (do, schedule, delegate, drop), or back to "Not sorted" |
 | `[` | sidebar: full, narrow, hidden |
 | `]` | task across the full width |
+| `i` | inspector: open, closed |
+| `w` | window: choose which of sidebar and inspector show |
 | `o` | jump: fuzzy search over the views, perspectives, projects, folders and tags the scope shows (projects and folders with their path); Enter opens |
 | `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | go to inbox, forecast, flagged, projects, review, report, calendar, settings |
 | Escape | back |

@@ -59,10 +59,23 @@ Tagen, an denen sie begann und abläuft; „Beenden“ beendet eine. Die
 eigene endet mit „Abmelden“.
 
 `[` schaltet die Seitenleiste durch voll, schmal (Symbole, und Kacheln mit
-zwei Initialen oder dem Emoji eines Ordners oder Projekts) und weg; die
-Wahl bleibt im Browser. Ordner und Projekte lassen sich hier anlegen,
+zwei Initialen oder dem Emoji eines Ordners oder Projekts) und weg. Ordner und Projekte lassen sich hier anlegen,
 umbenennen, verschieben und zuklappen, und Aufgaben lassen sich auf ein
 Projekt oder die Inbox ziehen.
+
+Der Inspektor lässt sich schließen, seine Spalte bekommt dann die Mitte:
+`i` schließt und öffnet ihn. Solange er zu ist, wählt ein Klick auf eine
+Zeile die Aufgabe nur aus; Enter, „Öffnen“ im Menü oder ein Klick auf
+einen Block im Kalender holen den Inspektor für diese Aufgabe, und Escape
+nimmt ihn wieder weg. Doppelklick und `]` öffnen die Aufgabe wie bisher
+über die ganze Breite. Der Knopf mit den drei Spalten in der Kopfzeile
+(`w`) stellt beide Seiten auf einmal: *Alles*, *Ohne Inspektor*, *Ohne
+Leiste*, *Nur Mitte*; eine schmale Leiste bleibt schmal. Die Wahl bleibt
+im Browser, je Art der Ansicht, damit der Kalender ohne Inspektor stehen
+kann und die Listen mit ihm: Listen und Tabellen, das Board, die Matrix,
+der Kalender und der Bericht haben je ihre eigene
+([ADR 0151](../adr/0151-window-layouts.md)). Unter 800 px lässt sich der
+Inspektor nicht schließen.
 
 Ansichten und Perspektiven oben lassen sich **anordnen**
 ([ADR 0142](../adr/0142-arranging-the-sidebar.md)). Das Menü einer
@@ -446,6 +459,8 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | `1` `2` `3` `4`, `0` | in der Matrix: die Aufgabe in einen Quadranten einordnen (erledigen, planen, abgeben, lassen) oder zurück zu „Nicht eingeordnet“ |
 | `[` | Seitenleiste: voll, schmal, weg |
 | `]` | Aufgabe über die ganze Breite |
+| `i` | Inspektor: auf, zu |
+| `w` | Fenster: wählen, was von Leiste und Inspektor zu sehen ist |
 | `o` | springen: unscharfe Suche über Ansichten, Perspektiven und die Projekte, Ordner und Tags, die der Scope zeigt (Projekte und Ordner mit Pfad); Enter öffnet |
 | `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | zu Inbox, Forecast, Markiert, Projekte, Review, Bericht, Kalender, Einstellungen |
 | Escape | zurück |
