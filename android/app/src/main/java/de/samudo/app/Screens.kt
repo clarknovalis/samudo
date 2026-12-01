@@ -78,6 +78,7 @@ import de.samudo.app.mobile.LinePreview
 import de.samudo.app.mobile.Offer
 import de.samudo.app.mobile.Span
 import de.samudo.app.mobile.Day
+import de.samudo.app.mobile.DayLine
 import de.samudo.app.mobile.MobileException
 import de.samudo.app.mobile.ClockRow
 import de.samudo.app.mobile.EditPreview
@@ -344,13 +345,25 @@ fun ForecastList(tick: Int, tag: String?, changed: () -> Unit, open: (String) ->
                         .padding(16.dp, 18.dp, 16.dp, 6.dp),
                 )
             }
-            items(day.appointments, key = { "appt-" + keyOf(day) + it.id }) { a -> AppointmentLine(a) }
             if (day.rows.isEmpty() && day.appointments.isEmpty() && day.today) {
                 item(key = "empty-" + keyOf(day)) {
                     Text(tr("Nichts für heute."), color = t.muted, modifier = Modifier.padding(16.dp, 0.dp))
                 }
             }
-            items(day.rows, key = { keyOf(day) + it.id }) { row -> SwipeRow(row, changed, Words.why(row, day), place = row.place ?: "Inbox") { open(row.id) } }
+            // In the order of the day: a task with a time stands among the
+            // appointments (ADR 0047 §10).
+            day.lines.forEach { line ->
+                when (line) {
+                    is DayLine.Appointment -> day.appointments.getOrNull(line.index.toInt())?.let { a ->
+                        item(key = "appt-" + keyOf(day) + a.id) { AppointmentLine(a) }
+                    }
+                    is DayLine.Row -> day.rows.getOrNull(line.index.toInt())?.let { row ->
+                        item(key = keyOf(day) + row.id) {
+                            SwipeRow(row, changed, Words.why(row, day), place = row.place ?: "Inbox") { open(row.id) }
+                        }
+                    }
+                }
+            }
         }
         item { Spacer(Modifier.heightIn(min = 96.dp)) }
     }

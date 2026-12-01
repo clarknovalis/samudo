@@ -79,6 +79,11 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/forecast.js",
+        include_str!("../../../web/lib/forecast.js"),
+        JS,
+    ),
+    (
         "lib/columns.js",
         include_str!("../../../web/lib/columns.js"),
         JS,

@@ -276,6 +276,11 @@ pub struct TaskRow {
     pub why: Option<String>,
     /// The date that reason names, `2026-11-13`.
     pub why_date: Option<String>,
+    /// In a day of Forecast: the time of that day the task stands at,
+    /// `14:00` in the account's zone (ADR 0047 §10).
+    pub why_time: Option<String>,
+    /// That time is the planned one; the row may still say it is due.
+    pub why_planned: bool,
     /// A habit (ADR 0092 §2): ✓ or +1 instead of the circle.
     pub habit: Option<HabitRow>,
 }
@@ -300,8 +305,20 @@ pub struct Day {
     /// The day is today in the account's zone, so the app need not know it.
     pub today: bool,
     pub rows: Vec<TaskRow>,
-    /// The appointments of the day, before the tasks (ADR 0047 §10).
+    /// The appointments of the day (ADR 0047 §10).
     pub appointments: Vec<AppointmentRow>,
+    /// The order of the section, which the app draws: appointments over
+    /// whole days, then appointments and rows with a time by that time,
+    /// then the other rows (ADR 0047 §10).
+    pub lines: Vec<DayLine>,
+}
+
+/// One line of a section of Forecast: the appointment or the row at that
+/// index of its [`Day`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum DayLine {
+    Appointment { index: u32 },
+    Row { index: u32 },
 }
 
 /// An appointment as Forecast shows it, its times already in the account's
@@ -1816,6 +1833,20 @@ impl Samu {
         Ok(parts
             .into_iter()
             .map(|part| {
+                let lines = part
+                    .lines()
+                    .into_iter()
+                    .filter_map(|line| {
+                        Some(match line {
+                            forecast::Line::Appointment(index) => DayLine::Appointment {
+                                index: u32::try_from(index).ok()?,
+                            },
+                            forecast::Line::Row(index) => DayLine::Row {
+                                index: u32::try_from(index).ok()?,
+                            },
+                        })
+                    })
+                    .collect();
                 let (section, rows) = (part.section, part.rows);
                 let appointments = part
                     .appointments
@@ -1830,6 +1861,7 @@ impl Samu {
                 };
                 Day {
                     appointments,
+                    lines,
                     kind: kind.into(),
                     date: date.map(|d| d.to_string()),
                     today: date == Some(today),
@@ -1847,6 +1879,12 @@ impl Samu {
                             );
                             out.why = Some(why_word(r.why).into());
                             out.why_date = r.date.map(|d| d.to_string());
+                            out.why_time = r.at.map(|at| {
+                                at.to_zoned(settings.zone.clone())
+                                    .strftime("%H:%M")
+                                    .to_string()
+                            });
+                            out.why_planned = r.at_planned();
                             out
                         })
                         .collect(),
@@ -4905,6 +4943,8 @@ fn row(
         pending: touched.contains(&task.id),
         why: None,
         why_date: None,
+        why_time: None,
+        why_planned: false,
         habit: habits::row_of(task, objects, zone, Timestamp::now()),
     }
 }

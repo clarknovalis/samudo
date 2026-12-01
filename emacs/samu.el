@@ -323,8 +323,10 @@ status the task itself.  Waits for the CLI; signals `samu-error'."
 
 (defun samu-forecast-rows ()
   "The rows of the forecast as the server computes it, through the scope.
-Each has section, section_kind, date, id, title and why.  An
-appointment of a calendar is among them, with \"termin\" as its why."
+Each has section, section_kind, date, id, title and why, in the order
+of its day.  An appointment of a calendar is among them, with
+\"termin\" as its why and its time as its date; a task that stands at
+a time of its day has that time as at."
   (samu--call (append '("forecast") (samu--scope-args))))
 
 (defun samu-task (id)
@@ -975,9 +977,13 @@ shows them."
     (capitalize section)))
 
 (defun samu--forecast-row (row open)
-  "The forecast ROW joined with its row of `samu list' from OPEN, a hash table."
-  (let ((why (samu--get row 'why)))
-    (if (equal why "termin")
+  "The forecast ROW joined with its row of `samu list' from OPEN, a hash table.
+A task that stands at a time of its day says the time before its why."
+  (let* ((at (samu--get row 'at))
+         (why (if (stringp at)
+                  (format "%s · %s" at (samu--get row 'why))
+                (samu--get row 'why))))
+    (if (equal (samu--get row 'why) "termin")
         `((title . ,(format "%s %s" (samu--get row 'date) (samu--get row 'title)))
           (why . "appointment"))
       (let ((full (gethash (samu--get row 'id) open)))

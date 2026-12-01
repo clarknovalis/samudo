@@ -3172,6 +3172,51 @@ fn forecast_json_carries_what_a_widget_draws() {
     assert!(!plain.contains("Garten"), "{plain}");
 }
 
+/// ADR 0047 §10: a task with a time stands in its day by that time, before
+/// the ones without, and says the time: `at` as JSON, after the date in the
+/// columns.
+#[test]
+fn forecast_puts_a_task_with_a_time_in_its_place() {
+    let server = signed_in_server();
+    let ok = |out: Output| {
+        assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+        out
+    };
+    // Added in the other order: the position would put them the other way.
+    ok(server.samu(&["add", "Ohne Zeit p:morgen"], None));
+    ok(server.samu(&["add", "Abends d:morgen 17:00"], None));
+    ok(server.samu(&["add", "Morgens p:morgen 09:00"], None));
+    let rows = json_out(&server.samu(&["forecast", "--format", "json"], None));
+    let rows: Vec<&serde_json::Value> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["section_kind"] == "day")
+        .collect();
+    let titles: Vec<&str> = rows.iter().map(|r| r["title"].as_str().unwrap()).collect();
+    assert_eq!(titles, ["Morgens", "Abends", "Ohne Zeit"]);
+    let at = |n: usize| rows[n]["at"].as_str().map(str::to_owned);
+    assert!(
+        at(0).is_some_and(|t| t.len() == 5 && t.contains(':')),
+        "{rows:?}"
+    );
+    assert!(at(0) < at(1), "{rows:?}");
+    assert!(rows[2]["at"].is_null(), "{rows:?}");
+    // As JSON the date stays a date.
+    assert_eq!(rows[0]["date"], rows[0]["day"]);
+
+    let plain = ok(server.samu(&["forecast", "--format", "tsv"], None));
+    let plain = String::from_utf8_lossy(&plain.stdout);
+    let day = rows[0]["day"].as_str().unwrap();
+    let line = plain.lines().find(|l| l.contains("Morgens")).unwrap();
+    assert!(
+        line.contains(&format!("{day} {}", at(0).unwrap())),
+        "{plain}"
+    );
+    let line = plain.lines().find(|l| l.contains("Ohne Zeit")).unwrap();
+    assert!(line.contains(&format!("{day}\t")), "{plain}");
+}
+
 /// ADR 0046: `samu clock` starts, stops, adds and reports; a second `in`
 /// ends the first, `done` stops the clock on the task, `out` without a
 /// running clock is exit 3.

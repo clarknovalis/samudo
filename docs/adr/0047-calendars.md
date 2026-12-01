@@ -105,9 +105,21 @@ This record started read-only. Writing back over CalDAV came with ADR
    `{y}`, `{m}`, `{d}`; otherwise no link. The settings offer ready
    templates for Google, Nextcloud and Outlook on the web (day view at
    that date), each checked before it is added.
-10. **Forecast** (adds to ADR 0045 §3): per day the day's appointments
-    first, all-day ones first, then by start; reason `event`. A multi-day
-    appointment stands on each of its days. Cancelled ones do not. The
+10. **Forecast** (adds to ADR 0045 §3): a day is drawn in its order.
+    The all-day appointments come first, then the appointments and the
+    tasks that have a time on that day, by that time, an appointment
+    before a task that starts with it, then the tasks without a time. A
+    task's time is when it is planned, if that is an instant on the day
+    in the account's zone, else when it is due on the same condition; a
+    task planned and due on one day is one row at the planned time, and
+    its reason still says that it is due. A time of an earlier day gives
+    none: what was planned yesterday stands under today, below. A start
+    date (`defer`) gives no place either. `samu-core` decides this
+    (`forecast::day_order`); `GET /forecast` says it as `at` on the row
+    and puts the rows with a time first, so a reader that does not know
+    `at` shows them in order below the appointments. Reason `event`. A
+    multi-day appointment stands on each of its days. Cancelled ones do
+    not. The
     day strip shows, next to the task count, a dot on days with
     appointments (not their number, so the strip still reads by tasks).
     Setting `forecast_events` (on) in `settings`. "Later" and "Overdue"
@@ -180,3 +192,5 @@ This record started read-only. Writing back over CalDAV came with ADR
   calendar itself reminds.
 - 2026-12-01: §11 drew tasks only by `planned` at an instant; the tasks
   due at a time, and those of a whole day in the band, were missing.
+- 2026-12-01: §10 put all appointments of a day above all its tasks, so
+  a task at 14:00 stood below an appointment at 19:30.

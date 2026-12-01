@@ -322,6 +322,14 @@ pub struct ForecastRow {
     /// The date the reason names, where it names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<jiff::civil::Date>,
+    /// Since samu-api 0.1.70: only in a `day`, the time of that day the
+    /// task belongs to, in the account's zone: when it is planned, else
+    /// when it is due, if that is an instant on that day. A row with it
+    /// stands among the day's appointments by that time, after one that
+    /// starts with it; the rows without stand below (ADR 0047 §10). The
+    /// rows with a time come first, in their order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<jiff::Zoned>,
     pub status: TaskStatus,
 }
 

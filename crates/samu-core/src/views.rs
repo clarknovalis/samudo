@@ -506,6 +506,7 @@ pub fn forecast(
                             Why::Flagged => ForecastWhy::Flagged,
                         },
                         date: row.date,
+                        at: row.at.map(|at| at.to_zoned(settings.zone.clone())),
                         status: status_of(
                             objects,
                             &evaluation,

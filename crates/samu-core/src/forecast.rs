@@ -88,6 +88,37 @@ pub struct Row<'a> {
     pub task: &'a Task,
     pub why: Why,
     pub date: Option<Date>,
+    /// Only in a day: the time of that day the task belongs to, which
+    /// places it among the day's appointments (ADR 0047 §10).
+    pub at: Option<Timestamp>,
+}
+
+impl Row<'_> {
+    /// The planned time placed the row, not the due one: then the row may
+    /// still stand there because it is due.
+    #[must_use]
+    pub fn at_planned(&self) -> bool {
+        match (&self.task.schedule.planned, self.at) {
+            (Some(When::At(planned)), Some(at)) => planned.timestamp() == at,
+            _ => false,
+        }
+    }
+}
+
+/// The time of `day` an open task belongs to (ADR 0047 §10): when it is
+/// planned, if that is an instant on `day` in `zone`; else when it is due,
+/// on the same condition. A task planned and due on one day is one row at
+/// the planned time. A time of another day gives none: what was planned
+/// yesterday stands under today without a place in it.
+fn time_on(task: &Task, day: Date, zone: &TimeZone) -> Option<Timestamp> {
+    let on = |when: Option<&When>| match when? {
+        When::At(at) => {
+            let at = at.timestamp();
+            (at.to_zoned(zone.clone()).date() == day).then_some(at)
+        }
+        _ => None,
+    };
+    on(task.schedule.planned.as_ref()).or_else(|| on(task.schedule.due.as_ref()))
 }
 
 /// The day a time falls on in `zone`.
@@ -150,9 +181,21 @@ pub fn forecast<'a>(
     let mut put = |section: Section, task: &'a Task, why: Why, date: Option<Date>| {
         let rows = sections.entry(section).or_default();
         match rows.iter_mut().find(|r| r.task.id == task.id) {
-            Some(row) if why < row.why => *row = Row { task, why, date },
+            Some(row) if why < row.why => {
+                *row = Row {
+                    task,
+                    why,
+                    date,
+                    at: None,
+                };
+            }
             Some(_) => {}
-            None => rows.push(Row { task, why, date }),
+            None => rows.push(Row {
+                task,
+                why,
+                date,
+                at: None,
+            }),
         }
     };
     let place = |day: Date| {
@@ -215,10 +258,62 @@ pub fn forecast<'a>(
     sections.entry(Section::Day(today)).or_default();
     let mut out: Vec<(Section, Vec<Row<'a>>)> = sections.into_iter().collect();
     out.sort_by_key(|(s, _)| rank(s, today));
-    for (_, rows) in &mut out {
-        rows.sort_by_key(|r| (r.date, r.why, r.task.position, r.task.id));
+    for (section, rows) in &mut out {
+        if let Section::Day(day) = section {
+            for row in rows.iter_mut().filter(|r| r.why != Why::Done) {
+                row.at = time_on(row.task, *day, zone);
+            }
+        }
+        // What has a time first, by that time: a reader that knows nothing
+        // of `at` still shows the day in its order.
+        rows.sort_by_key(|r| {
+            (
+                r.at.is_none(),
+                r.at,
+                r.date,
+                r.why,
+                r.task.position,
+                r.task.id,
+            )
+        });
     }
     out
+}
+
+/// One line of a day: the appointment or the row at that index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Line {
+    Appointment(usize),
+    Row(usize),
+}
+
+/// The order of a day (ADR 0047 §10), for every surface that draws one:
+/// the appointments over whole days, then appointments and rows with a
+/// time by that time, the appointment first where both start together,
+/// then the rows without one. `appointments` and `rows` are in the order
+/// Forecast gives them; `rows` holds the `at` of each row.
+#[must_use]
+pub fn day_order(appointments: &[AppointmentInstance], rows: &[Option<Timestamp>]) -> Vec<Line> {
+    // Whole days 0, a time 1, an unknown form 2, a row without a time 3;
+    // at one time the appointment before the row.
+    let key = |line: &Line| match *line {
+        Line::Appointment(index) => match appointments.get(index).map(|a| &a.start) {
+            Some(When::Date(_)) => (0, None, 0),
+            Some(When::At(at)) => (1, Some(at.timestamp()), 0),
+            Some(When::Unknown) | None => (2, None, 0),
+        },
+        Line::Row(index) => match rows.get(index).copied().flatten() {
+            Some(at) => (1, Some(at), 1),
+            None => (3, None, 1),
+        },
+    };
+    let mut lines: Vec<Line> = (0..appointments.len())
+        .map(Line::Appointment)
+        .chain((0..rows.len()).map(Line::Row))
+        .collect();
+    // Stable: within a key the order given stays.
+    lines.sort_by_key(key);
+    lines
 }
 
 /// The last day that is a day of its own; after it comes „Später“.
@@ -247,6 +342,15 @@ pub struct Part<'a> {
     pub rows: Vec<Row<'a>>,
     /// Only in a day: whole days first, then by start (ADR 0047 §10).
     pub appointments: Vec<AppointmentInstance>,
+}
+
+impl Part<'_> {
+    /// The lines of the section in the order of its day ([`day_order`]).
+    #[must_use]
+    pub fn lines(&self) -> Vec<Line> {
+        let rows: Vec<Option<Timestamp>> = self.rows.iter().map(|r| r.at).collect();
+        day_order(&self.appointments, &rows)
+    }
 }
 
 /// Lays the occurrences over the sections (ADR 0047 §10): each on every
@@ -669,6 +773,166 @@ mod tests {
                 (Section::Day(day(12)), vec!["Reise".into()]),
                 (Section::Later, vec![]),
             ]
+        );
+    }
+
+    /// A row as (task, why, time of the day in UTC).
+    type Timed = (u8, Why, Option<String>);
+
+    fn timed(tasks: &[Task], options: &Options) -> Vec<(Section, Vec<Timed>)> {
+        let snapshot = Snapshot {
+            tasks,
+            ..Snapshot::default()
+        };
+        let evaluation = evaluate(&snapshot, now(), &Settings::new(berlin()));
+        forecast(&snapshot, &evaluation, options, now(), &berlin(), |_, _| {
+            true
+        })
+        .into_iter()
+        .map(|(s, rows)| {
+            let rows = rows
+                .iter()
+                .map(|r| {
+                    (
+                        r.task.id.uuid().as_bytes()[15],
+                        r.why,
+                        r.at.map(|at| at.strftime("%d %H:%M").to_string()),
+                    )
+                })
+                .collect();
+            (s, rows)
+        })
+        .collect()
+    }
+
+    #[test]
+    fn a_task_with_a_time_gets_its_place_in_the_day() {
+        let at = |s: &str| serde_json::json!({"at": format!("{s}[Europe/Berlin]")});
+        let tasks = vec![
+            task(
+                1,
+                serde_json::json!({"planned": at("2026-11-09T14:00:00+01:00")}),
+            ),
+            task(
+                2,
+                serde_json::json!({"due": at("2026-11-09T16:00:00+01:00")}),
+            ),
+            // Planned and due on one day: one row, at the planned time, and
+            // still there because it is due.
+            task(
+                3,
+                serde_json::json!({
+                    "planned": at("2026-11-09T13:00:00+01:00"),
+                    "due": at("2026-11-09T18:00:00+01:00"),
+                }),
+            ),
+            // Planned yesterday at a time: under today, without a place.
+            task(
+                4,
+                serde_json::json!({"planned": at("2026-11-08T15:00:00+01:00")}),
+            ),
+            task(5, serde_json::json!({"planned": {"date": "2026-11-09"}})),
+            // Overdue and far away: a time, but no day to stand in.
+            task(
+                6,
+                serde_json::json!({"due": at("2026-11-01T10:00:00+01:00")}),
+            ),
+            task(
+                7,
+                serde_json::json!({"due": at("2026-12-24T10:00:00+01:00")}),
+            ),
+            task(
+                8,
+                serde_json::json!({"planned": at("2026-11-10T09:00:00+01:00")}),
+            ),
+            // Done today: it has happened, whenever it was planned.
+            task(
+                9,
+                serde_json::json!({
+                    "planned": at("2026-11-09T15:00:00+01:00"),
+                    "completed_at": "2026-11-09T09:00:00Z",
+                }),
+            ),
+            // The day is the account's: 23:30 in UTC is tomorrow in Berlin.
+            task(
+                10,
+                serde_json::json!({"planned": {"at": "2026-11-09T23:30:00+00:00[UTC]"}}),
+            ),
+        ];
+        let options = Options {
+            done: true,
+            ..Options::default()
+        };
+        let time = |s: &str| Some(s.to_owned());
+        assert_eq!(
+            timed(&tasks, &options),
+            vec![
+                (Section::Overdue, vec![(6, Why::Due, None)]),
+                (
+                    Section::Day(day(9)),
+                    vec![
+                        (3, Why::Due, time("09 12:00")),
+                        (1, Why::Planned, time("09 13:00")),
+                        (2, Why::Due, time("09 15:00")),
+                        (4, Why::Planned, None),
+                        (5, Why::Planned, None),
+                        (9, Why::Done, None),
+                    ]
+                ),
+                (
+                    Section::Day(day(10)),
+                    vec![
+                        // 00:30 in Berlin, before the morning.
+                        (10, Why::Planned, time("09 23:30")),
+                        (8, Why::Planned, time("10 08:00")),
+                    ]
+                ),
+                (Section::Later, vec![(7, Why::Due, None)]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_day_runs_from_whole_days_through_the_times_to_the_rest() {
+        let appointments = vec![
+            instance("Urlaub", "2026-11-09", None, AppointmentStatus::Confirmed),
+            instance(
+                "Früh",
+                "2026-11-09T09:00:00+01:00[Europe/Berlin]",
+                None,
+                AppointmentStatus::Confirmed,
+            ),
+            instance(
+                "Chor",
+                "2026-11-09T14:00:00+01:00[Europe/Berlin]",
+                None,
+                AppointmentStatus::Confirmed,
+            ),
+        ];
+        let at = |s: &str| -> Option<Timestamp> { Some(s.parse().unwrap()) };
+        let rows = [
+            at("2026-11-09T12:00:00Z"),
+            // With Chor: the appointment first.
+            at("2026-11-09T13:00:00Z"),
+            at("2026-11-09T15:00:00Z"),
+            None,
+        ];
+        assert_eq!(
+            day_order(&appointments, &rows),
+            vec![
+                Line::Appointment(0),
+                Line::Appointment(1),
+                Line::Row(0),
+                Line::Appointment(2),
+                Line::Row(1),
+                Line::Row(2),
+                Line::Row(3),
+            ]
+        );
+        // Without a time anywhere it is what it was: appointments, then rows.
+        assert_eq!(
+            day_order(&appointments[..1], &[None, None]),
+            vec![Line::Appointment(0), Line::Row(0), Line::Row(1)]
         );
     }
 

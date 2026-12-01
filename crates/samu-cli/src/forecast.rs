@@ -11,6 +11,7 @@ use clap::Subcommand;
 use samu_api::{
     AccountSettings, AnyObject, Change, ChangesPage, ForecastKind, ForecastSection, ForecastWhy, Id,
 };
+use samu_core::forecast::Line;
 use serde_json::{Value, json};
 
 use crate::config::Config;
@@ -62,49 +63,29 @@ pub(crate) fn run(
         };
         let kind = serde_json::to_value(section.section).unwrap_or(Value::Null);
         let day = section.date.map(|d| d.to_string());
-        // The appointments first, as the views show them (ADR 0047 §10).
-        for appointment in &section.appointments {
-            let date = match &appointment.start {
-                samu_api::When::At(at) => at
-                    .with_time_zone(zone.clone())
-                    .strftime("%H:%M")
-                    .to_string(),
-                _ => "ganztägig".to_owned(),
+        // In the order of the day, as the views show it (ADR 0047 §10):
+        // a task with a time stands among the appointments.
+        let times: Vec<Option<jiff::Timestamp>> = section
+            .rows
+            .iter()
+            .map(|r| r.at.as_ref().map(jiff::Zoned::timestamp))
+            .collect();
+        for line in samu_core::forecast::day_order(&section.appointments, &times) {
+            let row = match line {
+                Line::Row(index) => section.rows.get(index),
+                Line::Appointment(index) => {
+                    if let Some(appointment) = section.appointments.get(index) {
+                        records.push(appointment_record(
+                            appointment,
+                            (&name, &kind, day.as_deref()),
+                            whole.then_some(&calendars),
+                            &zone,
+                        ));
+                    }
+                    None
+                }
             };
-            let mut record = json!({
-                "section": name,
-                "why": "termin",
-                "date": date,
-                "id": appointment.appointment,
-                "short": short(&appointment.appointment),
-                "title": appointment.title,
-                "location": appointment.location,
-                "link": appointment.link,
-            });
-            if whole && let Some(object) = record.as_object_mut() {
-                object.insert("kind".into(), json!("appointment"));
-                object.insert("section_kind".into(), kind.clone());
-                object.insert("day".into(), json!(day));
-                object.insert(
-                    "start".into(),
-                    json!(crate::calendar::when(Some(&appointment.start), &zone)),
-                );
-                object.insert(
-                    "end".into(),
-                    json!(crate::calendar::when(appointment.end.as_ref(), &zone)),
-                );
-                object.insert(
-                    "all_day".into(),
-                    json!(matches!(appointment.start, samu_api::When::Date(_))),
-                );
-                object.insert(
-                    "calendar".into(),
-                    json!(calendars.get(&appointment.calendar)),
-                );
-            }
-            records.push(record);
-        }
-        for row in &section.rows {
+            let Some(row) = row else { continue };
             let why = match row.why {
                 ForecastWhy::Due => "fällig",
                 ForecastWhy::Planned => "geplant",
@@ -115,10 +96,23 @@ pub(crate) fn run(
                 ForecastWhy::Unknown => "?",
             };
             let task = &row.status.task;
+            // The time of the day, as an appointment's: in this
+            // computer's zone. The columns say it after the date.
+            let at = row.at.as_ref().map(|at| {
+                at.with_time_zone(zone.clone())
+                    .strftime("%H:%M")
+                    .to_string()
+            });
+            let date = row.date.map(|d| d.to_string()).unwrap_or_default();
+            let date = match (&at, whole) {
+                (Some(at), false) => format!("{date} {at}").trim().to_owned(),
+                _ => date,
+            };
             let mut record = json!({
                 "section": name,
                 "why": why,
-                "date": row.date.map(|d| d.to_string()).unwrap_or_default(),
+                "date": date,
+                "at": at,
                 "id": task.id,
                 "short": short(&task.id),
                 "title": task.title,
@@ -150,6 +144,56 @@ pub(crate) fn run(
         &records,
         &["section", "short", "why", "date", "title"],
     )
+}
+
+/// An appointment as a row of Forecast: its time where a task has its
+/// date. With `calendars` (JSON) the whole of it, for a client that draws
+/// its own view (ADR 0083).
+fn appointment_record(
+    appointment: &samu_api::AppointmentInstance,
+    (section, kind, day): (&str, &Value, Option<&str>),
+    calendars: Option<&std::collections::HashMap<Id, String>>,
+    zone: &jiff::tz::TimeZone,
+) -> Value {
+    let date = match &appointment.start {
+        samu_api::When::At(at) => at
+            .with_time_zone(zone.clone())
+            .strftime("%H:%M")
+            .to_string(),
+        _ => "ganztägig".to_owned(),
+    };
+    let mut record = json!({
+        "section": section,
+        "why": "termin",
+        "date": date,
+        "id": appointment.appointment,
+        "short": short(&appointment.appointment),
+        "title": appointment.title,
+        "location": appointment.location,
+        "link": appointment.link,
+    });
+    if let (Some(calendars), Some(object)) = (calendars, record.as_object_mut()) {
+        object.insert("kind".into(), json!("appointment"));
+        object.insert("section_kind".into(), kind.clone());
+        object.insert("day".into(), json!(day));
+        object.insert(
+            "start".into(),
+            json!(crate::calendar::when(Some(&appointment.start), zone)),
+        );
+        object.insert(
+            "end".into(),
+            json!(crate::calendar::when(appointment.end.as_ref(), zone)),
+        );
+        object.insert(
+            "all_day".into(),
+            json!(matches!(appointment.start, samu_api::When::Date(_))),
+        );
+        object.insert(
+            "calendar".into(),
+            json!(calendars.get(&appointment.calendar)),
+        );
+    }
+    record
 }
 
 #[derive(Debug, Subcommand)]

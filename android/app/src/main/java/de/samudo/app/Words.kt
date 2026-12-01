@@ -106,7 +106,11 @@ object Words {
         else -> if (d.today) tr("Heute") else day(d.date)
     }
 
-    /** Why a row stands in Forecast, with the day where it names another. */
+    /**
+     * Why a row stands in Forecast, with the day where it names another and
+     * the time it stands at (ADR 0047 §10). Planned and due on one day, it
+     * stands at the planned time and still says that it is due.
+     */
     fun why(row: TaskRow, section: Day?): String? {
         val word = when (row.why) {
             "due" -> tr("fällig")
@@ -117,7 +121,13 @@ object Words {
             else -> return null
         }
         val date = row.whyDate
-        return if (date != null && date != section?.date) "$word ${day(date)}" else word
+        val time = row.whyTime
+        if (time != null && row.whyPlanned) {
+            val planned = tr("geplant") + " " + time
+            return if (row.why == "planned") planned else "$planned · $word"
+        }
+        val dated = if (date != null && date != section?.date) "$word ${day(date)}" else word
+        return if (time != null) "$dated $time" else dated
     }
 
     fun due(row: TaskRow): String? {

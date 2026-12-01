@@ -305,7 +305,7 @@ an), und ob die Live-Aktualisierung (`/events`) verbunden ist.
 
 | Ansicht | |
 |---|---|
-| Forecast | überfällig, heute, markiert, die nächsten Tage und später, mit Terminen; die Einstellungen bestimmen, wie viele Tage und was erscheint |
+| Forecast | überfällig, heute, markiert, die nächsten Tage und später, mit Terminen, eine Aufgabe mit Uhrzeit steht zwischen ihnen; die Einstellungen bestimmen, wie viele Tage und was erscheint |
 | Kalender | siehe [unten](#kalender) |
 | Stuck | aktive Projekte ohne verfügbare Aufgabe |
 | Review | Projekte, deren Review fällig ist; `R` markiert das Projekt als geprüft |

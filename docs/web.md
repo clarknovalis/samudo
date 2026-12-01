@@ -279,7 +279,7 @@ it), and whether live updates (`/events`) are connected.
 
 | View | |
 |---|---|
-| Forecast | overdue, today, flagged, the next days and later, with appointments; settings decide how many days and what shows |
+| Forecast | overdue, today, flagged, the next days and later, with appointments, a task with a time standing among them; settings decide how many days and what shows |
 | Calendar | see [below](#calendar) |
 | Stuck | active projects without an available task |
 | Review | projects due for review; `R` marks the project reviewed |

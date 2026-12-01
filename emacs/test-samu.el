@@ -232,6 +232,12 @@ Each answer is (ARGS-PREFIX CODE STDOUT STDERR)."
                                        open)))
       (should (equal (alist-get 'why row) "fällig"))
       (should (alist-get 'status row))
+      ;; a task that stands at a time of its day says it before its why
+      (should (equal (alist-get 'why (samu--forecast-row
+                                      '((id . "x") (why . "fällig") (at . "13:00")
+                                        (title . "Milch"))
+                                      open))
+                     "13:00 · fällig"))
       (should (equal (alist-get 'title meeting) "09:00 Treffen"))
       (should (null (alist-get 'id meeting))))))
 

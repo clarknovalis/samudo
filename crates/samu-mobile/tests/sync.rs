@@ -15,7 +15,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
 use samu_client::Client;
-use samu_mobile::{MobileError, Samu};
+use samu_mobile::{DayLine, MobileError, Samu};
 use serde_json::{Value, json};
 
 const PASSWORD: &str = "correct horse";
@@ -724,6 +724,59 @@ fn a_refused_change_leaves_the_outbox_and_is_said() {
     assert!(samu.status().unwrap().last_error.is_some());
     samu.forget_error().unwrap();
     assert_eq!(samu.status().unwrap().last_error, None);
+}
+
+/// ADR 0047 §10: a task with a time stands in its day by that time, and
+/// the row says the time; planned and due on one day it stands at the
+/// planned time and is still there because it is due.
+#[test]
+fn forecast_gives_a_task_with_a_time_its_place_in_the_day() {
+    let server = Server::start();
+    let other = server.other_client();
+    let samu = phone(&server);
+    let soon = day(&samu, 3);
+    // Noon in UTC is that day in every zone a test runs in.
+    let at = |time: &str| json!({"at": format!("{soon}T{time}:00+00:00[UTC]")});
+    make_task(&other, "ohne Zeit", json!({"planned": {"date": soon}}));
+    make_task(&other, "spät", json!({"due": at("13:00")}));
+    make_task(
+        &other,
+        "beides",
+        json!({"planned": at("11:00"), "due": at("14:00")}),
+    );
+    make_task(&other, "früh", json!({"planned": at("10:00")}));
+    samu.sync().unwrap();
+
+    let days = samu.forecast(None).unwrap();
+    let day = days
+        .iter()
+        .find(|d| d.date.as_deref() == Some(soon.as_str()))
+        .unwrap();
+    assert_eq!(titles(&day.rows), ["früh", "beides", "spät", "ohne Zeit"]);
+    let said: Vec<(Option<&str>, bool, bool)> = day
+        .rows
+        .iter()
+        .map(|r| (r.why.as_deref(), r.why_time.is_some(), r.why_planned))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (Some("planned"), true, true),
+            (Some("due"), true, true),
+            (Some("due"), true, false),
+            (Some("planned"), false, false),
+        ]
+    );
+    assert!(day.rows[0].why_time < day.rows[1].why_time, "{day:?}");
+    assert_eq!(
+        day.lines,
+        [
+            DayLine::Row { index: 0 },
+            DayLine::Row { index: 1 },
+            DayLine::Row { index: 2 },
+            DayLine::Row { index: 3 },
+        ]
+    );
 }
 
 /// ADR 0045: the phone's Forecast is samu-core's, sections in order, each

@@ -95,6 +95,7 @@ web-check:
 	node web/tests/jump.mjs
 	node web/tests/message.mjs
 	node web/tests/route.mjs
+	node web/tests/forecast.mjs
 
 # samu.el: compiled with warnings as errors, then its ERT tests, both
 # without a CLI or a server (ADR 0082 §8). Skipped, and

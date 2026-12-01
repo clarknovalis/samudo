@@ -226,7 +226,7 @@ Die Funktionen warten auf die Kommandozeile und signalisieren
 | Funktion | Liefert |
 |---|---|
 | `(samu-tasks ARGS…)` | die Zeilen von `samu list` mit diesen Argumenten, durch den Scope: `(samu-tasks "--available")` |
-| `(samu-forecast-rows)` | die Zeilen des Forecasts, jede mit `section`, `date`, `title`, `why` |
+| `(samu-forecast-rows)` | die Zeilen des Forecasts in der Reihenfolge jedes Tages, jede mit `section`, `date`, `title`, `why`, und `at` bei einer Aufgabe, die an einer Uhrzeit steht |
 | `(samu-task ID)` | eine Aufgabe oder ein Projekt, wie `samu show` es ausgibt, oder nil |
 | `(samu-add TEXT :parent ID :note NOTIZ :literal t)` | erfasst eine Zeile der Schnellerfassung und gibt den Datensatz zurück; mit `:literal` ist der Text der Titel, Wort für Wort, und `:parent` wird abgelehnt |
 | `(samu-id-at-point)` | die ID der Aufgabe in dieser Zeile eines samu-Puffers |

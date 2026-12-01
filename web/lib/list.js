@@ -28,6 +28,7 @@ import { reportView } from "./report.js";
 import { asksForClosed, asksForWaiting, chipText, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
 import { rowDrop } from "./reorder.js";
 import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectives, searchOf } from "./perspectives.js";
+import { dayOrder, placedBy, runs } from "./forecast.js";
 import { forecastDay, inView, reviewProjects, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
@@ -669,19 +670,27 @@ function forecastSection(section) {
           : section.date === now
             ? tr("Heute")
             : shortDay({ date: section.date });
-  const rows = section.rows.map((r) => {
+  const taskRow = (r) => {
     const label = WHY[r.why];
     const date = r.date && (section.section === "later" || section.section === "overdue" || r.date !== section.date) ? ` ${shortDay({ date: r.date })}` : "";
-    const why = label ? { kind: r.why, text: `${label}${date}` } : null;
+    // A row with a time says it (ADR 0047 §10). Planned and due on one
+    // day, it stands at the planned time and still says when it is due.
+    const due = r.status.task.due?.at;
+    const text =
+      placedBy(r) === "planned"
+        ? [`${WHY.planned} ${clockTime(r.at)}`, r.why === "due" ? `${label}${due ? ` ${clockTime(due)}` : ""}` : null].filter(Boolean).join(" · ")
+        : `${label}${date}${r.at ? ` ${clockTime(r.at)}` : ""}`;
+    const why = label ? { kind: r.why, text } : null;
     if (!order.includes(r.status.task.id)) order.push(r.status.task.id);
     return row(r.status, 0, false, why);
-  });
+  };
   const id = section.section === "day" ? `fc-${section.date}` : `fc-${section.section}`;
   const appointments = section.appointments ?? [];
+  const rows = section.rows.length;
   return el("section", { id, class: `forecast-${section.section}` }, [
     el("div", { class: "head" }, [
       el("h3", { text: heading }),
-      el("span", { text: rows.length ? String(rows.length) : "" }),
+      el("span", { text: rows ? String(rows) : "" }),
       // A day's head makes an appointment over that day (ADR 0068 §11).
       section.section === "day" && writableCalendars().length
         ? el("button", {
@@ -694,8 +703,14 @@ function forecastSection(section) {
           })
         : null,
     ]),
-    appointments.length ? el("ul", { class: "appointments" }, appointments.map((a) => appointmentLine(a, null, true))) : null,
-    rows.length ? el("ul", { class: "rows" }, rows) : appointments.length ? null : el("p", { class: "empty", text: tr("Nichts für heute.") }),
+    // In the order of the day: a task with a time among the appointments,
+    // each kind in lists of its own.
+    ...runs(dayOrder(appointments, section.rows)).map((run) =>
+      run.appointments
+        ? el("ul", { class: "appointments" }, run.appointments.map((a) => appointmentLine(a, null, true)))
+        : el("ul", { class: "rows" }, run.rows.map(taskRow)),
+    ),
+    rows || appointments.length ? null : el("p", { class: "empty", text: tr("Nichts für heute.") }),
   ]);
 }
 

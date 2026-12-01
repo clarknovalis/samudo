@@ -217,7 +217,7 @@ the command line and signal `samu-error` when it fails.
 | Function | Gives |
 |---|---|
 | `(samu-tasks ARGS…)` | the rows of `samu list` with these arguments, through the scope: `(samu-tasks "--available")` |
-| `(samu-forecast-rows)` | the rows of the forecast, each with `section`, `date`, `title`, `why` |
+| `(samu-forecast-rows)` | the rows of the forecast in the order of each day, each with `section`, `date`, `title`, `why`, and `at` for a task that stands at a time |
 | `(samu-task ID)` | one task or project as `samu show` prints it, or nil |
 | `(samu-add TEXT :parent ID :note NOTE :literal t)` | captures a line of quick capture and returns the record; with `:literal` the text is the title, word for word, and `:parent` is refused |
 | `(samu-id-at-point)` | the id of the task on this line of a samu buffer |
