@@ -48,13 +48,23 @@ export function drawable(attachment) {
   return isDrawing(attachment) && drawOffered();
 }
 
+// Whether this session may put a new file under `attachment`: a drawing,
+// an editor, and written by a session of this kind; the server refuses a
+// new file for any other (ADR 0150 §6, §8). One without an author counts
+// as a person's.
+export function editable(attachment) {
+  const kind = attachment?.created_by?.kind ?? "human";
+  return drawable(attachment) && kind === (state.session?.kind ?? "human");
+}
+
 // Opens the frame empty, for a drawing on `owner` (a task or project)
-// titled `title`. Nothing is made until the first save.
-export function newDrawing(owner, title) {
+// titled `title`. Nothing is made until the first save; `onCreated` gets
+// the attachment that save made, once, to put its link into a text (§9).
+export function newDrawing(owner, title, { onCreated } = {}) {
   if (session || opening) return;
   const at = editor();
   if (!at) return;
-  raise(at, { attachment: null, base: null, owner, title, svg: null }, tr("Neue Zeichnung"));
+  raise(at, { attachment: null, base: null, owner, title, svg: null, onCreated }, tr("Neue Zeichnung"));
 }
 
 // Opens the drawing `attachment` in the frame, on its file as it is.
@@ -210,7 +220,17 @@ async function store(current, svg, copy) {
   if (!isDrawing(made)) throw new Error(tr("Die Datei gilt dem Server nicht als Zeichnung ({type}).", { type: made.media_type }));
   if (fresh) {
     await api.write([change.create("attachment", made)]);
+    const first = current.attachment === null;
     current.attachment = made.id;
+    // The drawing is saved either way; a link that could not be set is
+    // said, and the drawing is among the attachments.
+    if (first && current.onCreated) {
+      try {
+        await current.onCreated(made);
+      } catch (error) {
+        update({ message: tr("Zeichnung gespeichert, der Link nicht gesetzt: {reason}", { reason: error.message }) });
+      }
+    }
   } else {
     await api.write([change.set(current.attachment, "blob", made.blob)]);
   }

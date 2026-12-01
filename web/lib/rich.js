@@ -5,7 +5,8 @@
 // Notes and comments rendered (ADR 0058): the tree comes from samu-core
 // through POST /render and is built here with el(), never innerHTML, so
 // nothing in a note runs (§5). Only `web` links and `task` links the server
-// found are followed, and `app` links go to the system (ADR 0075 §5).
+// found are followed, and `app` links go to the system (ADR 0075 §5). The
+// one image that is loaded is an attachment of this account (ADR 0150 §9).
 //
 // Trees are kept per text: drawing the inspector again builds from what is
 // known at once; a text not seen yet shows as plain text until its tree
@@ -14,7 +15,9 @@
 import { api } from "./api.js";
 import { openObject } from "./address.js";
 import { el } from "./dom.js";
-import { update } from "./state.js";
+import { editable, openDrawing } from "./draw.js";
+import { attachmentOf, isDrawing, isPicture } from "./drawing.js";
+import { state, update } from "./state.js";
 import { tr } from "./i18n.js";
 
 // text → document, the last few hundred texts.
@@ -45,6 +48,21 @@ async function ask() {
     });
   } catch {
     // Without the server the text stays as it is: plain and complete.
+  }
+}
+
+// The format `text` is read as, asked of the server unless its tree is
+// known; Markdown where nothing says otherwise.
+export async function formatOf(text) {
+  if (!text.trim()) return "markdown";
+  const document = known.get(text);
+  if (document) return document.format;
+  try {
+    const answer = await api.render([text]);
+    remember(text, answer.documents[0]);
+    return answer.documents[0].format;
+  } catch {
+    return "markdown";
   }
 }
 
@@ -200,8 +218,9 @@ function inline(i, context) {
     case "link":
       return link(i, inl(i.content));
     case "image":
-      // Never loaded (ADR 0058 §3): a link to it, or its name.
-      return link(i, [i.alt || i.target]);
+      // Never loaded from elsewhere (ADR 0058 §3): a link to it, or its
+      // name.
+      return link(i, [i.alt || i.target], i.alt);
     case "timestamp":
       return el("span", { class: "stamp", text: i.text });
     case "footnote_ref":
@@ -215,8 +234,32 @@ function inline(i, context) {
   }
 }
 
-function link(i, content) {
+// An attachment in the text (ADR 0150 §9): a picture is shown, from the
+// file the attachment has now, so a saved drawing shows at once; any other
+// file is a link to it.
+function attached(attachment, shown, alt) {
+  const url = api.blobUrl(attachment.blob);
+  if (!isPicture(attachment)) {
+    return el("a", { href: url, target: "_blank", rel: "noopener", title: attachment.name }, shown);
+  }
+  const img = el("img", {
+    src: url,
+    alt: alt || attachment.name,
+    loading: "lazy",
+    class: isDrawing(attachment) ? "drawing" : null,
+  });
+  return el("span", { class: "picture" }, [
+    el("a", { href: url, target: "_blank", rel: "noopener", title: attachment.name }, img),
+    editable(attachment)
+      ? el("button", { type: "button", text: tr("Zeichnung bearbeiten"), onclick: () => openDrawing(attachment) })
+      : null,
+  ]);
+}
+
+function link(i, content, alt) {
   const shown = content.length ? content : [i.target];
+  const attachment = attachmentOf(i, state.attachments);
+  if (attachment) return attached(attachment, shown, alt);
   if (i.class === "web") {
     return el("a", { href: i.target, target: "_blank", rel: "noopener noreferrer", title: i.target }, shown);
   }

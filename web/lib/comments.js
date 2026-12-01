@@ -13,9 +13,9 @@
 
 import { api, change } from "./api.js";
 import { $, el, uuidv7 } from "./dom.js";
-import { drawOffered, drawable, newDrawing, openDrawing } from "./draw.js";
-import { isDrawing } from "./drawing.js";
-import { richText } from "./rich.js";
+import { drawOffered, editable, newDrawing, openDrawing } from "./draw.js";
+import { drawingLink, insertLink, isDrawKey, isDrawing } from "./drawing.js";
+import { formatOf, richText } from "./rich.js";
 import { info } from "./message.js";
 import { state, update } from "./state.js";
 import { stamp } from "./words.js";
@@ -47,7 +47,7 @@ export const commentsOf = (owner) => state.comments.filter((c) => c.owner === ow
 export const attachmentsOf = (owner) => state.attachments.filter((a) => a.owner === owner).sort(byAge);
 
 // The title of the task or project `owner`, for the name of a drawing.
-const titleOf = (owner) =>
+export const titleOf = (owner) =>
   (state.tasks.find((t) => t.id === owner) ?? state.projects.find((p) => p.id === owner))?.title ?? "";
 
 function sizeText(bytes) {
@@ -158,9 +158,7 @@ function attachmentView(a) {
       el("a", { href: url, download: a.name, text: a.name }),
       el("span", { class: "quiet", text: sizeText(a.size) }),
       a.created_by?.kind === "agent" ? el("span", { class: "agent", text: "Agent" }) : null,
-      // Only with an editor, and only on what this kind of session wrote:
-      // the server refuses a new file for any other (ADR 0150 §6, §8).
-      mine(a) && drawable(a)
+      editable(a)
         ? el("button", { type: "button", text: tr("Zeichnung bearbeiten"), onclick: () => openDrawing(a) })
         : null,
       mine(a) ? deleteButton(a) : null,
@@ -174,15 +172,54 @@ function attachmentList(owner) {
 }
 
 let editing = null;
+// The text of the comment being edited as typed so far, so that drawing
+// the page again keeps it.
+let editedText = "";
+
+// Opens the editor for a new drawing on `owner` whose link goes into a
+// comment's text at the cursor of `field` (ADR 0150 §9): `text()` reads
+// the text as it then is, `put(next)` takes it with the link.
+function drawInto(owner, field, text, put) {
+  const at = $(field)?.selectionEnd;
+  newDrawing(owner, titleOf(owner), {
+    onCreated: async (attachment) => {
+      const now = text();
+      put(insertLink(now, at, drawingLink(await formatOf(now), attachment.id)));
+      update({});
+    },
+  });
+}
 
 function commentView(c) {
   // The server stamps `modified` a moment after `created` when it makes
   // one; edited means later than that.
   const edited = Date.parse(c.modified) - Date.parse(c.created) > 60_000;
+  const drawHere = () =>
+    drawInto(
+      c.owner,
+      "comment-edit",
+      () => editedText,
+      (next) => {
+        editedText = next;
+      },
+    );
   const body =
     editing === c.id
       ? el("div", { class: "edit" }, [
-          el("textarea", { id: "comment-edit", rows: 4, "aria-label": tr("Kommentar"), text: c.body }),
+          el("textarea", {
+            id: "comment-edit",
+            rows: 4,
+            "aria-label": tr("Kommentar"),
+            text: editedText,
+            oninput: (event) => {
+              editedText = event.target.value;
+            },
+            onkeydown: (event) => {
+              if (!drawOffered() || !isDrawKey(event)) return;
+              event.preventDefault();
+              drawHere();
+            },
+          }),
           el("div", { class: "actions" }, [
             el("button", {
               type: "button",
@@ -203,6 +240,14 @@ function commentView(c) {
                 update({});
               },
             }),
+            drawOffered()
+              ? el("button", {
+                  type: "button",
+                  text: tr("Zeichnung …"),
+                  title: tr("Neue Zeichnung an der Schreibmarke (Alt+Z)"),
+                  onclick: drawHere,
+                })
+              : null,
           ]),
         ])
       : el(
@@ -223,6 +268,7 @@ function commentView(c) {
               text: tr("bearbeiten"),
               onclick: () => {
                 editing = c.id;
+                editedText = c.body;
                 update({});
               },
             }),
@@ -337,6 +383,15 @@ async function toggleRecording(owner) {
 
 function composer(owner) {
   const d = draftFor(owner);
+  const drawHere = () =>
+    drawInto(
+      owner,
+      "comment-draft",
+      () => draftFor(owner).text,
+      (next) => {
+        draftFor(owner).text = next;
+      },
+    );
   const picker = el("input", {
     type: "file",
     multiple: true,
@@ -370,6 +425,10 @@ function composer(owner) {
       },
       onkeydown: (event) => {
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(owner);
+        else if (drawOffered() && isDrawKey(event)) {
+          event.preventDefault();
+          drawHere();
+        }
       },
       onpaste: (event) => {
         const files = [...(event.clipboardData?.files ?? [])];
@@ -403,9 +462,15 @@ function composer(owner) {
         onclick: () => toggleRecording(owner),
       }),
       // Only where the server names an editor (ADR 0150 §8). The drawing
-      // hangs on the task or project itself and is named after it.
+      // hangs on the task or project itself and is named after it; its
+      // link goes into the text here (§9).
       drawOffered()
-        ? el("button", { type: "button", text: tr("Zeichnung …"), onclick: () => newDrawing(owner, titleOf(owner)) })
+        ? el("button", {
+            type: "button",
+            text: tr("Zeichnung …"),
+            title: tr("Neue Zeichnung an der Schreibmarke (Alt+Z)"),
+            onclick: drawHere,
+          })
         : null,
       picker,
     ]),

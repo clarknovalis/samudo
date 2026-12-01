@@ -1304,6 +1304,8 @@ export const EN = {
   "Zeichnung": "Drawing",
   "Neue Zeichnung": "New drawing",
   "Zeichnung bearbeiten": "Edit drawing",
+  "Neue Zeichnung an der Schreibmarke (Alt+Z)": "New drawing at the cursor (Alt+Z)",
+  "Zeichnung gespeichert, der Link nicht gesetzt: {reason}": "Drawing saved, the link not set: {reason}",
   "Zeichnung gespeichert": "Drawing saved",
   "Zeichnung nicht geladen: {reason}": "Drawing not loaded: {reason}",
   "Der Editor lädt …": "The editor is loading …",

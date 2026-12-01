@@ -554,6 +554,8 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 .attachment .transcript { margin: 4px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .attachment .transcript p { margin: 0; white-space: pre-wrap; flex-basis: 100%; }
 /* Notes and comments rendered (ADR 0058) */
+.note-edit { display: grid; gap: 6px; justify-items: start; }
+.note-edit textarea { justify-self: stretch; }
 .note-view { position: relative; min-height: 1.6em; padding-right: 26px; }
 .note-view .edit-toggle { position: absolute; top: 0; right: 0; border: 0; background: none; padding: 2px; color: var(--faint); opacity: .55; border-radius: 6px; line-height: 0; }
 .note-view:hover .edit-toggle, .note-view .edit-toggle:focus-visible { opacity: 1; }
@@ -599,6 +601,8 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 .rich a { color: var(--accent); }
 .rich a.task-link { text-decoration: none; border-bottom: 1px dashed currentColor; }
 .rich .inert { color: var(--muted); text-decoration: underline dotted; cursor: help; }
+.rich .picture { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 100%; vertical-align: top; }
+.rich .picture img { display: block; max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid var(--line); }
 .rich .stamp { font-size: 12.5px; color: var(--muted); }
 .rich .footnote { font-size: 12px; color: var(--muted); display: flex; gap: 4px; }
 .author { font-weight: 600; color: var(--fg); display: inline-flex; gap: 6px; align-items: baseline; }
@@ -615,9 +619,11 @@ button.recording { border-color: var(--overdue); color: var(--overdue); }
 /* A drawing is white in its file; in the dark it is shown inverted, hues
    kept (ADR 0150 §5). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .attachment img.drawing { filter: invert(1) hue-rotate(180deg); }
+  :root:not([data-theme="light"]) .attachment img.drawing,
+  :root:not([data-theme="light"]) .rich img.drawing { filter: invert(1) hue-rotate(180deg); }
 }
-:root[data-theme="dark"] .attachment img.drawing { filter: invert(1) hue-rotate(180deg); }
+:root[data-theme="dark"] .attachment img.drawing,
+:root[data-theme="dark"] .rich img.drawing { filter: invert(1) hue-rotate(180deg); }
 /* The editor for drawings in its frame, over everything (ADR 0150 §8). */
 .draw-frame { position: fixed; inset: 0; z-index: 2000; background: var(--pane); }
 .draw-frame iframe { display: block; width: 100%; height: 100%; border: none; }
