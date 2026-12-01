@@ -31,8 +31,9 @@ const SHORTEST = 25;
 // estimate (ADR 0047 §11).
 const TASK_MINUTES = 30;
 
-// Day, week, month or list, this browser only; the day shown starts at
-// today.
+// Day, week, month or list, this browser only. The day shown is today
+// until another one is chosen: `day` null follows the date, so a page left
+// open overnight shows the new day and not the one it was loaded on.
 function stored() {
   try {
     return JSON.parse(localStorage.getItem("samu.calendar")) ?? {};
@@ -46,12 +47,14 @@ const MODES = ["day", "week", "month", "list"];
 const LIST_DAYS = 30;
 let choice = {
   mode: MODES.includes(stored().mode) ? stored().mode : narrow() ? "day" : "week",
-  day: today(),
+  day: null,
   listDays: LIST_DAYS,
 };
+const shownDay = () => choice.day ?? today();
 
 function choose(patch) {
   choice = { ...choice, ...patch };
+  if (choice.day === today()) choice.day = null;
   if (patch.mode) choice.listDays = LIST_DAYS;
   try {
     localStorage.setItem("samu.calendar", JSON.stringify({ mode: choice.mode }));
@@ -64,7 +67,7 @@ function choose(patch) {
 // What the calendar shows, for the address (ADR 0075 §7): the day null
 // when it is today.
 export function calendarChoice() {
-  return { mode: choice.mode, day: choice.day === today() ? null : choice.day };
+  return { mode: choice.mode, day: choice.day };
 }
 
 // The same from an address; what is missing stays.
@@ -100,15 +103,15 @@ const span = (first, length) => Array.from({ length }, (_, i) => addDays(first, 
 export function shownDays() {
   switch (choice.mode) {
     case "day":
-      return [choice.day];
+      return [shownDay()];
     // Six weeks from the Monday before the first (ADR 0100 §5).
     case "month":
-      return span(monday(firstOfMonth(choice.day)), 42);
+      return span(monday(firstOfMonth(shownDay())), 42);
     // From today on, always (§6).
     case "list":
       return span(today(), choice.listDays);
     default:
-      return span(monday(choice.day), 7);
+      return span(monday(shownDay()), 7);
   }
 }
 
@@ -340,7 +343,7 @@ const MONTH_LINES = 4;
 const weekdayShort = new Intl.DateTimeFormat(locale(), { weekday: "short" });
 
 function monthView(days, lines) {
-  const month = choice.day.slice(0, 7);
+  const month = shownDay().slice(0, 7);
   const names = days.slice(0, 7).map((day) => el("span", { class: "weekday", text: weekdayShort.format(new Date(`${day}T12:00:00`)) }));
   const cells = days.map((day) => {
     const all = lines.get(day);
@@ -494,7 +497,7 @@ const monthYear = new Intl.DateTimeFormat(locale(), { month: "long", year: "nume
 const longDay = new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function heading(days) {
-  if (choice.mode === "month") return monthYear.format(new Date(`${choice.day.slice(0, 8)}15T12:00:00`));
+  if (choice.mode === "month") return monthYear.format(new Date(`${shownDay().slice(0, 8)}15T12:00:00`));
   if (choice.mode === "list") return tr("Ab heute, {n} Tage", { n: days.length });
   if (days.length === 1) return longDay.format(new Date(`${days[0]}T12:00:00`));
   const first = new Date(`${days[0]}T12:00:00`);
@@ -506,8 +509,8 @@ function heading(days) {
 
 // The day one arrow leads to: a day, a week or a month on.
 function stepped(direction) {
-  if (choice.mode === "month") return addMonths(choice.day, direction);
-  return addDays(choice.day, direction * (choice.mode === "day" ? 1 : 7));
+  if (choice.mode === "month") return addMonths(shownDay(), direction);
+  return addDays(shownDay(), direction * (choice.mode === "day" ? 1 : 7));
 }
 
 function toolbar(days, loading) {
