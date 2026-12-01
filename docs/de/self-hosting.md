@@ -246,10 +246,11 @@ mit. Du nennst ihm eine Seite, die einer ist.
   Web-UI genau diese eine Herkunft im Rahmen und keine andere.
 - Die Seite muss das kleine Nachrichtenprotokoll aus
   [Entscheidung 0150](../adr/0150-drawings.md), §4, sprechen.
-  `drawframe`, eine statische Seite um
+  [`drawframe`](https://github.com/clarknovalis/drawframe), eine
+  statische Seite um
   [Excalidraw](https://github.com/excalidraw/excalidraw), ist der
-  Editor, gegen den samudo entwickelt wird; jeder Webserver kann sie
-  ausliefern.
+  Editor, gegen den samudo entwickelt wird; sein README sagt, wie man
+  ihn baut, und jeder Webserver kann ihn ausliefern.
 - Der Editor braucht **eine eigene Adresse**: einen anderen Host oder
   einen anderen Port als samudo. Einer unter samudos eigener Adresse
   wird abgelehnt, weil der Rahmen dann dessen Sitzung teilen würde.

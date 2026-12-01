@@ -237,9 +237,11 @@ is one.
   drawing" on a drawing, and opens the page at that address in a frame.
   The server lets the web UI frame that one origin and no other.
 - The page has to speak the small message protocol of
-  [decision record 0150](adr/0150-drawings.md), §4. `drawframe`, a static
-  page around [Excalidraw](https://github.com/excalidraw/excalidraw), is
-  the editor samudo is developed against; any web server can hand it out.
+  [decision record 0150](adr/0150-drawings.md), §4.
+  [`drawframe`](https://github.com/clarknovalis/drawframe), a static page
+  around [Excalidraw](https://github.com/excalidraw/excalidraw), is the
+  editor samudo is developed against; its README says how to build it,
+  and any web server can hand it out.
 - The editor needs **an address of its own**: another host or another
   port than samudo's. One at samudo's own address is refused, because
   the frame would share its session.
