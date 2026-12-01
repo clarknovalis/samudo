@@ -29,7 +29,7 @@
 
 import { api, change, together } from "./api.js";
 import { clock, dayOfDate, instant, startNew, tinted, writableCalendars } from "./appointment.js";
-import { dropAt, dropBack, dropOnDay, lengthOf, minuteAt, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
+import { dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
 import { el, replace } from "./dom.js";
 import { isOpen, state, statusOf, update } from "./state.js";
 import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
@@ -363,15 +363,19 @@ const titleOf = (line) => (line.kind === "task" ? line.status.task.title : line.
 const dueClass = (part) => `${part.deadline ? " deadline" : ""}${part.due ? (part.status.due === "overdue" ? " due overdue" : " due") : ""}`;
 
 // One line of a day: a button that opens the appointment or the task.
-function lineNode(line) {
+// With `drags`, in the month, a task's line can be taken to another day
+// (ADR 0152 §4) and is then, like a block, no `button`.
+function lineNode(line, drags = false) {
   if (line.kind === "task") {
     const task = line.status.task;
+    const moves = drags && movable(line);
     return el(
-      "button",
+      moves ? "div" : "button",
       {
-        type: "button",
+        ...(moves ? { ...pressed, ...dragOf(task.id, "grid") } : { type: "button" }),
         class: `line task${dueClass(line)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
-        title: task.title,
+        // The time as well: a narrow day of the month shows only the title.
+        title: [line.when, task.title].filter(Boolean).join(" "),
         onclick: (event) => {
           event.stopPropagation();
           update({ selected: task.id, appointment: null, pane: "detail" });
@@ -390,7 +394,7 @@ function lineNode(line) {
     {
       type: "button",
       class: `line appointment${line.allDay ? " allday" : ""}${a.status === "tentative" ? " tentative" : ""}${state.appointment === a ? " selected" : ""}`,
-      title: [a.title, a.location].filter(Boolean).join(" · "),
+      title: [[line.when, a.title].filter(Boolean).join(" "), a.location].filter(Boolean).join(" · "),
       onclick: (event) => {
         event.stopPropagation();
         chooseAppointment(a);
@@ -425,7 +429,7 @@ function monthView(days, lines) {
         onclick: (event) => {
           if (event.target === event.currentTarget && canMake()) startNew({ day });
         },
-        ...dayDrop(() => day),
+        ...dayDrop(() => day, null, moveToDay),
       },
       [
         el("button", {
@@ -435,7 +439,7 @@ function monthView(days, lines) {
           text: String(Number(day.slice(8, 10))),
           onclick: () => choose({ mode: "day", day }),
         }),
-        ...shown.map(lineNode),
+        ...shown.map((line) => lineNode(line, true)),
         rest
           ? el("button", { type: "button", class: "more", title: tr("Diesen Tag zeigen"), text: `+${rest}`, onclick: () => choose({ mode: "day", day }) })
           : null,
@@ -459,7 +463,7 @@ function listView(days, lines, loading) {
           text: day === today() ? `Heute, ${listDay.format(new Date(`${day}T12:00:00`))}` : listDay.format(new Date(`${day}T12:00:00`)),
           onclick: () => choose({ mode: "day", day }),
         }),
-        ...lines.get(day).map(lineNode),
+        ...lines.get(day).map((line) => lineNode(line)),
       ]),
     );
   return el("div", { class: "cal-list" }, [
@@ -491,7 +495,8 @@ function appointmentBlock(part) {
     {
       type: "button",
       class: `block appointment${tentative ? " tentative" : ""}${state.appointment === a ? " selected" : ""}`,
-      title: [a.title, a.location].filter(Boolean).join(" · "),
+      // The time as well: a narrow block shows only the title.
+      title: [`${startWords(part)} ${a.title ?? ""}`.trim(), a.location].filter(Boolean).join(" · "),
       onclick: () => chooseAppointment(a),
     },
     [
@@ -575,7 +580,7 @@ function taskBlock(part) {
     {
       ...(moves ? { ...pressed, ...dragOf(task.id, "grid", part) } : { type: "button" }),
       class: `block task${dueClass(part)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
-      title: task.title,
+      title: `${startWords(part)} ${task.title ?? ""}`.trim(),
       onclick: (event) => {
         // Letting go of the edge is no click on the block.
         if (event.target.closest?.(".edge")) return;
@@ -583,9 +588,10 @@ function taskBlock(part) {
       },
     },
     [
-      el("span", { class: "when", text: part.deadline ? startWords(part) : `${startWords(part)} ☐` }),
+      el("span", { class: "when", text: startWords(part) }),
       part.due ? el("span", { class: "why", text: tr("fällig") }) : null,
-      el("span", { class: "what", text: task.title }),
+      // The box stands with the title: a narrow block drops the time.
+      el("span", { class: "what", text: part.deadline ? task.title : `☐ ${task.title ?? ""}` }),
       moves && !part.continued ? edge(part) : null,
     ],
   );
@@ -732,8 +738,9 @@ function timeDrop(day) {
 }
 
 // A day of the month, or the band with `dayAt(event)` saying which of
-// its days: a drop plans for the whole day.
-function dayDrop(dayAt, mark = null) {
+// its days: a drop plans for the whole day, in the month with the time
+// of day a task had (`write`).
+function dayDrop(dayAt, mark = null, write = dropOnDay) {
   return {
     ondragover: (event) => {
       if (!draggedNow()?.length) return;
@@ -748,7 +755,7 @@ function dayDrop(dayAt, mark = null) {
     ondrop: (event) => {
       const day = dayAt(event);
       const tasks = taken(event);
-      if (tasks) send(dropOnDay(tasks, day));
+      if (tasks) send(write(tasks, day));
     },
   };
 }

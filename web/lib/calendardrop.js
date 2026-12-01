@@ -3,13 +3,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // What dragging in the calendar writes (ADR 0152 §3, §4): a task dropped
-// into the hour grid, the band of whole days or back onto the strip, and
-// a block stretched at its lower edge. Nothing here touches the page;
+// into the hour grid, the band of whole days or back onto the strip, a
+// line of the month taken to another day, and a block stretched at its
+// lower edge. Nothing here touches the page;
 // calendar.js turns a pointer into a day and a minute and sends what
 // these functions return.
 
 import { isBlocks } from "./blocks.js";
-import { atInstant } from "./zoned.js";
+import { atInstant, onDay } from "./zoned.js";
 
 // The grid of a drop, in minutes.
 export const STEP = 15;
@@ -94,6 +95,35 @@ export function spanOf(tasks) {
 // Tasks dropped on a whole day: the band, or a day of the month. One
 // that is planned for that day already is left alone.
 export const dropOnDay = (tasks, day) => tasks.filter((task) => task.planned?.date !== day).map((task) => set(task, { date: day }));
+
+const pad = (n) => String(n).padStart(2, "0");
+const dayOfDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const DAY_MS = 24 * 60 * 60000;
+const dayNumber = (day) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / DAY_MS;
+
+// Tasks dropped on a day of the month (ADR 0152 §3, §4): a time of day
+// is kept, with its zone and the offset the zone has on the new day; a
+// task without one is planned for the whole day. The month draws a task
+// on its day in this browser's zone, so a time moves by as many days as
+// lie between that day and `day`, which is the same day in the task's
+// zone unless the two zones are apart over midnight. What would not
+// change is left alone.
+export function moveToDay(tasks, day) {
+  const changes = [];
+  for (const task of tasks) {
+    const at = task.planned?.at;
+    const shown = at ? new Date(at.replace(/\[[^\]]*\]$/, "")) : null;
+    if (!shown || Number.isNaN(shown.getTime())) {
+      if (task.planned?.date !== day) changes.push(set(task, { date: day }));
+      continue;
+    }
+    const days = dayNumber(day) - dayNumber(dayOfDate(shown));
+    if (!days) continue;
+    const there = new Date((dayNumber(at.slice(0, 10)) + days) * DAY_MS).toISOString().slice(0, 10);
+    changes.push(set(task, onDay(task.planned, there)));
+  }
+  return changes;
+}
 
 // Tasks dropped back onto the strip: no longer planned.
 export const dropBack = (tasks) => tasks.filter((task) => task.planned).map((task) => set(task, null));

@@ -59,7 +59,8 @@ this builds on.
      block comes, as before, from `planned_duration`, else `estimate`,
      else 30 minutes; dropping writes neither.
    - *In the band of whole days and in the month:* `planned` becomes the
-     whole day.
+     whole day. A task that has a time of day and is dropped on a day of
+     the month keeps it, in its zone (§4).
    - *Back onto the strip:* `planned` is cleared.
    - Several picked tasks go together; in the grid one after the other
      in the order of the strip, each with its length and each starting
@@ -74,6 +75,12 @@ this builds on.
    block always follows the pointer. A block that stands there only by
    `due` cannot be dragged. Appointments stay as they are: they are
    edited in their sheet only (0068 §11).
+
+   A task's line in the month can be moved to another day, or back onto
+   the strip. On another day a time of day stays what it was, with the
+   offset its zone has there; a task of a whole day stays one. Moving a
+   line plans for another day, it does not say "no time any more": the
+   band of the day and the week is the place for that.
 5. **Keyboard.** In the strip, `p` opens the field "Planned" for the
    picked tasks with the day shown filled in. There is no dragging
    without a pointer; the field in the inspector stays the way.
@@ -95,3 +102,6 @@ this builds on.
   have changed nothing on screen.
 - 2026-12-01: §3 put several tasks end to end; after a task of five
   minutes the next one stood at 13:05, off the grid.
+- 2026-12-01: §4 named only blocks; the lines of the month are moved as
+  well. §3 made every drop in the month a whole day, which would have
+  taken the time from a task moved from one day to another.

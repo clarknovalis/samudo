@@ -11,7 +11,7 @@
 process.env.TZ = "Europe/Berlin";
 
 const root = new URL("../../", import.meta.url);
-const { STEP, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, period, resized, snap, sourceKey, sourceOf, sources, spanOf, stripShows } = await import(
+const { STEP, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, period, resized, snap, sourceKey, sourceOf, sources, spanOf, stripShows } = await import(
   new URL("web/lib/calendardrop.js", root)
 );
 const { atInstant } = await import(new URL("web/lib/zoned.js", root));
@@ -118,6 +118,34 @@ check("back onto the strip clears it", dropBack([timed, dayed, b]), [
   { id: "w", field: "planned", value: null },
 ]);
 
+// --- A line of the month, moved to another day ------------------------------
+
+check("a time of day is kept on the new day", moveToDay([timed], "2026-12-05"), [
+  { id: "t", field: "planned", value: { at: "2026-12-05T14:15:00+01:00[Europe/Berlin]" } },
+]);
+check(
+  "with the offset the zone has there",
+  moveToDay([{ id: "s", planned: { at: "2026-10-23T09:00:00+02:00[Europe/Berlin]" } }], "2026-10-26"),
+  [{ id: "s", field: "planned", value: { at: "2026-10-26T09:00:00+01:00[Europe/Berlin]" } }],
+);
+check("a whole day stays one, a task without a day gets one", moveToDay([dayed, b], "2026-12-05"), [
+  { id: "w", field: "planned", value: { date: "2026-12-05" } },
+  { id: "b", field: "planned", value: { date: "2026-12-05" } },
+]);
+check("on the day it is drawn on nothing is written", moveToDay([timed, dayed], "2026-12-02").concat(moveToDay([dayed], "2026-12-03")), [
+  { id: "w", field: "planned", value: { date: "2026-12-02" } },
+]);
+// 20:00 in New York is drawn on the next day in Berlin, at 02:00: one day
+// on in the month is one day on there.
+const far = { id: "f", planned: { at: "2026-12-02T20:00:00-05:00[America/New_York]" } };
+check("a time in another zone moves by the days between", moveToDay([far], "2026-12-04"), [
+  { id: "f", field: "planned", value: { at: "2026-12-03T20:00:00-05:00[America/New_York]" } },
+]);
+check("and stays on the day it is drawn on", moveToDay([far], "2026-12-03"), []);
+check("only `planned` is written", moveToDay([{ ...a, planned: { date: "2026-12-01" } }], "2026-12-05"), [
+  { id: "a", field: "planned", value: { date: "2026-12-05" } },
+]);
+
 // --- Stretching a block ------------------------------------------------------
 
 check("the edge writes the estimate", resized(a, 100), { id: "a", field: "estimate", value: "PT1H45M" });
@@ -152,7 +180,7 @@ check("nothing kept is today", sourceOf(undefined, perspectives), { kind: "today
 check("a perspective that is gone is today", sourceOf("p9", perspectives), { kind: "today" });
 check("a block perspective is no source", sourceOf("pb", perspectives), { kind: "today" });
 
-if (checked < 47) {
+if (checked < 54) {
   console.error(`only ${checked} checks: the file is not what it should be`);
   process.exit(1);
 }

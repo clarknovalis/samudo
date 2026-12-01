@@ -343,12 +343,18 @@ Browser; ‹ Heute › blättert.
   und einem Band für Ganztägiges. Termine in der Farbe ihres Kalenders
   (vorläufige schraffiert); Aufgaben mit geplanter Uhrzeit gestrichelt, so
   lang wie ihre geplante Dauer, sonst ihre Schätzung, sonst 30 Minuten.
+  Ein Block, der für Uhrzeit und Titel zu schmal ist, zeigt nur den
+  Titel; die Uhrzeit steht am Raster und im Tooltip.
 - **Monat**: sechs Wochen, Montag bis Sonntag. Jeder Tag zeigt seine
   Termine (ganztägige zuerst) und darunter die für ihn geplanten
   Aufgaben; was nicht hineinpasst, steht als „+N“ da. Ein Klick aufs
   Datum öffnet den Tag, auf einen Eintrag öffnet ihn, auf eine freie
   Stelle legt einen ganztägigen Termin an. Ein Termin über mehrere Tage
-  steht an jedem von ihnen.
+  steht an jedem von ihnen. Die Zeile einer Aufgabe lässt sich auf einen
+  anderen Tag ziehen: sie behält ihre Uhrzeit, und ohne Uhrzeit bleibt
+  sie für den ganzen Tag geplant. Eine Zeile, die nur eine Fälligkeit
+  zeigt, lässt sich nicht ziehen. In einem schmalen Monat zeigt eine
+  Zeile den Titel ohne die Uhrzeit.
 - **Fällige**, der Schalter neben den Ansichten, zeigt dazu die offenen
   Aufgaben an ihrem Fälligkeitsdatum, in der Farbe von „bald fällig“ oder
   rot, sobald sie überfällig sind: mit Uhrzeit als kurzer Block in Tag

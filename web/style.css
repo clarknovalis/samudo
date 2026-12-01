@@ -973,7 +973,7 @@ table.report tr.openable:hover { background: var(--select); }
 .cal .block.ghost { border: 1px solid var(--accent); border-left: 3px solid var(--accent); min-width: 7rem; }
 .cal .block.ghost .when { color: var(--fg); font-weight: 600; flex: none; }
 /* A task's block is moved and stretched at its lower edge (§4). */
-.cal div.block, .cal div.bar { cursor: grab; user-select: none; }
+.cal div.block, .cal div.bar, .cal div.line { cursor: grab; user-select: none; }
 .cal div.bar { display: block; }
 .cal .block .edge { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; touch-action: none; }
 .cal .block:hover .edge, .cal .block.resizing .edge { background: color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -1017,6 +1017,18 @@ table.report tr.openable:hover { background: var(--select); }
 .cal .block .what { font-weight: 500; }
 .cal .block .where { font-size: 11px; color: var(--muted); }
 .cal .block.short { flex-direction: row; align-items: baseline; gap: 5px; padding-top: 1px; }
+/* A block asks how wide it is itself: beside the strip and the inspector
+   a column of the week is some 65px, and with two side by side half of
+   that. Too narrow for time and title in one line, a short block shows the
+   title only; the time stands at the grid and in the tooltip. A tall one
+   drops it when not even the time fits. Not while it is dragged. */
+.cal .block { container-type: inline-size; }
+@container (max-width: 110px) {
+  .cal .block.short:not(.resizing, .ghost) .when { display: none; }
+}
+@container (max-width: 44px) {
+  .cal .block:not(.resizing, .ghost) .when { display: none; }
+}
 /* A task is not a calendar's: drawn as an outline in the accent. */
 .cal .block.task { --cal: var(--accent); background: var(--pane); border: 1px dashed var(--accent); border-left: 3px solid var(--accent); }
 .cal .block.task.done .what { text-decoration: line-through; color: var(--muted); }
@@ -1068,6 +1080,11 @@ table.report tr.openable:hover { background: var(--select); }
 .cal-month .date:hover { background: var(--select); }
 .cal-month .today .date { color: var(--on-accent); background: var(--accent); font-weight: 600; }
 .cal-month .line .where { display: none; }
+/* A day of the month too narrow for time and title shows the title. */
+.cal-month .cell { container-type: inline-size; }
+@container (max-width: 110px) {
+  .cal-month .line .when { display: none; }
+}
 .cal-month .more { align-self: flex-start; border: 0; background: none; padding: 0 4px; font-size: 11px; color: var(--muted); cursor: pointer; }
 .cal-month .more:hover { color: var(--accent); }
 .cal-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }

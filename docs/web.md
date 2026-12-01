@@ -315,12 +315,17 @@ Day, Week, Month or List, switched in the head and kept in the browser;
 - **Day** and **Week**: a grid from 7 o'clock with a line for now and a
   band for all-day items. Appointments in their calendar's colour
   (tentative ones hatched); tasks with a planned time dashed, as long as
-  their planned duration, else their estimate, else 30 minutes.
+  their planned duration, else their estimate, else 30 minutes. A block
+  too narrow for its time and its title shows the title only; the time
+  stands at the grid and in the tooltip.
 - **Month**: six weeks, Monday to Sunday. Each day lists its appointments
   (all-day ones first) and below them the tasks planned for it; what does
   not fit shows as "+N". A click on the date opens the day, on an item
   opens it, on a free spot makes an all-day appointment. An appointment
-  over several days stands on each of them.
+  over several days stands on each of them. A task's line can be dragged
+  to another day: it keeps its time of day, or stays planned for the
+  whole day if it has none. A line that only marks a due date cannot be
+  dragged. In a narrow month a line shows the title without the time.
 - **Due**, the switch next to the views, adds the open tasks by their due
   date, in the colour of "due soon" or red once overdue: at a time as a
   short block in Day and Week, on a whole day as a line in Month and
