@@ -399,6 +399,11 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/strip.js",
+        include_str!("../../../web/lib/strip.js"),
+        JS,
+    ),
+    (
         "lib/tabledata.js",
         include_str!("../../../web/lib/tabledata.js"),
         JS,

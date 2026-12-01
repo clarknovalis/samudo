@@ -23,15 +23,15 @@
 // small choice of a date where one is wanted.
 //
 // What a browser remembers per view (§9): the sorting of each quadrant,
-// the strip folded and its width. Its search lasts as long as the page.
+// and what strip.js keeps of the strip.
 
 import { change, api, together } from "./api.js";
 import { draggedTasks, forgetDrag, pickedStatuses, rowDrag } from "./bulk.js";
 import { $, el, replace } from "./dom.js";
 import { tr } from "./i18n.js";
 import { dayChoices, nextSort, placed, quadrantOf, quadrantOrder, SORTABLE, sortInto, stripOrder, urgentTagOf, zonesOf } from "./matrix.js";
-import { matcher, searchFrom } from "./query.js";
 import { byId, isOpen, state, statusOf, tagTitle, update } from "./state.js";
+import { keep as stripKeep, keepStrip, keptFor as stripKept, resizer, strip, stripFolded, widthOf } from "./strip.js";
 import { shortDay, tagPath, today } from "./words.js";
 
 const FOUR = ["do", "schedule", "delegate", "drop"];
@@ -45,51 +45,8 @@ const COLUMN_HEADS = { priority: "!", due: tr("Fällig"), flag: "⚑", tag: "Tag
 // --- What the browser keeps ----------------------------------------------
 
 const STORE = "samu.matrix";
-const MIN_WIDTH = 180;
-const MAX_WIDTH = 640;
-const DEFAULT_WIDTH = 280;
-const PAGE = 50;
-
-let kept = null;
-function keptFor(key) {
-  if (!kept) {
-    try {
-      kept = JSON.parse(localStorage.getItem(STORE)) ?? {};
-    } catch {
-      kept = {};
-    }
-  }
-  return kept[key] ?? {};
-}
-
-function keep(key, patch) {
-  kept = { ...kept, [key]: { ...keptFor(key), ...patch } };
-  try {
-    localStorage.setItem(STORE, JSON.stringify(kept));
-  } catch {
-    // Private mode: it lasts as long as the page.
-  }
-  update({});
-}
-
-// The search of the strip and how many rows it shows, per view.
-const searches = new Map();
-const pages = new Map();
-// On a narrow screen the strip lies folded above the matrix (§6) until it
-// is opened; nothing keeps that.
-const openedNarrow = new Set();
-const narrow = () => globalThis.matchMedia?.("(max-width: 800px)").matches ?? false;
-
-const stripFolded = (key) => (narrow() ? !openedNarrow.has(key) : Boolean(keptFor(key).folded));
-
-function toggleStrip(key) {
-  if (narrow()) {
-    if (!openedNarrow.delete(key)) openedNarrow.add(key);
-    update({});
-  } else keep(key, { folded: !keptFor(key).folded });
-}
-
-const widthOf = (key) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Number(keptFor(key).width) || DEFAULT_WIDTH));
+const keptFor = (key) => stripKept(STORE, key);
+const keep = (key, patch) => stripKeep(STORE, key, patch);
 
 // --- Sorting into a quadrant (§7, §8) -------------------------------------
 
@@ -367,139 +324,34 @@ function quadrant(ctx, name, statuses) {
 
 // --- The strip "not sorted" (§6) ------------------------------------------
 
-function strip(ctx, statuses) {
-  const key = ctx.key;
-  const folded = stripFolded(key);
-  const fold = el("button", {
-    type: "button",
-    class: "fold",
-    "aria-label": folded ? tr("aufklappen") : tr("zuklappen"),
-    "aria-expanded": String(!folded),
-    text: folded ? "▸" : "▾",
-    onclick: () => toggleStrip(key),
-  });
-  const head = el("div", { class: "strip-head" }, [
-    fold,
-    el("h3", { text: ctx.titles.unsorted, onclick: () => toggleStrip(key) }),
-    el("span", { class: "count", text: String(statuses.length) }),
-  ]);
-  const drop = dropOn(ctx, "unsorted");
-  if (folded) return el("aside", { class: "matrix-strip folded", "data-quadrant": "unsorted", "aria-label": ctx.titles.unsorted, ...drop }, [head]);
-
-  const line = searches.get(key) ?? "";
-  const { searchChips, search } = searchFrom(line);
-  const fits = matcher(searchChips, search);
-  const hits = (line.trim() ? statuses.filter(fits) : [...statuses]).sort(stripOrder(ctx.rule));
-  const limit = pages.get(key) ?? PAGE;
-  const drawn = hits.slice(0, limit);
-  const rest = hits.length - drawn.length;
-  const more = () => {
-    pages.set(key, limit + PAGE);
-    update({});
-  };
-  const field = el("input", {
-    type: "search",
-    class: "strip-search",
-    value: line,
-    placeholder: tr("Im Streifen suchen …"),
-    "aria-label": tr("Im Streifen suchen …"),
-    title: tr("Suche, wie im Suchfeld"),
-    oninput: (event) => {
-      searches.set(key, event.target.value);
-      pages.delete(key);
-      update({});
+const stripOf = (ctx, statuses) =>
+  strip(
+    {
+      store: STORE,
+      key: ctx.key,
+      title: ctx.titles.unsorted,
+      cls: "matrix-strip",
+      attrs: { "data-quadrant": "unsorted" },
+      order: stripOrder(ctx.rule),
+      row: (s) => stripRow(ctx, s),
+      drop: dropOn(ctx, "unsorted"),
+      empty: tr("Nichts einzuordnen."),
     },
-    // The keys of the page are not meant while typing here.
-    onkeydown: (event) => {
-      event.stopPropagation();
-      if (event.key === "Escape" && event.target.value) {
-        searches.delete(key);
-        pages.delete(key);
-        update({});
-      } else if (event.key === "Escape") event.target.blur();
-    },
-  });
-  return el("aside", { class: "matrix-strip", "data-quadrant": "unsorted", "aria-label": ctx.titles.unsorted, ...drop }, [
-    head,
-    field,
-    el(
-      "div",
-      {
-        class: "strip-scroll",
-        "data-scroll": "unsorted",
-        // Most tasks have no priority: more of them as it scrolls.
-        onscroll: (event) => {
-          const box = event.currentTarget;
-          if (rest > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 80) more();
-        },
-      },
-      [
-        drawn.length
-          ? el("ul", { class: "rows" }, drawn.map((s) => stripRow(ctx, s)))
-          : el("p", { class: "empty", text: line.trim() ? tr("Kein Treffer.") : tr("Nichts einzuordnen.") }),
-        rest > 0 ? el("button", { type: "button", class: "link strip-more", text: tr("Mehr ({rest})", { rest }), onclick: more }) : null,
-      ],
-    ),
-  ]);
-}
-
-// The bar between strip and matrix: dragging it sets the strip's width,
-// a double click the default, ← → by the keyboard.
-function resizer(key, root) {
-  const set = (width) => keep(key, { width: Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width))) });
-  return el("div", {
-    class: "resizer matrix-resizer",
-    role: "separator",
-    "aria-orientation": "vertical",
-    "aria-label": tr("Breite des Streifens"),
-    title: tr("Ziehen: Breite des Streifens; Doppelklick: zurücksetzen"),
-    tabindex: "0",
-    ondblclick: () => keep(key, { width: DEFAULT_WIDTH }),
-    onkeydown: (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      event.stopPropagation();
-      set(widthOf(key) + (event.key === "ArrowLeft" ? -20 : 20));
-    },
-    onpointerdown: (event) => {
-      event.preventDefault();
-      const bar = event.currentTarget;
-      const from = event.clientX;
-      const start = widthOf(key);
-      let width = start;
-      bar.setPointerCapture?.(event.pointerId);
-      bar.classList.add("dragging");
-      const move = (e) => {
-        width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, start + e.clientX - from));
-        // The page is drawn anew only when the bar is let go.
-        root().style.setProperty("--strip", `${width}px`);
-      };
-      const up = () => {
-        bar.removeEventListener("pointermove", move);
-        bar.removeEventListener("pointerup", up);
-        bar.removeEventListener("pointercancel", up);
-        bar.classList.remove("dragging");
-        if (width !== start) set(width);
-      };
-      bar.addEventListener("pointermove", move);
-      bar.addEventListener("pointerup", up);
-      bar.addEventListener("pointercancel", up);
-    },
-  });
-}
+    statuses,
+  );
 
 // --- The whole ------------------------------------------------------------
 
 function matrixView(ctx) {
   const at = placed(ctx.rule, ctx.statuses);
-  const folded = stripFolded(ctx.key);
+  const folded = stripFolded(STORE, ctx.key);
   let node = null;
   // Drawn in the order j/k walk: the quadrants, then the strip.
   const quadrants = FOUR.map((name) => quadrant(ctx, name, at[name]));
-  const side = strip(ctx, at.unsorted);
-  node = el("div", { class: `matrix${folded ? " strip-folded" : ""}${draggedTasks() ? " dragging" : ""}`, "data-view-key": ctx.key, style: `--strip: ${widthOf(ctx.key)}px` }, [
+  const side = stripOf(ctx, at.unsorted);
+  node = el("div", { class: `matrix${folded ? " strip-folded" : ""}${draggedTasks() ? " dragging" : ""}`, "data-view-key": ctx.key, style: `--strip: ${widthOf(STORE, ctx.key)}px` }, [
     side,
-    folded ? null : resizer(ctx.key, () => node),
+    folded ? null : resizer(STORE, ctx.key, () => node),
     el("div", { class: "matrix-grid" }, [
       el("span", { class: "axis axis-urgent", text: tr("dringend") }),
       el("span", { class: "axis axis-calm", text: tr("nicht dringend") }),
@@ -523,20 +375,14 @@ export function drawMatrix(node, ctx) {
   const scrolls = new Map();
   if (same) for (const box of before.querySelectorAll("[data-scroll]")) scrolls.set(box.dataset.scroll, box.scrollTop);
   const active = document.activeElement;
-  const typing = same && active?.classList?.contains("strip-search") ? [active.selectionStart, active.selectionEnd] : null;
-  const onBar = same && active?.classList?.contains("matrix-resizer");
+  const restoreStrip = keepStrip(same ? before : null);
   const inAsk = same && active?.closest?.(".q-ask") ? active.dataset.k : null;
   replace(node, matrixView(ctx));
   for (const box of node.querySelectorAll("[data-scroll]")) {
     const top = scrolls.get(box.dataset.scroll);
     if (top) box.scrollTop = top;
   }
-  if (typing) {
-    const field = node.querySelector(".strip-search");
-    field?.focus();
-    field?.setSelectionRange?.(typing[0], typing[1]);
-  }
-  if (onBar) node.querySelector(".matrix-resizer")?.focus();
+  restoreStrip(node);
   // The choice of a date takes the focus when it opens and keeps it.
   if (asking?.fresh || inAsk) {
     if (asking) asking.fresh = false;
