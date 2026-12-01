@@ -951,7 +951,7 @@ table.report tr.openable:hover { background: var(--select); }
 .cal-controls h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; min-width: 10rem; }
 .cal-controls .nav, .cal-controls .modes { display: flex; gap: 4px; }
 .cal-controls button { padding: 3px 10px; font-size: 13px; }
-.cal-controls .modes button.current { background: var(--select); border-color: var(--accent); }
+.cal-controls button.current { background: var(--select); border-color: var(--accent); }
 .cal-head, .cal-band { display: grid; grid-template-columns: var(--gutter) minmax(0, 1fr); overflow: hidden; scrollbar-gutter: stable; }
 .cal-head { grid-template-columns: var(--gutter) repeat(var(--days), minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .cal-head .dayhead { border: 0; border-radius: 6px; background: none; padding: 4px 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -982,6 +982,17 @@ table.report tr.openable:hover { background: var(--select); }
 /* A task is not a calendar's: drawn as an outline in the accent. */
 .cal .block.task { --cal: var(--accent); background: var(--pane); border: 1px dashed var(--accent); border-left: 3px solid var(--accent); }
 .cal .block.task.done .what { text-decoration: line-through; color: var(--muted); }
+/* By its due date (the switch „Fällige“): the colour of „due soon“, red
+   once overdue; a task of a whole day in the band is outlined like a block. */
+.cal .bar.task { background: var(--pane); border: 1px dashed var(--accent); border-left: 3px solid var(--accent); cursor: pointer; }
+.cal .bar.task.done { text-decoration: line-through; color: var(--muted); }
+.cal .block.task.due, .cal .bar.task.due { --cal: var(--soon); border-color: var(--soon); }
+.cal .block.task.overdue, .cal .bar.task.overdue { --cal: var(--overdue); border-color: var(--overdue); }
+.cal .block.task.due .when, .cal .task .why { color: var(--soon); }
+.cal .block.task.overdue .when, .cal .task.overdue .why { color: var(--overdue); }
+.cal .task .why { font-size: 11px; flex: none; }
+/* Seven columns leave no room for the word; the colour says it. */
+.cal-week .block .why { display: none; }
 .cal .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--overdue); pointer-events: none; z-index: 1; }
 .cal .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--overdue); }
 @media (max-width: 800px) {

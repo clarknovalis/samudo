@@ -4,7 +4,8 @@
 
 // The calendar view (ADR 0047 §11): a day or a week, hours as a grid, a
 // band of whole days above it. Appointments in their calendar's colour and
-// tasks planned at a time as blocks. A click on a free place makes a new
+// tasks planned at a time as blocks; a switch adds the tasks due at a time
+// and, in the band, those planned or due on a whole day. A click on a free place makes a new
 // appointment of an hour there, a click on a free place of the band one
 // over the whole day (ADR 0068 §11); the sheet is in appointment.js.
 // A month of six weeks and a list of the coming days (ADR 0100 §5–7) show
@@ -49,6 +50,8 @@ let choice = {
   mode: MODES.includes(stored().mode) ? stored().mode : narrow() ? "day" : "week",
   day: null,
   listDays: LIST_DAYS,
+  // Tasks by their due date as well, and those of a whole day in the band.
+  due: stored().due === true,
 };
 const shownDay = () => choice.day ?? today();
 
@@ -57,7 +60,7 @@ function choose(patch) {
   if (choice.day === today()) choice.day = null;
   if (patch.mode) choice.listDays = LIST_DAYS;
   try {
-    localStorage.setItem("samu.calendar", JSON.stringify({ mode: choice.mode }));
+    localStorage.setItem("samu.calendar", JSON.stringify({ mode: choice.mode, due: choice.due }));
   } catch {
     // Private mode: the choice lasts as long as the page.
   }
@@ -146,19 +149,45 @@ function occurrences(from, to) {
   return fetched;
 }
 
-// Tasks planned at a time, as [start, end) with their status; a task
-// planned for a whole day is not a block (ADR 0047 §11).
-function plannedTasks() {
+// Tasks at a time, as [start, end) with their status: those planned at a
+// time always (ADR 0047 §11), and with `due` the open ones due at a time,
+// as a block without length. A due time inside the task's own planned
+// block marks that block instead of standing next to it.
+export function taskBlocks(statuses, due = false) {
   const blocks = [];
-  for (const status of state.statuses) {
+  for (const status of statuses) {
     const task = status.task;
-    if (!task.planned?.at || task.dropped_at) continue;
-    const start = instant(task.planned.at);
-    if (Number.isNaN(start.getTime())) continue;
-    const length = minutes(task.planned_duration) ?? minutes(task.estimate) ?? TASK_MINUTES;
-    blocks.push({ kind: "task", status, start, end: new Date(start.getTime() + length * 60000) });
+    if (task.dropped_at) continue;
+    let planned = null;
+    const start = task.planned?.at ? instant(task.planned.at) : null;
+    if (start && !Number.isNaN(start.getTime())) {
+      const length = minutes(task.planned_duration) ?? minutes(task.estimate) ?? TASK_MINUTES;
+      planned = { kind: "task", status, start, end: new Date(start.getTime() + length * 60000), due: false };
+      blocks.push(planned);
+    }
+    if (!due || !task.due?.at || !isOpen(task)) continue;
+    const at = instant(task.due.at);
+    if (Number.isNaN(at.getTime())) continue;
+    if (planned && at >= planned.start && at < planned.end) planned.due = true;
+    else blocks.push({ kind: "task", status, start: at, end: at, due: true, deadline: true });
   }
   return blocks;
+}
+
+// Tasks of a whole day for the band, shown together with the due ones:
+// planned for a day shown, or open and due on it. A task planned and due
+// on the same day is one bar.
+export function taskBars(statuses, days) {
+  const bars = [];
+  for (const status of statuses) {
+    const task = status.task;
+    if (task.dropped_at) continue;
+    const planned = task.planned?.date ? days.indexOf(task.planned.date) : -1;
+    const due = task.due?.date && isOpen(task) ? days.indexOf(task.due.date) : -1;
+    if (planned >= 0) bars.push({ status, at: planned, due: due === planned });
+    if (due >= 0 && due !== planned) bars.push({ status, at: due, due: true, deadline: true });
+  }
+  return bars.sort((x, y) => x.at - y.at || (x.status.task.title ?? "").localeCompare(y.status.task.title ?? ""));
 }
 
 // Appointments at a time as blocks; whole days go to the band.
@@ -251,19 +280,20 @@ export function daysOf(a) {
   return { first, last: last < first ? first : last };
 }
 
-// The day of a task's `planned`, in this browser's zone.
-function plannedDay(task) {
-  if (task.planned?.date) return task.planned.date;
-  if (!task.planned?.at) return null;
-  const at = instant(task.planned.at);
+// The day of a task's `planned` or `due`, in this browser's zone.
+function dayOf(when) {
+  if (when?.date) return when.date;
+  if (!when?.at) return null;
+  const at = instant(when.at);
   return Number.isNaN(at.getTime()) ? null : dayOfDate(at);
 }
 
 // What lies on each day shown, as a map from day to lines: appointments
 // over the whole day first, then those with a start, then the tasks
-// planned on that day (ADR 0100 §5). Cancelled ones are missing as
-// everywhere.
-export function linesByDay(list, statuses, days) {
+// planned on that day (ADR 0100 §5), with `due` also the open ones due on
+// it; planned and due on the same day is one line. Cancelled ones are
+// missing as everywhere.
+export function linesByDay(list, statuses, days, due = false) {
   const lines = new Map(days.map((day) => [day, []]));
   const first = days[0];
   const last = days[days.length - 1];
@@ -284,10 +314,20 @@ export function linesByDay(list, statuses, days) {
   for (const status of statuses) {
     const task = status.task;
     if (task.dropped_at) continue;
-    const day = plannedDay(task);
-    if (!day || !lines.has(day)) continue;
-    const at = task.planned.at ? instant(task.planned.at) : null;
-    lines.get(day).push({ kind: "task", status, allDay: !at, when: at ? clock(at) : null, order: at ? at.getTime() : -1 });
+    const taskLine = (when, extra) => {
+      const at = when.at ? instant(when.at) : null;
+      return { kind: "task", status, allDay: !at, when: at ? clock(at) : null, order: at ? at.getTime() : -1, ...extra };
+    };
+    const day = dayOf(task.planned);
+    const planned = day && lines.has(day) ? taskLine(task.planned, { due: false }) : null;
+    if (planned) lines.get(day).push(planned);
+    if (!due || !isOpen(task)) continue;
+    const dueDay = dayOf(task.due);
+    if (!dueDay || !lines.has(dueDay)) continue;
+    const deadline = taskLine(task.due, { due: true, deadline: true });
+    if (!planned || dueDay !== day) lines.get(dueDay).push(deadline);
+    // One line where it is planned; a due time other than that is said.
+    else Object.assign(planned, { due: true, dueWhen: deadline.when === planned.when ? null : deadline.when });
   }
   const rank = (line) => (line.kind === "task" ? 2 : line.allDay ? 0 : 1);
   for (const day of days) {
@@ -298,6 +338,10 @@ export function linesByDay(list, statuses, days) {
 
 const titleOf = (line) => (line.kind === "task" ? line.status.task.title : line.occurrence.title) ?? "";
 
+// How a task's block, bar or line says that it is there by its due date,
+// or that the planned one is due then as well.
+const dueClass = (part) => `${part.deadline ? " deadline" : ""}${part.due ? (part.status.due === "overdue" ? " due overdue" : " due") : ""}`;
+
 // One line of a day: a button that opens the appointment or the task.
 function lineNode(line) {
   if (line.kind === "task") {
@@ -306,14 +350,18 @@ function lineNode(line) {
       "button",
       {
         type: "button",
-        class: `line task${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
+        class: `line task${dueClass(line)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
         title: task.title,
         onclick: (event) => {
           event.stopPropagation();
           update({ selected: task.id, appointment: null, pane: "detail" });
         },
       },
-      [line.when ? el("span", { class: "when", text: line.when }) : null, el("span", { class: "what", text: `☐ ${task.title}` })],
+      [
+        line.when ? el("span", { class: "when", text: line.when }) : null,
+        el("span", { class: "what", text: `☐ ${task.title}` }),
+        line.due ? el("span", { class: "why", text: [tr("fällig"), line.dueWhen].filter(Boolean).join(" ") }) : null,
+      ],
     );
   }
   const a = line.occurrence;
@@ -440,11 +488,15 @@ function taskBlock(part) {
     "button",
     {
       type: "button",
-      class: `block task${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
+      class: `block task${dueClass(part)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
       title: task.title,
       onclick: () => update({ selected: task.id, appointment: null, pane: "detail" }),
     },
-    [el("span", { class: "when", text: `${startWords(part)} ☐` }), el("span", { class: "what", text: task.title })],
+    [
+      el("span", { class: "when", text: part.deadline ? startWords(part) : `${startWords(part)} ☐` }),
+      part.due ? el("span", { class: "why", text: tr("fällig") }) : null,
+      el("span", { class: "what", text: task.title }),
+    ],
   );
 }
 
@@ -525,6 +577,14 @@ function toolbar(days, loading) {
         ]),
     el("h2", { text: heading(days) }),
     loading ? el("span", { class: "quiet", text: tr("lädt …") }) : null,
+    el("button", {
+      type: "button",
+      class: choice.due ? "current" : null,
+      "aria-pressed": String(choice.due),
+      title: tr("Fällige Aufgaben zeigen, und Aufgaben eines ganzen Tages im Band"),
+      text: tr("Fällige"),
+      onclick: () => choose({ due: !choice.due }),
+    }),
     el(
       "div",
       { class: "modes", role: "group", "aria-label": tr("Ansicht") },
@@ -548,15 +608,16 @@ export function calendarView() {
   const { data, error } = occurrences(days[0], days[days.length - 1]);
   const list = data ?? [];
   if (choice.mode === "month" || choice.mode === "list") {
-    const lines = linesByDay(list, state.statuses, days);
+    const lines = linesByDay(list, state.statuses, days, choice.due);
     return el("div", { class: `cal cal-${choice.mode}` }, [
       toolbar(days, !data && !error),
       error ? el("p", { class: "empty", text: `${tr("Termine nicht geladen:")} ${error}` }) : null,
       choice.mode === "month" ? monthView(days, lines) : listView(days, lines, !data && !error),
     ]);
   }
-  const blocks = [...timedAppointments(list), ...plannedTasks()];
+  const blocks = [...timedAppointments(list), ...taskBlocks(state.statuses, choice.due)];
   const bars = bandBars(list, days);
+  const tasks = choice.due ? taskBars(state.statuses, days) : [];
   const columns = `--days: ${days.length}`;
 
   const head = el(
@@ -595,7 +656,20 @@ export function calendarView() {
         );
         node.style.gridColumn = `${bar.from + 1} / ${bar.to + 2}`;
         return tinted(node, a.calendar);
-      }),
+      }).concat(
+        tasks.map((bar) => {
+          const task = bar.status.task;
+          const node = el("button", {
+            type: "button",
+            class: `bar task${dueClass(bar)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
+            title: task.title,
+            text: [bar.deadline ? null : "☐", task.title, bar.due ? `· ${tr("fällig")}` : null].filter(Boolean).join(" "),
+            onclick: () => update({ selected: task.id, appointment: null, pane: "detail" }),
+          });
+          node.style.gridColumn = `${bar.at + 1}`;
+          return node;
+        }),
+      ),
     ),
   ]);
 
@@ -618,7 +692,7 @@ export function calendarView() {
     toolbar(days, !data && !error),
     error ? el("p", { class: "empty", text: `${tr("Termine nicht geladen:")} ${error}` }) : null,
     head,
-    bars.length || canMake() ? band : null,
+    bars.length || tasks.length || canMake() ? band : null,
     body,
   ]);
 }

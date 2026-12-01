@@ -209,6 +209,8 @@ export const EN = {
   "↵ speichern · ⌫ im leeren Feld entfernt den letzten Chip · Esc verwerfen": "↵ save · ⌫ in the empty field removes the last chip · Esc discard",
   "{done} von {n} geändert: ": "{done} of {n} changed: ",
   "Fällig": "Due",
+  "Fällige": "Due",
+  "Fällige Aufgaben zeigen, und Aufgaben eines ganzen Tages im Band": "Show due tasks, and all-day tasks in the band",
   "Geplant": "Planned",
   "Start": "Defer",
   "heute": "today",

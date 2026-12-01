@@ -326,6 +326,14 @@ Browser; ‹ Heute › blättert.
   Datum öffnet den Tag, auf einen Eintrag öffnet ihn, auf eine freie
   Stelle legt einen ganztägigen Termin an. Ein Termin über mehrere Tage
   steht an jedem von ihnen.
+- **Fällige**, der Schalter neben den Ansichten, zeigt dazu die offenen
+  Aufgaben an ihrem Fälligkeitsdatum, in der Farbe von „bald fällig“ oder
+  rot, sobald sie überfällig sind: mit Uhrzeit als kurzer Block in Tag
+  und Woche, an einem ganzen Tag als Zeile in Monat und Liste. Ist er an,
+  zeigt das Band von Tag und Woche auch die Aufgaben, die für einen
+  ganzen Tag geplant oder an ihm fällig sind. Eine Aufgabe, die an
+  derselben Stelle geplant und fällig ist, ist ein Eintrag mit der Marke
+  „fällig“. Gemerkt im Browser.
 - **Liste**: ab heute, nur die Tage, an denen etwas ist, mit denselben
   Einträgen wie im Monat; zuerst 30 Tage, „Mehr“ lädt die nächsten 30.
   Zum Lesen und Springen; bearbeitet wird über das Blatt.

@@ -299,6 +299,12 @@ Day, Week, Month or List, switched in the head and kept in the browser;
   not fit shows as "+N". A click on the date opens the day, on an item
   opens it, on a free spot makes an all-day appointment. An appointment
   over several days stands on each of them.
+- **Due**, the switch next to the views, adds the open tasks by their due
+  date, in the colour of "due soon" or red once overdue: at a time as a
+  short block in Day and Week, on a whole day as a line in Month and
+  List. With it on, the band of Day and Week also shows the tasks planned
+  or due on a whole day. A task planned and due at the same place is one
+  item, marked "due". Kept in the browser.
 - **List**: from today, only the days with something on them, the same
   items as in the month; 30 days first, "More" adds the next 30. For
   reading and jumping; editing goes through the sheet.

@@ -116,6 +116,10 @@ This record started read-only. Writing back over CalDAV came with ADR
     band of all-day entries on top (month and list since ADR 0100 §5–7).
     Appointments in their calendar's colour, and tasks with `planned` as
     an instant as a block of their estimate (otherwise 30 minutes). A
+    switch "Due", kept in the browser, adds the open tasks by `due`: an
+    instant as a block without length, a whole day as a line in month and
+    list, and in the band of day and week the tasks planned or due on a
+    whole day; planned and due at the same place is one item. A
     click on an appointment opens its sheet with title, time, location,
     note and link; a click on a task opens it as everywhere. Editing in
     the sheet and creating by clicking on free space came with ADR 0068
@@ -174,3 +178,5 @@ This record started read-only. Writing back over CalDAV came with ADR
   §11 had only day and week.
 - 2026-11-13 (ADR 0101): §15 said that VALARM is not read and the
   calendar itself reminds.
+- 2026-12-01: §11 drew tasks only by `planned` at an instant; the tasks
+  due at a time, and those of a whole day in the band, were missing.
