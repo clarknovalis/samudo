@@ -207,6 +207,11 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/calendardrop.js",
+        include_str!("../../../web/lib/calendardrop.js"),
+        JS,
+    ),
+    (
         "lib/calendars.js",
         include_str!("../../../web/lib/calendars.js"),
         JS,

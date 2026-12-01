@@ -64,3 +64,19 @@ export function atTime(day, time, zone) {
   const at = zone ? zonedAt(day, m[1], m[2], "00", "", zone) : null;
   return at ? { at } : { date: day };
 }
+
+// The instant `ms` as a time of the wire in `zone`, to the minute: what a
+// place in the calendar's grid becomes (ADR 0152 §3). Null for a zone this
+// browser does not know.
+export function atInstant(ms, zone) {
+  try {
+    const offset = offsetAt(zone, ms);
+    const wall = new Date(ms + offset * 60000);
+    const day = `${wall.getUTCFullYear()}-${pad(wall.getUTCMonth() + 1)}-${pad(wall.getUTCDate())}`;
+    const sign = offset < 0 ? "-" : "+";
+    const abs = Math.abs(offset);
+    return `${day}T${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}[${zone}]`;
+  } catch {
+    return null;
+  }
+}

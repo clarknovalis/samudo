@@ -1,0 +1,114 @@
+// SPDX-FileCopyrightText: 2026 Marc Seibert
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// What dragging in the calendar writes (ADR 0152 §3, §4): a task dropped
+// into the hour grid, the band of whole days or back onto the strip, and
+// a block stretched at its lower edge. Nothing here touches the page;
+// calendar.js turns a pointer into a day and a minute and sends what
+// these functions return.
+
+import { isBlocks } from "./blocks.js";
+import { atInstant } from "./zoned.js";
+
+// The grid of a drop, in minutes.
+export const STEP = 15;
+// What a task planned at a time lasts without planned_duration or an
+// estimate (ADR 0047 §11).
+export const TASK_MINUTES = 30;
+const DAY = 24 * 60;
+
+// `PT1H30M` as minutes, null for none.
+function minutesOf(period) {
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?$/.exec(period ?? "");
+  if (!m || (!m[1] && !m[2])) return null;
+  return Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
+}
+
+// Minutes as a period of the wire.
+export function period(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `PT${h ? `${h}H` : ""}${m || !h ? `${m}M` : ""}`;
+}
+
+// The minute of the day at `y` pixels down a column of `hour` pixels an
+// hour.
+export const minuteAt = (y, hour) => (y / hour) * 60;
+
+// The start of the step a minute lies in, kept inside the day.
+export function snap(minute, step = STEP) {
+  const at = Math.floor(minute / step) * step;
+  return Math.max(0, Math.min(DAY - step, at));
+}
+
+// How long a task's block is: its planned duration, else its estimate,
+// else the default.
+export function lengthOf(task) {
+  return minutesOf(task.planned_duration) ?? minutesOf(task.estimate) ?? TASK_MINUTES;
+}
+
+const set = (task, value) => ({ id: task.id, field: "planned", value });
+
+// Tasks dropped at `minute` of `day` (a local day and time of this
+// browser, as the grid draws them): one after the other in the order
+// given, each with its length. The instant is written in `zone`, the
+// account's; one this browser does not know leaves it in the browser's.
+export function dropAt(tasks, day, minute, zone) {
+  const hh = String(Math.floor(minute / 60)).padStart(2, "0");
+  const mm = String(minute % 60).padStart(2, "0");
+  let ms = new Date(`${day}T${hh}:${mm}:00`).getTime();
+  if (Number.isNaN(ms)) return [];
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const changes = [];
+  for (const task of tasks) {
+    const at = (zone ? atInstant(ms, zone) : null) ?? atInstant(ms, own);
+    if (!at) return [];
+    changes.push(set(task, { at }));
+    ms += lengthOf(task) * 60000;
+  }
+  return changes;
+}
+
+// Tasks dropped on a whole day: the band, or a day of the month. One
+// that is planned for that day already is left alone.
+export const dropOnDay = (tasks, day) => tasks.filter((task) => task.planned?.date !== day).map((task) => set(task, { date: day }));
+
+// Tasks dropped back onto the strip: no longer planned.
+export const dropBack = (tasks) => tasks.filter((task) => task.planned).map((task) => set(task, null));
+
+// A block stretched to `minutes`: the nearest step, at least one, into the
+// field its length comes from, so the block follows the pointer. Null
+// when nothing changes.
+export function resized(task, minutes) {
+  const length = Math.max(STEP, Math.round(minutes / STEP) * STEP);
+  const field = minutesOf(task.planned_duration) !== null ? "planned_duration" : "estimate";
+  if (minutesOf(task[field]) === length) return null;
+  return { id: task.id, field, value: period(length) };
+}
+
+// What the strip shows of its source: open and available, and not in the
+// grid already. A task planned for a whole day has no time yet and stays.
+export function stripShows(status) {
+  const task = status.task;
+  return !task.completed_at && !task.dropped_at && Boolean(status.available) && !task.planned?.at;
+}
+
+// The sources the strip offers, as views: Today and the inbox, then the
+// plain perspectives in their order. Block perspectives are not among
+// them (§2).
+export function sources(perspectives) {
+  const plain = perspectives
+    .filter((p) => !isBlocks(p))
+    .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
+    .map((p) => ({ kind: "perspective", perspective: p.id }));
+  return [{ kind: "today" }, { kind: "inbox" }, ...plain];
+}
+
+export const sourceKey = (view) => (view.kind === "perspective" ? view.perspective : view.kind);
+
+// The source a browser kept, or Today when it is gone.
+export function sourceOf(kept, perspectives) {
+  const all = sources(perspectives);
+  return all.find((view) => sourceKey(view) === kept) ?? all[0];
+}

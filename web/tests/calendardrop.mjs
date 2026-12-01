@@ -1,0 +1,150 @@
+// SPDX-FileCopyrightText: 2026 Marc Seibert
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// What dragging in the calendar writes (web/lib/calendardrop.js, ADR 0152
+// §3, §4): where a drop snaps to, what it writes for one task and for
+// several, and which field a stretched block changes. Run by `make check`
+// with node, no packages. Synthetic data.
+
+// The grid is drawn in the browser's zone; the test has one of its own.
+process.env.TZ = "Europe/Berlin";
+
+const root = new URL("../../", import.meta.url);
+const { STEP, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, period, resized, snap, sourceKey, sourceOf, sources, stripShows } = await import(
+  new URL("web/lib/calendardrop.js", root)
+);
+const { atInstant } = await import(new URL("web/lib/zoned.js", root));
+
+let failed = 0;
+let checked = 0;
+const check = (what, got, want) => {
+  checked += 1;
+  const g = JSON.stringify(got);
+  const w = JSON.stringify(want);
+  if (g !== w) {
+    failed += 1;
+    console.error(`${what}\n  got  ${g}\n  want ${w}`);
+  }
+};
+
+// --- Where a drop lands ----------------------------------------------------
+
+check("the step is a quarter of an hour", STEP, 15);
+check("a pixel is a minute at 60 px an hour", minuteAt(90, 60), 90);
+check("and less at 44", Math.round(minuteAt(44 * 9.5, 44)), 570);
+check("on a step it stays", snap(600), 600);
+check("inside a step it goes to its start", snap(614), 600);
+check("the next step starts at its minute", snap(615), 615);
+check("above the day is midnight", snap(-20), 0);
+check("the last step of the day is the last place", snap(23 * 60 + 53), 23 * 60 + 45);
+check("below the day as well", snap(24 * 60 + 30), 23 * 60 + 45);
+
+// --- How long a block is ---------------------------------------------------
+
+check("without anything half an hour", lengthOf({}), 30);
+check("the estimate", lengthOf({ estimate: "PT1H30M" }), 90);
+check("the planned duration before the estimate", lengthOf({ estimate: "PT1H30M", planned_duration: "PT45M" }), 45);
+check("minutes as a period", [period(15), period(60), period(90), period(135)], ["PT15M", "PT1H", "PT1H30M", "PT2H15M"]);
+
+// --- A drop into the grid --------------------------------------------------
+
+const a = { id: "a", title: "first", estimate: "PT1H", due: { date: "2026-12-04" }, defer: { date: "2026-12-01" } };
+const b = { id: "b", title: "second" };
+const c = { id: "c", title: "third", planned_duration: "PT45M", estimate: "PT3H" };
+
+check("one task at its place, in the account's zone", dropAt([a], "2026-12-02", 14 * 60 + 15, "Europe/Berlin"), [
+  { id: "a", field: "planned", value: { at: "2026-12-02T14:15:00+01:00[Europe/Berlin]" } },
+]);
+check(
+  "several one after the other, each with its length",
+  dropAt([a, b, c], "2026-12-02", 9 * 60, "Europe/Berlin").map((x) => [x.id, x.value.at]),
+  [
+    ["a", "2026-12-02T09:00:00+01:00[Europe/Berlin]"],
+    ["b", "2026-12-02T10:00:00+01:00[Europe/Berlin]"],
+    ["c", "2026-12-02T10:30:00+01:00[Europe/Berlin]"],
+  ],
+);
+check(
+  "a drop writes planned and nothing else",
+  [...new Set(dropAt([a, b, c], "2026-12-02", 9 * 60, "Europe/Berlin").map((x) => x.field))],
+  ["planned"],
+);
+check("in summer the offset is the zone's", dropAt([b], "2026-07-01", 8 * 60, "Europe/Berlin")[0].value.at, "2026-07-01T08:00:00+02:00[Europe/Berlin]");
+// The place in the grid is this browser's 14:00; an account in another
+// zone gets the same instant in its own words.
+check("an account elsewhere gets the same instant", dropAt([b], "2026-12-02", 14 * 60, "America/New_York")[0].value.at, "2026-12-02T08:00:00-05:00[America/New_York]");
+check(
+  "and the instant is the one of the grid",
+  new Date(dropAt([b], "2026-12-02", 14 * 60, "America/New_York")[0].value.at.replace(/\[.*\]$/, "")).getTime(),
+  new Date("2026-12-02T14:00:00").getTime(),
+);
+check("a zone nobody knows leaves the browser's", dropAt([b], "2026-12-02", 14 * 60, "Nowhere/Never")[0].value.at, "2026-12-02T14:00:00+01:00[Europe/Berlin]");
+check("no zone as well", dropAt([b], "2026-12-02", 14 * 60, null)[0].value.at, "2026-12-02T14:00:00+01:00[Europe/Berlin]");
+// The night the clocks go back: two tasks of an hour from 01:00 on.
+check(
+  "across the end of summer time the second follows the first",
+  dropAt([a, { id: "d", estimate: "PT1H" }], "2026-10-25", 60, "Europe/Berlin").map((x) => x.value.at),
+  ["2026-10-25T01:00:00+02:00[Europe/Berlin]", "2026-10-25T02:00:00+02:00[Europe/Berlin]"],
+);
+check("an instant in a zone, to the minute", atInstant(Date.UTC(2026, 11, 2, 13, 0, 59), "Europe/Berlin"), "2026-12-02T14:00:00+01:00[Europe/Berlin]");
+check("nothing dropped writes nothing", dropAt([], "2026-12-02", 600, "Europe/Berlin"), []);
+check("no day writes nothing", dropAt([a], "never", 600, "Europe/Berlin"), []);
+
+// --- A whole day, and back --------------------------------------------------
+
+const timed = { id: "t", planned: { at: "2026-12-02T14:15:00+01:00[Europe/Berlin]" } };
+const dayed = { id: "w", planned: { date: "2026-12-03" } };
+check("the band makes it a whole day", dropOnDay([a, timed], "2026-12-03"), [
+  { id: "a", field: "planned", value: { date: "2026-12-03" } },
+  { id: "t", field: "planned", value: { date: "2026-12-03" } },
+]);
+check("on its own day nothing is written", dropOnDay([dayed], "2026-12-03"), []);
+check("back onto the strip clears it", dropBack([timed, dayed, b]), [
+  { id: "t", field: "planned", value: null },
+  { id: "w", field: "planned", value: null },
+]);
+
+// --- Stretching a block ------------------------------------------------------
+
+check("the edge writes the estimate", resized(a, 100), { id: "a", field: "estimate", value: "PT1H45M" });
+check("a task without one gets one", resized(b, 60), { id: "b", field: "estimate", value: "PT1H" });
+check("with a planned duration it is that field", resized(c, 95), { id: "c", field: "planned_duration", value: "PT1H30M" });
+check("never shorter than a step", resized(a, 3), { id: "a", field: "estimate", value: "PT15M" });
+check("the same length writes nothing", resized(a, 62), null);
+check("nor for the planned duration", resized(c, 44), null);
+
+// --- What the strip shows -----------------------------------------------------
+
+const status = (task, available = true) => ({ task, available });
+check("an open, available task", stripShows(status(b)), true);
+check("one planned for a whole day stays", stripShows(status(dayed)), true);
+check("one planned at a time is in the grid", stripShows(status(timed)), false);
+check("one that is not available", stripShows(status(b, false)), false);
+check("a completed one", stripShows(status({ id: "x", completed_at: "2026-12-01T10:00:00Z" })), false);
+check("a dropped one", stripShows(status({ id: "y", dropped_at: "2026-12-01T10:00:00Z" })), false);
+
+// --- Its sources ----------------------------------------------------------------
+
+const perspectives = [
+  { id: "p2", title: "Second", position: 2 },
+  { id: "pb", title: "Blocks", position: 0, blocks: [{ view: "inbox" }] },
+  { id: "p1", title: "First", position: 1 },
+];
+check("today, the inbox, the plain perspectives in their order", sources(perspectives).map(sourceKey), ["today", "inbox", "p1", "p2"]);
+check("a perspective is a view", sources(perspectives)[2], { kind: "perspective", perspective: "p1" });
+check("what was kept", sourceOf("p2", perspectives), { kind: "perspective", perspective: "p2" });
+check("the inbox kept", sourceOf("inbox", perspectives), { kind: "inbox" });
+check("nothing kept is today", sourceOf(undefined, perspectives), { kind: "today" });
+check("a perspective that is gone is today", sourceOf("p9", perspectives), { kind: "today" });
+check("a block perspective is no source", sourceOf("pb", perspectives), { kind: "today" });
+
+if (checked < 45) {
+  console.error(`only ${checked} checks: the file is not what it should be`);
+  process.exit(1);
+}
+if (failed) {
+  console.error(`${failed} of ${checked} failed`);
+  process.exit(1);
+}
+console.log(`calendardrop: ${checked} checks ok`);

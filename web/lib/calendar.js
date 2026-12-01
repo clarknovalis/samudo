@@ -17,8 +17,8 @@
 
 import { api } from "./api.js";
 import { clock, dayOfDate, instant, startNew, tinted, writableCalendars } from "./appointment.js";
+import { lengthOf } from "./calendardrop.js";
 import { el } from "./dom.js";
-import { minutes } from "./query.js";
 import { isOpen, state, update } from "./state.js";
 import { addDays, shortDay, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
@@ -28,9 +28,6 @@ const HOUR = 44;
 // A block is drawn at least this long, so a short one stays readable and
 // counts as overlapping what it covers on screen.
 const SHORTEST = 25;
-// What a task planned at a time lasts without planned_duration or an
-// estimate (ADR 0047 §11).
-const TASK_MINUTES = 30;
 
 // Day, week, month or list, this browser only. The day shown is today
 // until another one is chosen: `day` null follows the date, so a page left
@@ -161,7 +158,7 @@ export function taskBlocks(statuses, due = false) {
     let planned = null;
     const start = task.planned?.at ? instant(task.planned.at) : null;
     if (start && !Number.isNaN(start.getTime())) {
-      const length = minutes(task.planned_duration) ?? minutes(task.estimate) ?? TASK_MINUTES;
+      const length = lengthOf(task);
       planned = { kind: "task", status, start, end: new Date(start.getTime() + length * 60000), due: false };
       blocks.push(planned);
     }
