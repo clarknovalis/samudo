@@ -70,6 +70,7 @@ export const ACTIONS = [
   { id: "matrix.delegate", title: tr("einordnen: dringend, nicht wichtig"), key: "3", place: "matrix", picks: true },
   { id: "matrix.drop", title: tr("einordnen: weder wichtig noch dringend"), key: "4", place: "matrix", picks: true },
   { id: "matrix.unsorted", title: tr("zurück zu „Nicht eingeordnet“"), key: "0", place: "matrix", picks: true },
+  { id: "calendar.plan", title: tr("planen: der gezeigte Tag oder ein anderer"), key: "p", place: "calendar", picks: true, hint: tr("im Kalender, mit dem Streifen der Aufgaben") },
   { id: "board.full", title: tr("Board: Vollbild an / aus"), key: "z", place: "board" },
   { id: "capture.child", title: tr("Unteraufgabe anlegen"), key: "N", place: "task" },
   {

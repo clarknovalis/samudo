@@ -11,6 +11,8 @@ export const EN = {
   "Nichts zu planen.": "Nothing to plan.",
   "{n} Aufgaben": "{n} tasks",
   "Ziehen: Dauer": "Drag: duration",
+  "planen: der gezeigte Tag oder ein anderer": "plan: the day shown or another",
+  "im Kalender, mit dem Streifen der Aufgaben": "in the calendar, with the strip of tasks",
   // Window layouts (ADR 0151).
   "Fenster: Leiste und Inspektor": "Window: sidebar and inspector",
   "Fenster: Leiste und Inspektor wählen": "window: choose sidebar and inspector",

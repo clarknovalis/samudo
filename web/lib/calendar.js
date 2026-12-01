@@ -81,6 +81,12 @@ function choose(patch) {
   update({});
 }
 
+// Whether the strip of tasks is switched on, and the day `p` fills in
+// for what is picked there (ADR 0152 §5): the day shown, which in a week
+// or a month is today until another one is chosen.
+export const stripShown = () => choice.strip;
+export const plannedDay = () => shownDay();
+
 // What the calendar shows, for the address (ADR 0075 §7): the day null
 // when it is today.
 export function calendarChoice() {

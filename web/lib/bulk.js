@@ -223,11 +223,29 @@ export const pickedStateTitles = () => [...new Set(pickedStatuses().flatMap((s) 
 export const chooseStateAll = (title) => chooseState(title);
 export const dateAllTo = (field, day) => dateAll(field, day);
 
-// The bar asks for the date of `field`, as its menu Termin does.
-export function askDateAll(field) {
-  bar = { ...bar, date: field };
-  update({});
-  setTimeout(() => $("bulk-date")?.showPicker?.());
+// The bar asks for the date of `field`, as its menu Termin does. With
+// `preset` the field holds that day and Enter takes it (ADR 0152 §5);
+// `ids` become the picks when given, so one task is asked about the same
+// way as many.
+export function askDateAll(field, preset = null, ids = null) {
+  // A task picked only to be asked about is let go with the answer.
+  bar = { ...bar, date: field, preset, lone: Boolean(ids) };
+  update(ids ? { picked: new Set(ids) } : {});
+  setTimeout(() => {
+    const input = $("bulk-date");
+    if (preset) input?.focus();
+    else input?.showPicker?.();
+  });
+}
+
+// The answer to that question: a day, or "" for none.
+function answerDate(day) {
+  const { date: field, lone } = bar;
+  bar = {};
+  if (!field) return;
+  if (day) dateAll(field, day);
+  if (lone) update({ picked: new Set() });
+  else if (!day) update({});
 }
 
 // Deleting asks first in the bar; `ids` become the picks when given, so
@@ -396,11 +414,15 @@ function asking() {
         el("input", {
           id: "bulk-date",
           type: "date",
-          onchange: (event) => {
-            const field = bar.date;
-            bar = {};
-            if (event.target.value) dateAll(field, event.target.value);
-            else update({});
+          value: bar.preset ?? null,
+          onchange: (event) => answerDate(event.target.value),
+          // A day filled in is taken by Enter: it does not change, so
+          // nothing else would say that it is meant. Escape leaves.
+          onkeydown: (event) => {
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            answerDate(event.key === "Enter" ? event.target.value : "");
           },
         }),
       ]),

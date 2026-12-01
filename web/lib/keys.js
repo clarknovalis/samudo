@@ -14,6 +14,7 @@ import { openCapture } from "./capture.js";
 import { closeTasks } from "./closeask.js";
 import { openEdit } from "./edit.js";
 import {
+  askDateAll,
   askDelete,
   clearPicks,
   completeAll,
@@ -34,6 +35,7 @@ import { cycleState, pickState, toggleFlag, toggleSequential } from "./detail.js
 import { ACTIONS, action, conflicts, effective, inEffect, normalize, pretty } from "./keymap.js";
 import { foldHeadings, order, setDone } from "./list.js";
 import { sortSelected } from "./matrixview.js";
+import { plannedDay, stripShown } from "./calendar.js";
 import { copyLink, menuKey, menuOpen, openMenuHere } from "./menu.js";
 import { shiftTask } from "./reorder.js";
 import { indent, openBlockPalette, openGoPalette, openPalette, outdent } from "./palette.js";
@@ -126,6 +128,12 @@ const RUN = {
   "matrix.delegate": () => sortSelected("delegate"),
   "matrix.drop": () => sortSelected("drop"),
   "matrix.unsorted": () => sortSelected("unsorted"),
+  // The field „Geplant“ for the picks or the task selected, the day shown
+  // filled in (ADR 0152 §5).
+  "calendar.plan": (s) => {
+    if (picking()) askDateAll("planned", plannedDay());
+    else if (s && isOpen(s.task)) askDateAll("planned", plannedDay(), [s.task.id]);
+  },
   "fold.all": () => foldHeadings(),
   "board.full": () => onBoard() && setBoardFull(!boardFull()),
   "capture.child": (s) => {
@@ -180,6 +188,7 @@ function here(a) {
   if (a.place === "board") return onBoard();
   if (a.place === "list") return !onBoard();
   if (a.place === "matrix") return $("middle").classList.contains("matrixed");
+  if (a.place === "calendar") return $("middle").classList.contains("calendar") && stripShown();
   return true;
 }
 
