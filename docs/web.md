@@ -252,6 +252,17 @@ between, you are asked before anything is written: keep yours as a second
 drawing, overwrite, or do not save. Without an editor a drawing is a
 picture among the attachments.
 
+A drawing can stand in a text. "Drawing …" under a note being edited,
+in the field of a new comment and beside a comment being edited, or
+Alt+Z in any of these fields, opens the editor; the first save hangs the
+drawing on the task or project and puts its link on a line of its own
+where the cursor was: `![](samu:<id>)` in Markdown, `[[samu:<id>]]` in
+Org. A note or comment shows such a link to a picture among the
+attachments as the picture, with "Edit drawing" under a drawing, and
+shows the new file as soon as it is saved. The same link written by hand
+works for any attached picture; a link to another attached file opens
+that file. Deleting the link leaves the drawing among the attachments.
+
 ### Selecting many
 
 Ctrl- or ⌘-click adds a row, Shift-click a range, Space the current row,

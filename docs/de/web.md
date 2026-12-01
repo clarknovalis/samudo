@@ -275,6 +275,19 @@ wirst du gefragt, bevor etwas geschrieben wird: deine als zweite
 Zeichnung behalten, überschreiben oder nicht speichern. Ohne Editor ist
 eine Zeichnung ein Bild unter den Anhängen.
 
+Eine Zeichnung kann im Text stehen. „Zeichnung …“ unter einer Notiz, die
+du bearbeitest, im Feld eines neuen Kommentars und neben einem Kommentar,
+den du bearbeitest, oder Alt+Z in einem dieser Felder öffnet den Editor;
+die erste Speicherung hängt die Zeichnung an die Aufgabe oder das Projekt
+und setzt ihren Link auf eine eigene Zeile, wo die Schreibmarke stand:
+`![](samu:<id>)` in Markdown, `[[samu:<id>]]` in Org. Eine Notiz oder ein
+Kommentar zeigt einen solchen Link auf ein Bild unter den Anhängen als
+das Bild, unter einer Zeichnung mit „Zeichnung bearbeiten“, und zeigt die
+neue Datei, sobald sie gespeichert ist. Derselbe Link von Hand
+geschrieben gilt für jedes angehängte Bild; ein Link auf eine andere
+angehängte Datei öffnet diese Datei. Den Link zu löschen lässt die
+Zeichnung unter den Anhängen.
+
 ### Viele auswählen
 
 Strg- oder ⌘-Klick nimmt eine Zeile dazu, Umschalt-Klick einen Bereich,
