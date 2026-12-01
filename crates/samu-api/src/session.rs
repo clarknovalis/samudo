@@ -86,8 +86,8 @@ pub struct SessionInfo {
     /// offers transcripts only then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub transcribe: bool,
-    /// The address of the page drawings are made with (ADR 0150 §2); a
-    /// client offers drawing only with it.
+    /// Since samu-api 0.1.71: the address of the page drawings are made
+    /// with (ADR 0150 §2); a client offers drawing only with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draw_editor: Option<String>,
 }
