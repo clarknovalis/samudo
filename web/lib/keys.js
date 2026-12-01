@@ -46,6 +46,7 @@ import { keyedTemplates } from "./templates.js";
 import { cancelVoice, toggleVoice } from "./voice.js";
 import { addDays, today } from "./words.js";
 import { tr } from "./i18n.js";
+import { closeWindowsMenu, leaveFull, openWindowsMenu, toggleInspector, windowsMenuOpen } from "./windowsmenu.js";
 
 // The bindings in effect, from the account's settings.
 export const bindings = () => inEffect(state.accountSettings?.keys);
@@ -150,7 +151,9 @@ const RUN = {
   voice: () => toggleVoice(),
   search: () => $("search-input").focus(),
   sidebar: () => cycleSidebar(),
-  full: (s) => s && update(state.full ? { full: false } : { full: true, pane: "detail" }),
+  inspector: () => toggleInspector(),
+  windows: () => (windowsMenuOpen() ? closeWindowsMenu() : openWindowsMenu()),
+  full: (s) => s && update(state.full ? leaveFull() : { full: true, pane: "detail" }),
   help: () => update({ help: !state.help }),
   "go.open": () => openGoPalette(),
   "go.inbox": go("inbox"),
@@ -272,8 +275,9 @@ export function wireKeys() {
       if (typing) event.target.blur();
       else if (boardFull()) setBoardFull(false);
       else if (state.help) update({ help: false });
+      else if (windowsMenuOpen()) closeWindowsMenu();
       else if (picking() && !state.palette) clearPicks();
-      else if (state.full) update({ full: false });
+      else if (state.full) update(leaveFull());
       else update({ pane: "list", message: null });
       return;
     }

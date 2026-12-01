@@ -32,6 +32,7 @@ import { matcher } from "./query.js";
 import { byId, isOpen, onlyIn, searching, shown, state, toggleFold, update } from "./state.js";
 import { addDays, dayOf, today } from "./words.js";
 import { tr } from "./i18n.js";
+import { SIDES, layout, setSide } from "./windows.js";
 import {
   INBOX,
   VIEWS,
@@ -59,30 +60,20 @@ export const hideInSidebar = (key) => arrange(setHidden(arranged, key, true));
 
 // --- Three steps: full, narrow, hidden (ADR 0055) -----------------------
 
-const SIDEBAR_KEY = "samu.sidebar";
-const STEPS = ["full", "narrow", "hidden"];
+// The step is kept with the window layouts, per kind of view (ADR 0151 §5).
+const STEPS = SIDES;
 // Up to 800 px the sidebar lies above the list: no narrow step there (§5).
 const small = window.matchMedia("(max-width: 800px)");
-let chosen = (() => {
-  try {
-    const step = localStorage.getItem(SIDEBAR_KEY);
-    return STEPS.includes(step) ? step : "full";
-  } catch {
-    return "full";
-  }
-})();
 
-export const sidebarStep = () => (small.matches && chosen === "narrow" ? "full" : chosen);
+export function sidebarStep() {
+  const chosen = layout().side;
+  return small.matches && chosen === "narrow" ? "full" : chosen;
+}
 
 function setStep(step) {
-  chosen = step;
   flyout = null;
   menu = null;
-  try {
-    localStorage.setItem(SIDEBAR_KEY, step);
-  } catch {
-    // Private mode: the step lasts as long as the page.
-  }
+  setSide(step);
   update({});
 }
 

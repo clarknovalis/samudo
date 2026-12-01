@@ -117,6 +117,8 @@ export const ACTIONS = [
   },
   { id: "sidebar", title: tr("Seitenleiste: voll, schmal, weg"), key: "[", place: "any" },
   { id: "full", title: tr("Aufgabe in voller Breite / zurück"), key: "]", place: "task" },
+  { id: "inspector", title: tr("Inspektor auf / zu"), key: "i", place: "any" },
+  { id: "windows", title: tr("Fenster: Leiste und Inspektor wählen"), key: "w", place: "any" },
   { id: "help", title: tr("diese Hilfe"), key: "?", place: "any" },
   {
     id: "go.open",

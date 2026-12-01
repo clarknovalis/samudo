@@ -28,7 +28,7 @@ import { today } from "./lib/words.js";
 import { wireKeyCapture } from "./lib/keycapture.js";
 import { helpRows, keyOf, wireKeys } from "./lib/keys.js";
 import { pretty } from "./lib/keymap.js";
-import { chooseBlockFilter, renderList, showsBlocks, wireOrder } from "./lib/list.js";
+import { chooseBlockFilter, drawnAs, renderList, showsBlocks, wireOrder } from "./lib/list.js";
 import { listen, stopListening, watchConnection } from "./lib/live.js";
 import { renderPalette, wirePalette } from "./lib/palette.js";
 import { wireResize } from "./lib/resize.js";
@@ -39,9 +39,11 @@ import { renderSettings, wireSettings } from "./lib/settings.js";
 import { chooseFilterOf, chooseOrderOf, current as currentPerspective } from "./lib/perspectives.js";
 import { renderSidebar, wireSidebar } from "./lib/sidebar.js";
 import { messageParts } from "./lib/message.js";
-import { chooseScope, onChange, routePerspectiveOrder, state, update } from "./lib/state.js";
+import { chooseScope, onChange, routePerspectiveOrder, shown, state, update } from "./lib/state.js";
 import { wireVoice } from "./lib/voice.js";
 import { tr, translatePage } from "./lib/i18n.js";
+import { kindOf, setKind } from "./lib/windows.js";
+import { detailGone, renderWindows, wireWindows } from "./lib/windowsmenu.js";
 
 // Titles that name a key follow the bindings (ADR 0079 §1).
 function keyTitle(id, text, action) {
@@ -54,6 +56,7 @@ function keyTitle(id, text, action) {
 function renderHelp() {
   keyTitle("sidebar-show", tr("Seitenleiste zeigen"), "sidebar");
   keyTitle("sidebar-toggle", tr("Seitenleiste umschalten: voll, schmal, weg"), "sidebar");
+  keyTitle("windows-button", tr("Fenster: Leiste und Inspektor"), "windows");
   for (const hint of document.querySelectorAll("[data-key]")) {
     const key = pretty(keyOf(hint.dataset.key));
     hint.textContent = key;
@@ -67,6 +70,9 @@ function renderHelp() {
 }
 
 function render() {
+  // The layout of sidebar and inspector goes by what is on screen (ADR
+  // 0151 §5).
+  setKind(kindOf(shown(), drawnAs()));
   renderAccount();
   drawDemoBanner();
   renderScope();
@@ -81,7 +87,9 @@ function render() {
   renderEdit();
   renderSettings();
   renderStatusbar();
+  renderWindows();
   document.body.dataset.pane = state.pane;
+  document.body.dataset.detail = detailGone() ? "closed" : "open";
   document.body.dataset.full = state.full ? "on" : "off";
   showMessage();
   keepAddress();
@@ -336,6 +344,7 @@ watchConnection(renderStatusbar);
 wireSignIn(start);
 wireRegister();
 wireScope();
+wireWindows();
 wireSettings();
 wireCapture();
 wireEdit();

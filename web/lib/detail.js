@@ -27,6 +27,7 @@ import { noteEditor } from "./noteedit.js";
 import { byId, heldUpBy, isOpen, shown, state, statusOf, tagTitle, update } from "./state.js";
 import { dayOf, estimateText, logWords, parseEstimate, periodText, placeOf, reasonText, stamp } from "./words.js";
 import { tr } from "./i18n.js";
+import { leaveFull } from "./windowsmenu.js";
 
 // Writes of the inspector still on the way, so completing can wait for
 // them (e72d21c3).
@@ -792,7 +793,7 @@ export function renderDetail() {
       "aria-label": state.full ? tr("Zurück zur Liste (])") : tr("In voller Breite (])"),
       title: state.full ? tr("Zurück zur Liste (])") : tr("In voller Breite (])"),
       text: state.full ? "⤡" : "⤢",
-      onclick: () => update(state.full ? { full: false } : { full: true, pane: "detail" }),
+      onclick: () => update(state.full ? leaveFull() : { full: true, pane: "detail" }),
     }),
     el("p", { class: "where", text: where(task) }),
     el("input", {

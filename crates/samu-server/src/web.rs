@@ -306,6 +306,16 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/windows.js",
+        include_str!("../../../web/lib/windows.js"),
+        JS,
+    ),
+    (
+        "lib/windowsmenu.js",
+        include_str!("../../../web/lib/windowsmenu.js"),
+        JS,
+    ),
+    (
         "lib/rowfields.js",
         include_str!("../../../web/lib/rowfields.js"),
         JS,

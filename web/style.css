@@ -128,7 +128,10 @@ input:not([type="checkbox"]), select, textarea { border: 1px solid var(--border)
 #app {
   display: grid; height: 100vh;
   --side-w: 260px; --detail-w: 360px;
-  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--detail-w);
+  /* The columns as drawn: a step of the sidebar or a closed inspector
+     (ADR 0055, ADR 0151) sets these, the dragged widths stay. */
+  --side-col: var(--side-w); --detail-col: var(--detail-w);
+  grid-template-columns: var(--side-col) minmax(0, 1fr) var(--detail-col);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "side head head" "side middle detail" "side status status";
 }
@@ -1125,8 +1128,25 @@ input.invalid { border-color: var(--overdue); }
 #sidebar-show { display: none; }
 body[data-sidebar="hidden"] #sidebar-show { display: inline-flex; }
 body[data-sidebar="hidden"] #sidebar { display: none; }
-body[data-sidebar="hidden"] #app { grid-template-columns: 0 minmax(0, 1fr) var(--detail-w); }
-body[data-sidebar="narrow"] #app { grid-template-columns: 56px minmax(0, 1fr) var(--detail-w); }
+body[data-sidebar="hidden"] #app { --side-col: 0px; }
+body[data-sidebar="narrow"] #app { --side-col: 56px; }
+/* The inspector closed (ADR 0151 §1): its column is gone until a task is
+   opened on purpose. Not where list and task take turns. */
+@media (min-width: 801px) {
+  body[data-detail="closed"] #app { --detail-col: 0px; }
+  body[data-detail="closed"] #detail, body[data-detail="closed"] #resize-detail { display: none; }
+}
+/* The button with the four layouts (§3). */
+.windows { position: relative; display: flex; }
+#windows-menu { position: absolute; z-index: 6; top: calc(100% + 4px); right: 0; min-width: 12rem; background: var(--pane); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 6px; display: grid; gap: 2px; }
+#windows-menu[hidden] { display: none; }
+#windows-menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
+#windows-menu button:hover { background: var(--rowline); }
+#windows-menu button.current { background: var(--select); font-weight: 600; }
+.window-picture { flex: none; display: grid; grid-template-columns: 5px 12px 7px; gap: 1px; width: 28px; height: 16px; padding: 1px; border: 1px solid var(--muted); border-radius: 3px; }
+.window-picture span { border-radius: 1px; }
+.window-picture span.on { background: var(--muted); }
+.window-picture span.on:nth-child(2) { background: var(--border); }
 
 /* Handles to drag the sidebar and the inspector wider or narrower; the
    widths stay in this browser (lib/resize.js). Only where both are

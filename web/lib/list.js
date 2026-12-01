@@ -763,6 +763,10 @@ const asTable = () => boardable() && chosenOrder().view === "table";
 // as lists and tables.
 const asMatrix = () => boardable() && !blocksShown() && chosenOrder().view === "matrix";
 
+// How the middle draws the shown view; the window layouts go by it (ADR
+// 0151 §5).
+export const drawnAs = () => (asBoard() ? "board" : asTable() ? "table" : asMatrix() ? "matrix" : "list");
+
 // The columns of the table here: a perspective's on the server, else this
 // browser's for the view (§7).
 const tableColumns = (chosen) => columnsOf(chosen.table);

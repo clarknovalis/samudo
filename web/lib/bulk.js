@@ -21,6 +21,7 @@ import { inEffect, pretty } from "./keymap.js";
 import { byId, isOpen, state, statusOf, update } from "./state.js";
 import { addDays, today } from "./words.js";
 import { tr } from "./i18n.js";
+import { opening } from "./windowsmenu.js";
 
 // --- Picking (§4) -------------------------------------------------------
 
@@ -62,7 +63,8 @@ export function clearPicks() {
 }
 
 // What a click on a row does: Ctrl/⌘ picks, Shift picks a range, else
-// it opens the task as before and leaves the picks. A second click on the
+// it opens the task as before and leaves the picks; with the inspector
+// closed it only selects (ADR 0151 §2). A second click on the
 // same row opens it over the middle and the right, as the button in the
 // inspector does (ADR 0055 §6); not on what takes clicks of its own (the
 // checkbox, a link, a field being typed into). See clicks.js for why this
@@ -74,7 +76,7 @@ export function rowClick(event, id) {
   else if (event.shiftKey) pickRange(id);
   else if (secondClick(id, event.timeStamp) && !event.target.closest?.(OWN_CLICKS))
     update({ selected: id, pane: "detail", full: true });
-  else update({ selected: id, pane: "detail" });
+  else update({ selected: id, ...opening() });
 }
 
 const OWN_CLICKS = "input, button, a, select, textarea, [contenteditable]";
