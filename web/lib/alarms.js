@@ -170,8 +170,9 @@ function notify(alert, key) {
         status: "confirmed",
         busy: true,
       };
-      // The sheet of an appointment belongs to the calendar and Forecast.
-      const view = ["calendar", "forecast"].includes(shown().kind) ? {} : { view: { kind: "calendar" } };
+      // The sheet of an appointment belongs to the calendar, Forecast
+      // and Today.
+      const view = ["calendar", "forecast", "today"].includes(shown().kind) ? {} : { view: { kind: "calendar" } };
       update({ ...view, appointment: occurrence, selected: null, pane: "detail" });
     } else update({ selected: alert.owner, appointment: null, pane: "detail" });
   };

@@ -732,9 +732,10 @@ function section(title, body) {
 export function renderDetail() {
   const status = statusOf(state.selected);
   const pane = $("detail");
-  if (!status && state.appointment && ["calendar", "forecast"].includes(shown().kind)) {
-    // An appointment chosen or made in the calendar view, or made from a
-    // day of Forecast (ADR 0047 §11, ADR 0068 §11). Drawing again replaces
+  if (!status && state.appointment && ["calendar", "forecast", "today"].includes(shown().kind)) {
+    // An appointment chosen or made in the calendar view, made from a day
+    // of Forecast or chosen there or above Today (ADR 0047 §10, §11, ADR
+    // 0068 §11). Drawing again replaces
     // the fields; the one being typed in keeps its focus.
     const focused = document.activeElement;
     const keep = focused && pane.contains(focused) && focused.id ? focused : null;

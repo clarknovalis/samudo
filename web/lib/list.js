@@ -28,7 +28,7 @@ import { reportView } from "./report.js";
 import { asksForClosed, asksForWaiting, chipText, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
 import { rowDrop } from "./reorder.js";
 import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectives, searchOf } from "./perspectives.js";
-import { dayOrder, placedBy, runs } from "./forecast.js";
+import { appointmentsOn, dayOrder, placedBy, runs } from "./forecast.js";
 import { forecastDay, inView, reviewProjects, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
@@ -1135,7 +1135,17 @@ function drawList() {
   }
   const sections = groups(statuses, chosen.group).map(([key, heading, list, subtitle]) => section(heading, list, compare, subtitle, key));
   const drawn = sections.filter(Boolean);
-  replace($("list"), elsewhereHint(), drawn.length ? drawn : el("p", { class: "empty", text: tr("Nichts hier.") }));
+  replace($("list"), elsewhereHint(), todayAppointments(), drawn.length ? drawn : el("p", { class: "empty", text: tr("Nichts hier.") }));
+}
+
+// Today's appointments above the list of Today, as Forecast has them for
+// the day: through the scope, and none with `forecast_events` off. The
+// tasks stay below in their groups, also those with a time.
+function todayAppointments() {
+  if (shown().kind !== "today") return null;
+  const appointments = appointmentsOn(state.forecast, today());
+  if (!appointments.length) return null;
+  return el("ul", { class: "appointments today-appointments" }, appointments.map((a) => appointmentLine(a, null, true)));
 }
 
 // A search's hits that another own scope alone shows: how many, by scope,

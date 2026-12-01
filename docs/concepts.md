@@ -167,7 +167,7 @@ unique among the states of its workflow.
 |---|---|
 | **Inbox** | tasks without a project |
 | **All projects** | the folder and project tree with their tasks |
-| **Today** | planned for today or earlier |
+| **Today** | planned for today or earlier; in the web UI with today's appointments above |
 | **Forecast** | overdue, today, flagged, the next days and later, each row with why it is there; a day runs in its order, a task with a time among the appointments of your calendars |
 | **Calendar** | day, week, month or list with appointments and planned tasks |
 | **Flagged** | flagged tasks |

@@ -43,6 +43,11 @@ export function runs(lines) {
   return out;
 }
 
+// The appointments of `day` out of Forecast's sections, in the order of
+// that day: what Today shows above its tasks.
+export const appointmentsOn = (sections, day) =>
+  sections.find((s) => s.section === "day" && s.date === day)?.appointments ?? [];
+
 // Which of a row's times placed it: "planned", "due", or null without
 // `at`. A task planned and due on one day stands at the planned time.
 export function placedBy(row) {

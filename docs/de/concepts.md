@@ -184,7 +184,7 @@ Taste ist ein Zeichen und unter den Zuständen ihres Ablaufs eindeutig.
 |---|---|
 | **Inbox** | Aufgaben ohne Projekt |
 | **Alle Projekte** | den Baum aus Ordnern und Projekten mit ihren Aufgaben |
-| **Heute** | geplant für heute oder früher |
+| **Heute** | geplant für heute oder früher; im Web mit den Terminen von heute darüber |
 | **Forecast** | überfällig, heute, markiert, die nächsten Tage und später, jede Zeile mit dem Grund, warum sie dort steht; ein Tag steht in seiner Reihenfolge, eine Aufgabe mit Uhrzeit zwischen den Terminen der Kalender |
 | **Kalender** | Tag, Woche, Monat oder Liste mit Terminen und geplanten Aufgaben |
 | **Markiert** | markierte Aufgaben |

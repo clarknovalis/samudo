@@ -119,7 +119,8 @@ This record started read-only. Writing back over CalDAV came with ADR
     and puts the rows with a time first, so a reader that does not know
     `at` shows them in order below the appointments. Reason `event`. A
     multi-day appointment stands on each of its days. Cancelled ones do
-    not. The
+    not. Since 2026-12-01 the web UI also shows today's appointments
+    above the list of Today, the tasks below as they were. The
     day strip shows, next to the task count, a dot on days with
     appointments (not their number, so the strip still reads by tasks).
     Setting `forecast_events` (on) in `settings`. "Later" and "Overdue"
@@ -193,4 +194,5 @@ This record started read-only. Writing back over CalDAV came with ADR
 - 2026-12-01: §11 drew tasks only by `planned` at an instant; the tasks
   due at a time, and those of a whole day in the band, were missing.
 - 2026-12-01: §10 put all appointments of a day above all its tasks, so
-  a task at 14:00 stood below an appointment at 19:30.
+  a task at 14:00 stood below an appointment at 19:30. Today showed no
+  appointments.

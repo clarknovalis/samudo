@@ -7,7 +7,7 @@
 // with node, no packages.
 
 const root = new URL("../../", import.meta.url);
-const { dayOrder, placedBy, runs } = await import(new URL("web/lib/forecast.js", root));
+const { appointmentsOn, dayOrder, placedBy, runs } = await import(new URL("web/lib/forecast.js", root));
 
 let failed = 0;
 const same = (what, got, want) => {
@@ -71,6 +71,16 @@ same("no time, no place", placedBy(row("x", null)), null);
 same("planned", placedBy(row("x", berlin("13:00"), { planned: { at: berlin("13:00") }, due: { at: berlin("18:00") } })), "planned");
 same("due", placedBy(row("x", berlin("18:00"), { planned: { date: "2026-11-09" }, due: { at: berlin("18:00") } })), "due");
 same("planned on another day", placedBy(row("x", berlin("18:00"), { planned: { at: "2026-11-08T15:00:00+01:00[Europe/Berlin]" }, due: { at: berlin("18:00") } })), "due");
+
+// Today takes the appointments of its day out of Forecast's sections.
+const sections = [
+  { section: "overdue", rows: [] },
+  { section: "day", date: "2026-11-09", rows: [], appointments },
+  { section: "day", date: "2026-11-10", rows: [] },
+];
+same("the day's appointments", appointmentsOn(sections, "2026-11-09").map((a) => a.title), ["Urlaub", "Früh", "Chor"]);
+same("a day without any", appointmentsOn(sections, "2026-11-10"), []);
+same("a day Forecast does not have", appointmentsOn(sections, "2026-11-11"), []);
 
 if (failed) process.exit(1);
 console.log("ok   a day of forecast in its order");
