@@ -10,6 +10,7 @@ export const EN = {
   "Woher die Aufgaben des Streifens kommen": "Where the strip's tasks come from",
   "Nichts zu planen.": "Nothing to plan.",
   "{n} Aufgaben": "{n} tasks",
+  "Ziehen: Dauer": "Drag: duration",
   // Window layouts (ADR 0151).
   "Fenster: Leiste und Inspektor": "Window: sidebar and inspector",
   "Fenster: Leiste und Inspektor wählen": "window: choose sidebar and inspector",

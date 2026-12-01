@@ -29,7 +29,7 @@
 
 import { api, change, together } from "./api.js";
 import { clock, dayOfDate, instant, startNew, tinted, writableCalendars } from "./appointment.js";
-import { dropAt, dropBack, dropOnDay, lengthOf, minuteAt, snap, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
+import { dropAt, dropBack, dropOnDay, lengthOf, minuteAt, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
 import { el, replace } from "./dom.js";
 import { isOpen, state, statusOf, update } from "./state.js";
 import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
@@ -497,20 +497,90 @@ function appointmentBlock(part) {
   return tinted(node, a.calendar);
 }
 
+// A block or bar that can be dragged is no `button`: not every browser
+// lets one be dragged. It is pressed like one all the same.
+const pressed = {
+  role: "button",
+  tabindex: "0",
+  onkeydown: (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.currentTarget.click();
+  },
+};
+
+// Whether a task's block or bar can be moved (ADR 0152 §4): it stands
+// where the task is planned, not where it is due, and the task is open.
+const movable = (part) => Boolean(hands) && !part.deadline && isOpen(part.status.task);
+
+// The lower edge of a block, dragged: the block follows on the grid and
+// says when it ends; let go, the length is written.
+function edge(part) {
+  const task = part.status.task;
+  return el("div", {
+    class: "edge",
+    "aria-hidden": "true",
+    title: tr("Ziehen: Dauer"),
+    onpointerdown: (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const handle = event.currentTarget;
+      const block = handle.parentNode;
+      const when = block.querySelector(".when");
+      const words = when.textContent;
+      const top = block.getBoundingClientRect().top;
+      const start = lengthOf(task);
+      let length = start;
+      // The block is not to be moved while its edge is held.
+      block.draggable = false;
+      handle.setPointerCapture?.(event.pointerId);
+      block.classList.add("resizing");
+      const move = (e) => {
+        length = Math.max(STEP, Math.round(minuteAt(e.clientY - top, HOUR) / STEP) * STEP);
+        block.style.height = `${(Math.max(length, SHORTEST) / 60) * HOUR - 2}px`;
+        block.classList.toggle("short", length < 50);
+        when.textContent = `${clock(part.start)}–${clock(new Date(part.start.getTime() + length * 60000))}`;
+      };
+      const up = (e) => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        handle.removeEventListener("pointercancel", up);
+        block.draggable = true;
+        block.classList.remove("resizing");
+        const written = e.type === "pointerup" && length !== start ? resized(task, length) : null;
+        if (written) send([written]);
+        else {
+          when.textContent = words;
+          update({});
+        }
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+      handle.addEventListener("pointercancel", up);
+    },
+  });
+}
+
 function taskBlock(part) {
   const task = part.status.task;
+  const moves = movable(part);
   return el(
-    "button",
+    moves ? "div" : "button",
     {
-      type: "button",
+      ...(moves ? { ...pressed, ...dragOf(task.id, "grid", part) } : { type: "button" }),
       class: `block task${dueClass(part)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
       title: task.title,
-      onclick: () => update({ selected: task.id, appointment: null, pane: "detail" }),
+      onclick: (event) => {
+        // Letting go of the edge is no click on the block.
+        if (event.target.closest?.(".edge")) return;
+        update({ selected: task.id, appointment: null, pane: "detail" });
+      },
     },
     [
       el("span", { class: "when", text: part.deadline ? startWords(part) : `${startWords(part)} ☐` }),
       part.due ? el("span", { class: "why", text: tr("fällig") }) : null,
       el("span", { class: "what", text: task.title }),
+      moves && !part.continued ? edge(part) : null,
     ],
   );
 }
@@ -579,6 +649,7 @@ function taken(event) {
   event.stopPropagation();
   hands.forgetDrag();
   from = null;
+  grab = 0;
   return tasks;
 }
 
@@ -593,25 +664,33 @@ async function send(changes) {
 
 const accountZone = () => state.session?.zone || null;
 
-// What makes a row of the strip something to drag.
-function dragOf(id, origin) {
+// How far below its start a block was taken hold of, in minutes: it is
+// moved by that place, not by its upper edge.
+let grab = 0;
+
+// What makes a row of the strip, a block or a bar something to drag.
+// `part` is the block's part of a day, when it is one.
+function dragOf(id, origin, part = null) {
   const row = hands.rowDrag(id);
   return {
     draggable: row.draggable,
     ondragstart: (event) => {
       row.ondragstart(event);
       from = origin;
+      grab = part && !part.continued ? Math.max(0, minuteAt(event.clientY - event.currentTarget.getBoundingClientRect().top, HOUR)) : 0;
     },
     ondragend: (event) => {
       row.ondragend(event);
       from = null;
+      grab = 0;
       unghost();
     },
   };
 }
 
-// The minute of a day's column under the pointer, on the grid of a drop.
-const minuteUnder = (event) => snap(minuteAt(event.clientY - event.currentTarget.getBoundingClientRect().top, HOUR));
+// The minute of a day's column where what is dragged would start, on the
+// grid of a drop.
+const minuteUnder = (event) => snap(minuteAt(event.clientY - event.currentTarget.getBoundingClientRect().top, HOUR) - grab);
 
 // A day's column takes a drop at the time under the pointer; while one
 // hovers, a block shows the place and the time.
@@ -927,8 +1006,9 @@ function calendarView() {
       }).concat(
         tasks.map((bar) => {
           const task = bar.status.task;
-          const node = el("button", {
-            type: "button",
+          const moves = movable(bar);
+          const node = el(moves ? "div" : "button", {
+            ...(moves ? { ...pressed, ...dragOf(task.id, "grid") } : { type: "button" }),
             class: `bar task${dueClass(bar)}${isOpen(task) ? "" : " done"}${state.selected === task.id ? " selected" : ""}`,
             title: task.title,
             text: [bar.deadline ? null : "☐", task.title, bar.due ? `· ${tr("fällig")}` : null].filter(Boolean).join(" "),
