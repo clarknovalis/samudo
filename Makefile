@@ -92,6 +92,7 @@ web-check:
 	node web/tests/clocks.mjs
 	node web/tests/rowfields.mjs
 	node web/tests/arrange.mjs
+	node web/tests/windows.mjs
 	node web/tests/tagfields.mjs
 	node web/tests/jump.mjs
 	node web/tests/message.mjs
