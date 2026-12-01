@@ -357,6 +357,32 @@ Browser; ‹ Heute › blättert.
   ganzen Tag geplant oder an ihm fällig sind. Eine Aufgabe, die an
   derselben Stelle geplant und fällig ist, ist ein Eintrag mit der Marke
   „fällig“. Gemerkt im Browser.
+- **Aufgaben**, der Schalter daneben, zeigt links vom Kalender einen
+  Streifen mit Aufgaben, denselben wie in der Matrix: eine eigene Suche,
+  mehr Zeilen beim Scrollen, zugeklappt mit ▾, die Breite am Rand
+  gezogen, auf schmalem Bildschirm zugeklappt über dem Kalender. Das
+  Auswahlfeld über der Suche sagt, woher die Aufgaben kommen: Heute, die
+  Inbox oder eine Perspektive (keine aus Blöcken). Er zeigt, was dort
+  offen und verfügbar ist und noch keine Uhrzeit hat; eine Aufgabe, die
+  für einen ganzen Tag geplant ist, bleibt darin, mit ihrem Tag. Ohne
+  Inspektor hat die Woche mehr Platz: `i` schließt ihn.
+  - **Eine Zeile in die Stunden ziehen** (Tag oder Woche) plant die
+    Aufgabe für diese Zeit, auf die Viertelstunde unter dem Zeiger; ein
+    Block zeigt Platz und Uhrzeit, bevor du loslässt. **Ins Band**
+    darüber oder auf einen Tag des Monats plant sie für den ganzen Tag.
+    Mehrere ausgewählte Zeilen gehen zusammen, in den Stunden
+    hintereinander in der Reihenfolge des Streifens, jede beginnt auf
+    einer Viertelstunde.
+  - **Der Block einer Aufgabe** lässt sich auf eine andere Zeit oder
+    einen anderen Tag ziehen, ins Band oder zurück auf den Streifen; das
+    nimmt das geplante Datum weg. Am unteren Rand gezogen, ändert sich
+    seine Länge: das ändert die geplante Dauer, wenn die Aufgabe eine
+    hat, sonst die Schätzung. Ein Block, der nur eine Fälligkeit zeigt,
+    lässt sich nicht ziehen, ein Termin auch nicht.
+  - Das Ziehen ändert nur „Geplant“ und die Länge, nie „Fällig“ oder
+    „Start“.
+  - `p` fragt nach dem geplanten Tag der ausgewählten Zeilen, der
+    gezeigte Tag steht schon darin: Enter nimmt ihn.
 - **Liste**: ab heute, nur die Tage, an denen etwas ist, mit denselben
   Einträgen wie im Monat; zuerst 30 Tage, „Mehr“ lädt die nächsten 30.
   Zum Lesen und Springen; bearbeitet wird über das Blatt.
@@ -457,6 +483,7 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | `z` | Board im Vollbild |
 | ← → Enter | in der Tabelle: Zelle wählen, bearbeiten (Esc bricht ab) |
 | `1` `2` `3` `4`, `0` | in der Matrix: die Aufgabe in einen Quadranten einordnen (erledigen, planen, abgeben, lassen) oder zurück zu „Nicht eingeordnet“ |
+| `p` | im Kalender mit dem Streifen der Aufgaben: die ausgewählten Aufgaben für den gezeigten Tag planen, oder einen anderen |
 | `[` | Seitenleiste: voll, schmal, weg |
 | `]` | Aufgabe über die ganze Breite |
 | `i` | Inspektor: auf, zu |

@@ -327,6 +327,29 @@ Day, Week, Month or List, switched in the head and kept in the browser;
   List. With it on, the band of Day and Week also shows the tasks planned
   or due on a whole day. A task planned and due at the same place is one
   item, marked "due". Kept in the browser.
+- **Tasks**, the switch beside it, shows a strip of tasks left of the
+  calendar, the same strip as in the matrix: a search of its own, more
+  rows as it scrolls, folded with ▾, its width dragged at its edge, on a
+  narrow screen folded above the calendar. The dropdown above the search
+  says where its tasks come from: Today, the inbox or a perspective (not
+  one made of blocks). It lists what is open and available there and has
+  no time yet; a task planned for a whole day stays in it, with its day.
+  Without the inspector there is more room for the week: `i` closes it.
+  - **Drag a row into the hours** of Day or Week and the task is planned
+    then, on the quarter of an hour under the pointer; a block shows the
+    place and the time before you let go. **Into the band** above, or
+    onto a day of the month, plans it for that whole day. Several
+    selected rows go together, in the hours one after the other in the
+    order of the strip, each starting on a quarter of an hour.
+  - **A task's block** can be dragged to another time or day, into the
+    band, or back onto the strip, which takes the planned date away.
+    Dragging its lower edge sets how long it is: that changes the planned
+    duration if the task has one, otherwise the estimate. A block that
+    only marks a due time cannot be dragged, nor can an appointment.
+  - Dragging changes "Planned" and the length only, never "Due" or
+    "Defer".
+  - `p` asks for the planned day of the selected rows, with the day shown
+    filled in: Enter takes it.
 - **List**: from today, only the days with something on them, the same
   items as in the month; 30 days first, "More" adds the next 30. For
   reading and jumping; editing goes through the sheet.
@@ -423,6 +446,7 @@ server stay English.
 | `z` | board full screen |
 | ← → Enter | in the table: choose a cell, edit it (Escape cancels) |
 | `1` `2` `3` `4`, `0` | in the matrix: sort the task into a quadrant (do, schedule, delegate, drop), or back to "Not sorted" |
+| `p` | in the calendar with the strip of tasks: plan the selected tasks for the day shown, or another |
 | `[` | sidebar: full, narrow, hidden |
 | `]` | task across the full width |
 | `i` | inspector: open, closed |
