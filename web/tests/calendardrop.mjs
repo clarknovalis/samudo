@@ -11,7 +11,7 @@
 process.env.TZ = "Europe/Berlin";
 
 const root = new URL("../../", import.meta.url);
-const { STEP, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, period, resized, snap, sourceKey, sourceOf, sources, stripShows } = await import(
+const { STEP, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, period, resized, snap, sourceKey, sourceOf, sources, spanOf, stripShows } = await import(
   new URL("web/lib/calendardrop.js", root)
 );
 const { atInstant } = await import(new URL("web/lib/zoned.js", root));
@@ -65,6 +65,19 @@ check(
     ["c", "2026-12-02T10:30:00+01:00[Europe/Berlin]"],
   ],
 );
+// Short tasks would put the next one off the grid: 13:01, 13:06.
+const quick = [
+  { id: "q1", estimate: "PT1M" },
+  { id: "q2", estimate: "PT5M" },
+  { id: "q3", estimate: "PT20M" },
+  { id: "q4" },
+];
+check(
+  "each of several starts on the grid",
+  dropAt(quick, "2026-12-03", 13 * 60, "Europe/Berlin").map((x) => x.value.at.slice(11, 16)),
+  ["13:00", "13:15", "13:30", "14:00"],
+);
+check("what a drop covers, from the first start to the last end", [spanOf(quick), spanOf([a, b, c]), spanOf([b]), spanOf([])], [90, 135, 30, 0]);
 check(
   "a drop writes planned and nothing else",
   [...new Set(dropAt([a, b, c], "2026-12-02", 9 * 60, "Europe/Berlin").map((x) => x.field))],
@@ -139,7 +152,7 @@ check("nothing kept is today", sourceOf(undefined, perspectives), { kind: "today
 check("a perspective that is gone is today", sourceOf("p9", perspectives), { kind: "today" });
 check("a block perspective is no source", sourceOf("pb", perspectives), { kind: "today" });
 
-if (checked < 45) {
+if (checked < 47) {
   console.error(`only ${checked} checks: the file is not what it should be`);
   process.exit(1);
 }

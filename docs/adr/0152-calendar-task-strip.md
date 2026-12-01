@@ -62,7 +62,8 @@ this builds on.
      whole day.
    - *Back onto the strip:* `planned` is cleared.
    - Several picked tasks go together; in the grid one after the other
-     in the order of the strip, each with its length.
+     in the order of the strip, each with its length and each starting
+     on the next quarter of an hour.
    - Dragging never touches `due` or `defer`.
 
    While dragging, the grid shows the block at its place with the time.
@@ -92,3 +93,5 @@ this builds on.
 - 2026-12-01: accepted as drafted. The draft had the lower edge write
   `estimate` always; with a `planned_duration` on the task that would
   have changed nothing on screen.
+- 2026-12-01: §3 put several tasks end to end; after a task of five
+  minutes the next one stood at 13:05, off the grid.

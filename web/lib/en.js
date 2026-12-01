@@ -5,6 +5,11 @@
 // English for the web UI (ADR 0105 §1): the German text as the key.
 // `make check` (web/tests/i18n.mjs) holds it to the keys in the code.
 export const EN = {
+  // The strip of tasks beside the calendar (ADR 0152).
+  "Aufgaben neben dem Kalender, zum Ziehen in den Tag": "Tasks beside the calendar, to drag into the day",
+  "Woher die Aufgaben des Streifens kommen": "Where the strip's tasks come from",
+  "Nichts zu planen.": "Nothing to plan.",
+  "{n} Aufgaben": "{n} tasks",
   // Window layouts (ADR 0151).
   "Fenster: Leiste und Inspektor": "Window: sidebar and inspector",
   "Fenster: Leiste und Inspektor wählen": "window: choose sidebar and inspector",

@@ -9,11 +9,11 @@
 import { api, change } from "./api.js";
 import { startNew, writableCalendars } from "./appointment.js";
 import { boardConfig, boardFull, boardView, clearBoard, closeBoardMenu, renderBoardMenu, setBoardFull, toggleBoardMenu } from "./board.js";
-import { rowClick, rowDrag } from "./bulk.js";
+import { draggedTasks, forgetDrag, rowClick, rowDrag } from "./bulk.js";
 import { $, el, replace } from "./dom.js";
 import { openObject } from "./address.js";
 import { noteEditor } from "./noteedit.js";
-import { calendarView } from "./calendar.js";
+import { drawCalendar } from "./calendar.js";
 import { setDone, statesOf, toggleSequential } from "./detail.js";
 import { progress } from "./checklist.js";
 import { closeTableMenu, drawTable, drawTables, renderTableMenu, tableMenuOpen, toggleTableMenu } from "./table.js";
@@ -27,7 +27,7 @@ import { habitControl, habitOf } from "./habits.js";
 import { reportView } from "./report.js";
 import { asksForClosed, asksForWaiting, chipText, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
 import { rowDrop } from "./reorder.js";
-import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectives, searchOf } from "./perspectives.js";
+import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectiveOf, perspectives, searchOf } from "./perspectives.js";
 import { appointmentsOn, dayOrder, placedBy, runs } from "./forecast.js";
 import { forecastDay, inView, reviewProjects, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
 import { openSettings } from "./settings.js";
@@ -1104,7 +1104,7 @@ function drawList() {
     return;
   }
   if (shown().kind === "calendar") {
-    replace($("list"), calendarView());
+    drawCalendar($("list"), calendarContext());
     return;
   }
   if (shown().kind === "forecast") {
@@ -1368,6 +1368,34 @@ function matrixContext() {
     visit: (id) => {
       if (!order.includes(id)) order.push(id);
     },
+  };
+}
+
+// What the calendar's strip needs of the list (ADR 0152 §2): the tasks of
+// a source and their order there, rows as the list draws them, and the
+// drag of the rows.
+function calendarContext() {
+  place = "full";
+  const perspectiveIn = (view) => (view.kind === "perspective" ? perspectiveOf(view.perspective) : null);
+  return {
+    statuses: (view) => flat(state.statuses.filter((s) => inView(s, view))),
+    compare: (view) => {
+      const p = perspectiveIn(view);
+      return comparer({ ...arrangedBy(), ...(p ? orderOf(p) : state.listOrder[view.kind]) });
+    },
+    sourceTitle: (view) => {
+      const p = perspectiveIn(view);
+      return p ? [p.icon, p.title].filter(Boolean).join(" ") : (VIEWS.find((v) => v.kind === view.kind)?.title ?? view.kind);
+    },
+    lead,
+    lines,
+    rowClick,
+    visit: (id) => {
+      if (!order.includes(id)) order.push(id);
+    },
+    rowDrag,
+    draggedTasks,
+    forgetDrag,
   };
 }
 

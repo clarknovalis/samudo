@@ -52,22 +52,43 @@ const set = (task, value) => ({ id: task.id, field: "planned", value });
 
 // Tasks dropped at `minute` of `day` (a local day and time of this
 // browser, as the grid draws them): one after the other in the order
-// given, each with its length. The instant is written in `zone`, the
+// given, each with its length and each on the grid. The instant is written in `zone`, the
 // account's; one this browser does not know leaves it in the browser's.
 export function dropAt(tasks, day, minute, zone) {
   const hh = String(Math.floor(minute / 60)).padStart(2, "0");
   const mm = String(minute % 60).padStart(2, "0");
-  let ms = new Date(`${day}T${hh}:${mm}:00`).getTime();
-  if (Number.isNaN(ms)) return [];
+  const first = new Date(`${day}T${hh}:${mm}:00`).getTime();
+  if (Number.isNaN(first)) return [];
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const starts = startsOf(tasks);
   const changes = [];
-  for (const task of tasks) {
+  for (const [i, task] of tasks.entries()) {
+    const ms = first + starts[i] * 60000;
     const at = (zone ? atInstant(ms, zone) : null) ?? atInstant(ms, own);
     if (!at) return [];
     changes.push(set(task, { at }));
-    ms += lengthOf(task) * 60000;
   }
   return changes;
+}
+
+// Where each of several tasks dropped together starts, in minutes after
+// the first: after the one before it, on the next step of the grid, so a
+// task of five minutes does not put the next one at 13:05.
+function startsOf(tasks) {
+  const starts = [];
+  let at = 0;
+  for (const task of tasks) {
+    starts.push(at);
+    at = Math.ceil((at + lengthOf(task)) / STEP) * STEP;
+  }
+  return starts;
+}
+
+// How long a drop of these tasks is from its first start to its last end,
+// for the block that shows where it would land.
+export function spanOf(tasks) {
+  if (!tasks.length) return 0;
+  return startsOf(tasks)[tasks.length - 1] + lengthOf(tasks[tasks.length - 1]);
 }
 
 // Tasks dropped on a whole day: the band, or a day of the month. One

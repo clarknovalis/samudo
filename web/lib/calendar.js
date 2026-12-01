@@ -11,15 +11,28 @@
 // A month of six weeks and a list of the coming days (ADR 0100 §5–7) show
 // the same occurrences as lines, a day at a time.
 //
+// With the switch „Aufgaben“ a strip of tasks stands left of it (ADR 0152):
+// what is dropped into the hours is planned then, in the band or on a day
+// of the month for that day, back on the strip no longer. What a drop
+// writes is decided by calendardrop.js.
+//
+// list.js hands in what it has (`drawCalendar(node, ctx)`):
+//   statuses(view)   the tasks of a source, flat
+//   compare(view)    their order there
+//   sourceTitle(view)
+//   lead(status), lines(task), rowClick(event, id), visit(id)
+//   rowDrag(id), draggedTasks(), forgetDrag()   the drag of bulk.js
+//
 // The occurrences come from `GET /appointments`, unfolded by samu-core
 // (ADR 0047 §5); nothing here computes a repetition. Times are drawn in
 // this browser's zone, as Forecast draws them.
 
-import { api } from "./api.js";
+import { api, change, together } from "./api.js";
 import { clock, dayOfDate, instant, startNew, tinted, writableCalendars } from "./appointment.js";
-import { lengthOf } from "./calendardrop.js";
-import { el } from "./dom.js";
-import { isOpen, state, update } from "./state.js";
+import { dropAt, dropBack, dropOnDay, lengthOf, minuteAt, snap, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
+import { el, replace } from "./dom.js";
+import { isOpen, state, statusOf, update } from "./state.js";
+import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
 import { addDays, shortDay, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
 
@@ -49,6 +62,10 @@ let choice = {
   listDays: LIST_DAYS,
   // Tasks by their due date as well, and those of a whole day in the band.
   due: stored().due === true,
+  // The strip of tasks beside the grid, and where its tasks come from
+  // (ADR 0152 §1, §2).
+  strip: stored().strip === true,
+  source: typeof stored().source === "string" ? stored().source : null,
 };
 const shownDay = () => choice.day ?? today();
 
@@ -57,7 +74,7 @@ function choose(patch) {
   if (choice.day === today()) choice.day = null;
   if (patch.mode) choice.listDays = LIST_DAYS;
   try {
-    localStorage.setItem("samu.calendar", JSON.stringify({ mode: choice.mode, due: choice.due }));
+    localStorage.setItem("samu.calendar", JSON.stringify({ mode: choice.mode, due: choice.due, strip: choice.strip, source: choice.source }));
   } catch {
     // Private mode: the choice lasts as long as the page.
   }
@@ -402,6 +419,7 @@ function monthView(days, lines) {
         onclick: (event) => {
           if (event.target === event.currentTarget && canMake()) startNew({ day });
         },
+        ...dayDrop(() => day),
       },
       [
         el("button", {
@@ -516,7 +534,222 @@ function column(day, blocks) {
     line.style.top = `${((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR}px`;
     children.push(line);
   }
-  return el("div", { class: `col${day === today() ? " today" : ""}${canMake() ? " makes" : ""}`, onclick: (event) => makeAt(event, day) }, children);
+  return el("div", { class: `col${day === today() ? " today" : ""}${canMake() ? " makes" : ""}`, onclick: (event) => makeAt(event, day), ...timeDrop(day) }, children);
+}
+
+// --- Dragging tasks into the day (ADR 0152 §3) -------------------------------
+
+// What list.js handed in at the last drawing; the drag of bulk.js is in it.
+let hands = null;
+// The strip's tasks in the order drawn: several dropped together go into
+// the grid in this order.
+let stripIds = [];
+// Where the drag began: only what comes out of the grid or the band is
+// taken back by the strip.
+let from = null;
+
+// The tasks being dragged, open ones only, in the order of the strip.
+function draggedNow() {
+  const ids = hands?.draggedTasks();
+  if (!ids) return null;
+  const rank = (id) => {
+    const i = stripIds.indexOf(id);
+    return i < 0 ? stripIds.length : i;
+  };
+  return [...ids]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((id) => statusOf(id)?.task)
+    .filter((task) => task && isOpen(task));
+}
+
+// The block or bar that shows where a drop would land.
+let ghost = null;
+function unghost() {
+  ghost?.remove();
+  ghost = null;
+  for (const node of document.querySelectorAll(".cal-frame .drop-into")) node.classList.remove("drop-into");
+}
+
+// Ends a drag at a drop: the tasks, or null when none were dragged.
+function taken(event) {
+  const tasks = draggedNow();
+  unghost();
+  if (!tasks) return null;
+  event.preventDefault();
+  event.stopPropagation();
+  hands.forgetDrag();
+  from = null;
+  return tasks;
+}
+
+async function send(changes) {
+  if (!changes.length) return;
+  try {
+    await together(() => api.write(changes.map((c) => change.set(c.id, c.field, c.value))));
+  } catch (error) {
+    update({ message: error.message });
+  }
+}
+
+const accountZone = () => state.session?.zone || null;
+
+// What makes a row of the strip something to drag.
+function dragOf(id, origin) {
+  const row = hands.rowDrag(id);
+  return {
+    draggable: row.draggable,
+    ondragstart: (event) => {
+      row.ondragstart(event);
+      from = origin;
+    },
+    ondragend: (event) => {
+      row.ondragend(event);
+      from = null;
+      unghost();
+    },
+  };
+}
+
+// The minute of a day's column under the pointer, on the grid of a drop.
+const minuteUnder = (event) => snap(minuteAt(event.clientY - event.currentTarget.getBoundingClientRect().top, HOUR));
+
+// A day's column takes a drop at the time under the pointer; while one
+// hovers, a block shows the place and the time.
+function timeDrop(day) {
+  return {
+    ondragover: (event) => {
+      const tasks = draggedNow();
+      if (!tasks?.length) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      const minute = minuteUnder(event);
+      const length = spanOf(tasks);
+      if (ghost?.parentNode !== event.currentTarget || !ghost.classList.contains("block")) {
+        unghost();
+        ghost = el("div", { class: "block task ghost", "aria-hidden": "true" }, [el("span", { class: "when" }), el("span", { class: "what" })]);
+        event.currentTarget.append(ghost);
+      }
+      ghost.style.top = `${(minute / 60) * HOUR}px`;
+      ghost.style.height = `${(Math.max(length, SHORTEST) / 60) * HOUR - 2}px`;
+      ghost.classList.toggle("short", length < 50);
+      ghost.firstChild.textContent = `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+      ghost.lastChild.textContent = tasks.length > 1 ? tr("{n} Aufgaben", { n: tasks.length }) : (tasks[0].title ?? "");
+    },
+    ondragleave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) unghost();
+    },
+    ondrop: (event) => {
+      const minute = minuteUnder(event);
+      const tasks = taken(event);
+      if (tasks) send(dropAt(tasks, day, minute, accountZone()));
+    },
+  };
+}
+
+// A day of the month, or the band with `dayAt(event)` saying which of
+// its days: a drop plans for the whole day.
+function dayDrop(dayAt, mark = null) {
+  return {
+    ondragover: (event) => {
+      if (!draggedNow()?.length) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (mark) mark(event);
+      else event.currentTarget.classList.add("drop-into");
+    },
+    ondragleave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) unghost();
+    },
+    ondrop: (event) => {
+      const day = dayAt(event);
+      const tasks = taken(event);
+      if (tasks) send(dropOnDay(tasks, day));
+    },
+  };
+}
+
+// The column of the band under the pointer.
+function bandIndex(event, days) {
+  const box = event.currentTarget.getBoundingClientRect();
+  const index = Math.floor(((event.clientX - box.left) / box.width) * days.length);
+  return Math.max(0, Math.min(days.length - 1, index));
+}
+
+// The band shows a bar on the day a drop would plan for.
+function bandMark(event, days) {
+  if (ghost?.parentNode !== event.currentTarget) {
+    unghost();
+    ghost = el("div", { class: "bar task ghost", "aria-hidden": "true", text: "☐" });
+    event.currentTarget.append(ghost);
+  }
+  ghost.style.gridColumn = `${bandIndex(event, days) + 1}`;
+}
+
+// The strip takes back what was dragged out of the grid or the band.
+const backDrop = () => ({
+  ondragover: (event) => {
+    if (from !== "grid" || !draggedNow()?.length) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    event.currentTarget.classList.add("drop-into");
+  },
+  ondragleave: (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.classList.remove("drop-into");
+  },
+  ondrop: (event) => {
+    if (from !== "grid") return;
+    const tasks = taken(event);
+    if (tasks) send(dropBack(tasks));
+  },
+});
+
+// --- The strip (ADR 0152 §2) --------------------------------------------------
+
+// The strip's place in what strip.js keeps: one for the calendar.
+const STRIP = ["samu.calendarstrip", "calendar"];
+
+function stripRow(status) {
+  const task = status.task;
+  hands.visit(task.id);
+  const classes = ["row", state.selected === task.id ? "selected" : null, state.picked.has(task.id) ? "picked" : null].filter(Boolean).join(" ");
+  return el("li", { class: classes, "data-id": task.id, onclick: (event) => hands.rowClick(event, task.id), ...dragOf(task.id, "strip") }, [
+    ...hands.lead(status),
+    hands.lines(task),
+    // Planned for a day and still here: it has no time yet.
+    task.planned?.date ? el("span", { class: "meta" }, el("span", { text: `◷ ${shortDay(task.planned)}`, title: tr("Geplant") })) : null,
+  ]);
+}
+
+function side() {
+  const view = sourceOf(choice.source, state.perspectives);
+  const statuses = hands.statuses(view).filter(stripShows).sort(hands.compare(view));
+  stripIds = statuses.map((s) => s.task.id);
+  const source = el(
+    "select",
+    {
+      class: "strip-source",
+      "aria-label": tr("Quelle"),
+      title: tr("Woher die Aufgaben des Streifens kommen"),
+      onchange: (event) => choose({ source: event.target.value }),
+      // The keys of the page are not meant here.
+      onkeydown: (event) => event.stopPropagation(),
+    },
+    sources(state.perspectives).map((v) => el("option", { value: sourceKey(v), text: hands.sourceTitle(v), selected: sourceKey(v) === sourceKey(view) || null })),
+  );
+  return strip(
+    {
+      store: STRIP[0],
+      key: STRIP[1],
+      title: tr("Aufgaben"),
+      cls: "cal-strip",
+      order: null,
+      row: stripRow,
+      drop: backDrop(),
+      empty: tr("Nichts zu planen."),
+      above: source,
+    },
+    statuses,
+  );
 }
 
 // Whether a click on a free place makes an appointment: only with a
@@ -574,6 +807,16 @@ function toolbar(days, loading) {
         ]),
     el("h2", { text: heading(days) }),
     loading ? el("span", { class: "quiet", text: tr("lädt …") }) : null,
+    hands
+      ? el("button", {
+          type: "button",
+          class: choice.strip ? "current" : null,
+          "aria-pressed": String(choice.strip),
+          title: tr("Aufgaben neben dem Kalender, zum Ziehen in den Tag"),
+          text: tr("Aufgaben"),
+          onclick: () => choose({ strip: !choice.strip }),
+        })
+      : null,
     el("button", {
       type: "button",
       class: choice.due ? "current" : null,
@@ -600,7 +843,35 @@ function toolbar(days, loading) {
 // Where the hours were scrolled to, kept across drawing; 7:00 at first.
 let scrolled = 7 * HOUR;
 
-export function calendarView() {
+// Draws the calendar into `node`, with the strip beside it when it is
+// switched on. The strip scrolls on its own, so where it stood is put
+// back, and its search keeps focus and caret.
+export function drawCalendar(node, ctx) {
+  hands = ctx;
+  const before = node.querySelector(":scope > .cal-frame");
+  const top = before?.querySelector(".strip-scroll")?.scrollTop ?? 0;
+  const restore = keepStrip(before);
+  ghost = null;
+  const cal = calendarView();
+  let frame = null;
+  if (choice.strip) {
+    const folded = stripFolded(...STRIP);
+    frame = el("div", { class: `cal-frame with-strip${folded ? " strip-folded" : ""}`, style: `--strip: ${widthOf(...STRIP)}px` }, [
+      side(),
+      folded ? null : resizer(...STRIP, () => frame),
+      cal,
+    ]);
+  } else {
+    stripIds = [];
+    frame = el("div", { class: "cal-frame" }, cal);
+  }
+  replace(node, frame);
+  const box = node.querySelector(".strip-scroll");
+  if (box && top) box.scrollTop = top;
+  restore(node);
+}
+
+function calendarView() {
   const days = shownDays();
   const { data, error } = occurrences(days[0], days[days.length - 1]);
   const list = data ?? [];
@@ -638,7 +909,7 @@ export function calendarView() {
     el("span", { class: "gutter", text: tr("ganztägig") }),
     el(
       "div",
-      { class: `bars${canMake() ? " makes" : ""}`, title: canMake() ? tr("Klick: ganztägiger Termin") : null, onclick: (event) => makeAllDay(event, days) },
+      { class: `bars${canMake() ? " makes" : ""}`, title: canMake() ? tr("Klick: ganztägiger Termin") : null, onclick: (event) => makeAllDay(event, days), ...dayDrop((event) => days[bandIndex(event, days)], (event) => bandMark(event, days)) },
       bars.map((bar) => {
         const a = bar.occurrence;
         const node = el(
@@ -689,7 +960,7 @@ export function calendarView() {
     toolbar(days, !data && !error),
     error ? el("p", { class: "empty", text: `${tr("Termine nicht geladen:")} ${error}` }) : null,
     head,
-    bars.length || tasks.length || canMake() ? band : null,
+    bars.length || tasks.length || canMake() || choice.strip ? band : null,
     body,
   ]);
 }
