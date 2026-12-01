@@ -97,11 +97,15 @@ server because of them.
    in Org. The tree carries the attachment as `object` (0077); the
    client takes the file from the attachment as it knows it, so a saved
    drawing shows without rendering the text again. Every other image
-   stays a link (0058 §3): nothing is loaded from outside. In the note's
-   editor, a button and Alt+Z create a drawing on the task and put the
-   link where the cursor was. A new version of `samu-api`.
+   stays a link (0058 §3): nothing is loaded from outside. A drawing
+   shown this way carries "Edit drawing" where its attachment does (§6,
+   §8). In the editor of a note and in the field of a comment, new or
+   edited, a button and Alt+Z create a drawing on the task or project
+   the text belongs to and put the link where the cursor was. A new
+   version of `samu-api`.
 10. **App: shows, does not draw.** A drawing is a picture among the
-    attachments, and from the second stage in the note.
+    attachments and in the note. Neither is built: the app cannot turn
+    an SVG into a picture yet, and how it will is still to be decided.
 11. **CLI.** `samu attach` takes a drawing as it takes any file.
     `samu attach --replace <attachment> <file>` puts a new file under a
     drawing (§6), so the change is not only in the web UI.
@@ -144,3 +148,9 @@ server because of them.
   drawing" or "overwrite", `ok: false` with `conflict` after "do not
   save". Consequences asked to check older clients before the first
   drawing is saved; the code settles it.
+- 2026-12-01: §9 gains "Edit drawing" at the picture in the text, and
+  the button and Alt+Z in a comment's field as well as in the note's
+  editor; the drawing hangs on the task or project, never on the
+  comment. §10 said the app shows a drawing from the second stage on;
+  it shows none so far, as an attachment or in a text, because nothing
+  in it reads SVG.
