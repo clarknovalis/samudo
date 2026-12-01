@@ -136,8 +136,8 @@ This record started read-only. Writing back over CalDAV came with ADR
     click on an appointment opens its sheet with title, time, location,
     note and link; a click on a task opens it as everywhere. Editing in
     the sheet and creating by clicking on free space came with ADR 0068
-    §11; dragging tasks into time blocks is a later round. The app shows
-    appointments in its forecast.
+    §11; dragging tasks into time blocks, from a strip beside the grid,
+    came with ADR 0152. The app shows appointments in its forecast.
 12. **Scope** (adds to ADR 0035): field `calendars`, a set of calendar
     ids; empty means all. So a scope "Work" shows only the work calendar.
 13. **CLI:** `samu calendar list|add|set|source|discover|refresh|delete`,
@@ -196,3 +196,5 @@ This record started read-only. Writing back over CalDAV came with ADR
 - 2026-12-01: §10 put all appointments of a day above all its tasks, so
   a task at 14:00 stood below an appointment at 19:30. Today showed no
   appointments.
+- 2026-12-01 (ADR 0152): §11 called dragging tasks into time blocks a
+  later round.
