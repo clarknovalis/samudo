@@ -1,7 +1,7 @@
 ---
 number: 0151
 title: Window layouts – the inspector folds away, one button sets sidebar and inspector, kept per kind of view
-status: draft
+status: accepted
 date: 2026-12-01
 adds_to: ["0055"]
 ---
@@ -60,3 +60,7 @@ into the day, has no room at all while the inspector stays.
 - Layouts of one's own, saved under a name, are left out until the four
   prove too few.
 - The app is not touched: it has no columns.
+
+## Changes
+
+- 2026-12-01: accepted as drafted, after trying it.
