@@ -78,3 +78,4 @@ its citations in the code have no target.
 | [0148](0148-properties-in-quick-capture.md) | accepted | Properties in quick capture: `prop:key=value` in the line and in a template's text, merged per key |
 | [0149](0149-eisenhower-matrix.md) | accepted | Eisenhower matrix: a fourth display of every view, the quadrant computed from priority, due date and a chosen urgent tag (the flag optional); a strip for tasks without priority; dropping writes existing fields |
 | [0150](0150-drawings.md) | accepted | Drawings: an optional editor in a frame, named by one server setting and absent without it; a drawing is an `.excalidraw.svg` attachment whose file can be replaced; later a picture in the note |
+| [0151](0151-window-layouts.md) | draft | Window layouts: the inspector folds away and a click then only selects; one button sets sidebar and inspector in four layouts, kept in the browser per kind of view |
