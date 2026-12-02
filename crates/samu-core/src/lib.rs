@@ -33,6 +33,7 @@ pub mod export_org;
 pub mod forecast;
 pub mod grant;
 pub mod habit;
+pub mod handover;
 pub mod hook;
 pub mod list_text;
 pub mod matrix;

@@ -6664,3 +6664,92 @@ fn a_command_fetches_the_account_once() {
     assert_eq!(json_out(&comments).as_array().unwrap().len(), 2);
     assert_eq!(fetched, 1);
 }
+
+/// ADR 0153 §7, §8: `samu handover service` sets, shows and forgets the
+/// note service without ever showing its token, and `samu handover`
+/// sends a task there with its file.
+#[test]
+fn handover_sends_a_task_to_the_note_service() {
+    use std::sync::atomic::Ordering;
+    // Any service that takes a POST will do: this one counts them.
+    let (url, asked) = transcript_service("taken");
+    let server = signed_in_server();
+    let task = json_out(&server.samu(&["add", "Offer // two firms", "--format", "json"], None));
+    let task = task[0]["id"].as_str().unwrap().to_string();
+    let file = server.dir.join("offer.txt");
+    std::fs::write(&file, b"42").unwrap();
+    json_out(&server.samu(
+        &["attach", &task, file.to_str().unwrap(), "--format", "json"],
+        None,
+    ));
+
+    // No service yet: nothing to show, nothing to hand over to.
+    assert_eq!(
+        code(&server.samu(&["handover", "service", "show"], None)),
+        3
+    );
+    let early = server.samu(&["handover", &task], None);
+    assert_eq!(code(&early), 1);
+    assert!(
+        String::from_utf8_lossy(&early.stderr).contains("no note service"),
+        "{}",
+        String::from_utf8_lossy(&early.stderr)
+    );
+    assert_eq!(code(&server.samu(&["handover"], None)), 2, "needs an id");
+
+    let set = json_out(&server.samu(
+        &[
+            "handover",
+            "service",
+            "set",
+            &url,
+            "--note-format",
+            "markdown",
+            "--token-stdin",
+            "--format",
+            "json",
+        ],
+        Some("s3cret\n"),
+    ));
+    assert_eq!(set[0]["url"], url.as_str(), "{set}");
+    assert_eq!(set[0]["format"], "markdown");
+    assert_eq!(set[0]["token"], true);
+    assert!(!set.to_string().contains("s3cret"), "{set}");
+    // Only the address again: format and token stay.
+    let kept = json_out(&server.samu(
+        &["handover", "service", "set", &url, "--format", "json"],
+        None,
+    ));
+    assert_eq!(kept[0]["format"], "markdown", "{kept}");
+    assert_eq!(kept[0]["token"], true, "{kept}");
+    let session = json_out(&server.samu(&["session", "--format", "json"], None));
+    assert_eq!(session[0]["handover"], true, "{session}");
+
+    let sent = json_out(&server.samu(
+        &["handover", &task[task.len() - 8..], "--format", "json"],
+        None,
+    ));
+    assert_eq!(sent[0]["id"], task.as_str(), "{sent}");
+    assert_eq!(sent[0]["tasks"], 1);
+    assert_eq!(sent[0]["files"], 1);
+    assert_eq!(sent[0]["bytes"], 2);
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "one request reached it");
+
+    // An address a server does not send to.
+    let refused = server.samu(
+        &["handover", "service", "set", "http://notes.example/in"],
+        None,
+    );
+    assert_eq!(code(&refused), 1);
+
+    assert_eq!(
+        code(&server.samu(&["handover", "service", "remove"], None)),
+        0
+    );
+    assert_eq!(
+        code(&server.samu(&["handover", "service", "show"], None)),
+        3
+    );
+    let session = json_out(&server.samu(&["session", "--format", "json"], None));
+    assert!(session[0]["handover"].is_null(), "{session}");
+}

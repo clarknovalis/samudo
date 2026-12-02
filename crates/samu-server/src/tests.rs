@@ -3062,6 +3062,7 @@ mod calendar;
 mod demo;
 mod export;
 mod grant;
+mod handover;
 mod register;
 mod replica;
 mod transcribe;

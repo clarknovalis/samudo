@@ -106,6 +106,9 @@ pub(crate) fn locality(route: &Route) -> Option<Where> {
         ("GET", "/sessions") | ("POST", "/sessions/{id}/end") => Relay,
         // The calendars' sources and fetching live on the server; the
         // replica passes them on (ADR 0100 §9, changes ADR 0066 §5).
+        // The note service and the sending are the server's too
+        // (ADR 0153 §10); nothing is queued.
+        ("POST", "/objects/{id}/handover") | ("GET" | "PUT" | "DELETE", "/handover") => Relay,
         ("PUT", "/calendars/{id}/source")
         | ("POST", "/calendars/{id}/refresh")
         | ("POST", "/calendars/discover")
@@ -727,6 +730,9 @@ fn session_info(replica: &Replica, account: &str, device: &str) -> Result<Sessio
     // §14). Each read takes the cache for itself.
     let draw_editor = samu_replica::draw_editor(&*replica.cache()?).map_err(replica_error)?;
     let diagram_editor = samu_replica::diagram_editor(&*replica.cache()?).map_err(replica_error)?;
+    // Whether the account has a note service, as the server said at the
+    // last sync (ADR 0153 §8).
+    let handover = samu_replica::hands_over(&*replica.cache()?).map_err(replica_error)?;
     let expires = Timestamp::now()
         .checked_add(SignedDuration::from_hours(LOCAL_SESSION_DAYS * 24))
         .unwrap_or(Timestamp::MAX);
@@ -747,6 +753,7 @@ fn session_info(replica: &Replica, account: &str, device: &str) -> Result<Sessio
         transcribe,
         draw_editor,
         diagram_editor,
+        handover,
     })
 }
 
@@ -1617,6 +1624,17 @@ pub(crate) fn router(replica: Arc<Replica>) -> Router {
         .route(
             "/calendars/{id}/source",
             axum::routing::put(relay_as_is)
+                .layer(axum::extract::DefaultBodyLimit::max(RELAY_MAX_BYTES)),
+        )
+        .route(
+            "/objects/{id}/handover",
+            post(relay_as_is).layer(axum::extract::DefaultBodyLimit::max(RELAY_MAX_BYTES)),
+        )
+        .route(
+            "/handover",
+            get(relay_as_is)
+                .put(relay_as_is)
+                .delete(relay_as_is)
                 .layer(axum::extract::DefaultBodyLimit::max(RELAY_MAX_BYTES)),
         )
         .route(

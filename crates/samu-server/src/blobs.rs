@@ -34,7 +34,7 @@ use crate::app::{AppState, Failure, Session, account_path, lock};
 const OCTET_STREAM: &str = "application/octet-stream";
 
 /// The blob directory of a session's account.
-fn blob_dir(state: &AppState, session: &Session) -> BlobDir {
+pub(crate) fn blob_dir(state: &AppState, session: &Session) -> BlobDir {
     BlobDir::beside(&account_path(state.data(), &session.account))
 }
 

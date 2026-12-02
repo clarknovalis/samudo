@@ -215,6 +215,12 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("migrations/0031_matrix.sql"),
         rebuilds: false,
     },
+    Migration {
+        version: 32,
+        name: "0032_handover",
+        sql: include_str!("migrations/0032_handover.sql"),
+        rebuilds: false,
+    },
 ];
 
 /// The migrations of the server file: accounts and sessions (ADR 0019 §2).

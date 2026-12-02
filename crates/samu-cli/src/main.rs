@@ -25,6 +25,7 @@ mod forecast;
 mod full;
 mod grant;
 mod habits;
+mod handover;
 mod import;
 mod org;
 mod output;
@@ -416,6 +417,23 @@ enum Command {
         /// The attachment, by id or the start or end of one.
         attachment: String,
     },
+    /// Hand a task with the tasks below it, or a project with its tasks,
+    /// over as a note to the account's note service
+    /// (POST /objects/{id}/handover, ADR 0153): note, comments and the
+    /// attachments' files in one request. `samu handover service` manages
+    /// the service.
+    #[command(args_conflicts_with_subcommands = true)]
+    Handover {
+        #[command(subcommand)]
+        service: Option<HandoverCommand>,
+        /// The task or project, by id, the start or end of one, or a
+        /// project's title.
+        #[arg(add = ArgValueCompleter::new(complete::task), required = true)]
+        id: Option<String>,
+        /// The completed and dropped tasks below too.
+        #[arg(long)]
+        all: bool,
+    },
     /// The files behind attachments (ADR 0039 §4).
     #[command(subcommand)]
     Blob(comments::BlobCommand),
@@ -774,6 +792,10 @@ const COVERAGE: &[(&str, &str, &str)] = &[
     ("GET", "/logbook", "logbook"),
     ("POST", "/objects/{id}/delete", "delete"),
     ("POST", "/objects/{id}/to-project", "project from-task"),
+    ("POST", "/objects/{id}/handover", "handover"),
+    ("GET", "/handover", "handover service show"),
+    ("PUT", "/handover", "handover service set"),
+    ("DELETE", "/handover", "handover service remove"),
     ("POST", "/objects/{id}/close", "done"),
     ("GET", "/available", "list"),
     ("GET", "/blocks", "list"),
@@ -829,6 +851,14 @@ fn password(from_stdin: bool) -> Result<String> {
         return Ok(line.trim_end_matches(['\r', '\n']).to_string());
     }
     Ok(rpassword::prompt_password("password: ")?)
+}
+
+/// What `samu handover` does besides handing over.
+#[derive(Debug, Subcommand)]
+enum HandoverCommand {
+    /// The account's note service (ADR 0153 §7).
+    #[command(subcommand)]
+    Service(handover::ServiceCommand),
 }
 
 /// What `samu account` does.
@@ -899,6 +929,7 @@ fn session_record(session: &SessionInfo) -> Value {
         "draw_editor": session.draw_editor,
         // The page for diagrams beside it (ADR 0150 §14).
         "diagram_editor": session.diagram_editor,
+        "handover": session.handover.then_some(true),
         // Only from the replica on a computer (ADR 0066 §6).
         "replica": session.replica.as_ref().map(|r| r.upstream.clone()),
         "online": session.replica.as_ref().map(|r| r.online),
@@ -2350,6 +2381,19 @@ fn run(args: Args) -> Result<()> {
         Command::Transcribe { attachment } => {
             comments::transcribe(&signed_in(&config)?, args.format, &attachment)?;
         }
+        Command::Handover { service, id, all } => {
+            let client = signed_in(&config)?;
+            match (service, id) {
+                (Some(HandoverCommand::Service(command)), _) => {
+                    handover::service(&client, args.format, &command)?;
+                }
+                (None, Some(id)) => {
+                    let id = resolve_or_project(&client, &id)?;
+                    handover::hand_over(&client, args.format, id, all)?;
+                }
+                (None, None) => bail!("samu handover needs a task or project"),
+            }
+        }
         Command::Blob(command) => {
             comments::blob(&signed_in(&config)?, &command)?;
         }
@@ -3134,7 +3178,20 @@ mod tests {
     /// Every route has a command, and every listed command is real
     /// (ADR 0019 §7).
     #[test]
+    #[allow(clippy::unwrap_used, reason = "a test may unwrap")]
     fn every_route_has_a_command() {
+        // Building the whole command tree in a debug build needs more
+        // stack than a test thread has (2 MiB); the program itself builds
+        // it on the main thread, which has 8.
+        std::thread::Builder::new()
+            .stack_size(8 * 1024 * 1024)
+            .spawn(routes_and_commands_agree)
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    fn routes_and_commands_agree() {
         use clap::CommandFactory;
         let cli = Args::command();
         for route in samu_api::ROUTES {

@@ -88,6 +88,8 @@ reached directly: then anyone could send these headers.
 | `--blob-max-bytes` | `SAMU_BLOB_MAX_BYTES` | 50 MB | largest attachment; never more than 50 MB |
 | `--blob-quota-bytes` | `SAMU_BLOB_QUOTA_BYTES` | none | all attachments of one account together |
 | `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | any | hosts calendars are fetched from, separated by commas |
+| `--handover-hosts` | `SAMU_HANDOVER_HOSTS` | any over https | hosts a note may be [handed over](handover.md) to, separated by commas; a host named here may be reached over http too |
+| `--handover-max-bytes` | `SAMU_HANDOVER_MAX_BYTES` | no limit | bytes of files one hand-over may carry |
 | `--brake-exempt` | `SAMU_BRAKE_EXEMPT` | none | accounts with a public password, separated by commas: their sign-ins are not braked |
 | `--demo-reset-minutes` | `SAMU_DEMO_RESET_MINUTES` | none | a demo reset every N minutes from midnight: the web UI shows a banner saying so |
 | `--registration` | `SAMU_REGISTRATION` | `off` | who may make an account over HTTP: `off`, `demo` or `open`; see [Registration](#registration) |

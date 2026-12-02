@@ -333,6 +333,16 @@ or `.drawio.svg`) gets a new file; every other attachment keeps its
 own. `samu session --format json` names the server's editors as
 `draw_editor`, for sketches, and `diagram_editor`, for diagrams.
 
+```sh
+samu handover 4f2a91c3
+samu handover service set https://notes.example.org/handover
+```
+
+`samu handover` sends a task with the tasks below it, or a project, as a
+note to the account's [note service](handover.md): note, comments and the
+attachments' files in one request. `--all` takes completed and dropped
+tasks along; `samu handover service` shows, sets and removes the service.
+
 Comments are Org or Markdown; `samu render` shows how a text is read.
 
 ## Time

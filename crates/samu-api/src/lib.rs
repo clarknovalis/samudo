@@ -31,6 +31,7 @@ mod delete;
 mod document;
 mod events;
 mod export;
+mod handover;
 mod hlc;
 mod hook;
 mod id;
@@ -67,6 +68,10 @@ pub use export::{
     EXPORT_BLOBS, EXPORT_FILES, EXPORT_FORMAT, EXPORT_KINDS, EXPORT_LOGBOOK, EXPORT_MANIFEST,
     EXPORT_README, Export, ExportError, ExportManifest, ExportedObject, MemberStamp, ObjectSync,
     PropertyStamp, SyncStamp, TagStamp, export_file, id_of, kind_of,
+};
+pub use handover::{
+    HANDOVER_VERSION, HandoverAnswer, HandoverFile, HandoverMeta, HandoverRequest,
+    HandoverResponse, HandoverService, NoteFormat,
 };
 pub use hlc::Hlc;
 pub use hook::{HookChange, HookChangeResponse, HookDelivery, HookFormat, HookView};

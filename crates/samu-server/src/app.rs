@@ -50,6 +50,8 @@ pub(crate) struct AppState {
     /// The transcript service (ADR 0140 §1); none without
     /// `SAMU_TRANSCRIBE_URL`.
     transcriber: Option<crate::transcribe::Service>,
+    /// Sends notes to the accounts' note services (ADR 0153).
+    handover: crate::handover::Sender,
     /// One recording at the service at a time.
     transcribing: tokio::sync::Mutex<()>,
     /// The page drawings are made with (ADR 0150 §1); none without
@@ -142,6 +144,7 @@ impl AppState {
             fetcher: crate::calendar::Fetcher::new()?,
             writing: tokio::sync::Mutex::new(()),
             transcriber: None,
+            handover: crate::handover::Sender::new(None, None)?,
             transcribing: tokio::sync::Mutex::new(()),
             draw_editor: None,
             diagram_editor: None,
@@ -160,6 +163,21 @@ impl AppState {
 
     /// With the service that makes transcripts (ADR 0140 §1).
     #[must_use]
+    /// Notes only to these hosts, when given, and at most so many bytes
+    /// of files in one request (ADR 0153 §9).
+    pub(crate) fn with_handover(mut self, sender: crate::handover::Sender) -> Self {
+        self.handover = sender;
+        self
+    }
+
+    pub(crate) const fn handover(&self) -> &crate::handover::Sender {
+        &self.handover
+    }
+
+    pub(crate) const fn trust_proxy(&self) -> bool {
+        self.trust_proxy
+    }
+
     pub(crate) fn with_transcriber(mut self, service: Option<crate::transcribe::Service>) -> Self {
         self.transcriber = service;
         self
@@ -867,6 +885,7 @@ fn signed_in_answer(token: String, row: samu_store::SessionRow, state: &AppState
             transcribe: false,
             draw_editor: None,
             diagram_editor: None,
+            handover: false,
         },
         state,
     );
@@ -1028,6 +1047,7 @@ async fn session(
             transcribe: false,
             draw_editor: None,
             diagram_editor: None,
+            handover: false,
         },
         &state,
     ))
@@ -1095,6 +1115,7 @@ fn with_settings(mut info: SessionInfo, state: &AppState) -> SessionInfo {
     info.transcribe = state.transcriber().is_some();
     info.draw_editor = state.draw_editor().map(|e| e.address().to_string());
     info.diagram_editor = state.diagram_editor().map(|e| e.address().to_string());
+    info.handover = crate::handover::has_service(state, &info.account);
     info
 }
 
@@ -2440,6 +2461,13 @@ pub(crate) fn router(state: Arc<AppState>) -> Router {
         .route("/objects/{id}/delete", post(delete_object))
         .route("/objects/{id}/to-project", post(to_project))
         .route("/objects/{id}/close", post(close_task))
+        .route("/objects/{id}/handover", post(crate::handover::post))
+        .route(
+            "/handover",
+            get(crate::handover::get_service)
+                .put(crate::handover::put_service)
+                .delete(crate::handover::delete_service),
+        )
         .route("/available", get(available))
         .route("/blocks", get(blocks))
         .route("/habits", get(habits))

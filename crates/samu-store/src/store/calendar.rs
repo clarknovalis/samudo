@@ -101,6 +101,37 @@ fn open_sealed(key: &SecretKey, calendar: Id, sealed: &[u8]) -> Option<CalendarS
     serde_json::from_slice(&plain).ok()
 }
 
+/// Seals `plain` with `key`, bound to `aad`: the nonce first, as a
+/// calendar's source is sealed. For secrets that are no calendar's
+/// (ADR 0153 §7).
+pub(super) fn seal_bytes(key: &SecretKey, aad: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
+    let mut nonce = [0u8; NONCE];
+    rand::rngs::OsRng
+        .try_fill_bytes(&mut nonce)
+        .map_err(|e| Error::Unsupported {
+            what: format!("no random bytes: {e}"),
+        })?;
+    let cipher = XChaCha20Poly1305::new((&key.0).into());
+    let sealed = cipher
+        .encrypt(XNonce::from_slice(&nonce), Payload { msg: plain, aad })
+        .map_err(|_| Error::Unsupported {
+            what: "sealing a secret failed".into(),
+        })?;
+    let mut out = nonce.to_vec();
+    out.extend(sealed);
+    Ok(out)
+}
+
+/// What [`seal_bytes`] sealed, or `None` when the key or `aad` is not
+/// the one it was sealed with.
+pub(super) fn open_bytes(key: &SecretKey, aad: &[u8], sealed: &[u8]) -> Option<Vec<u8>> {
+    let (nonce, body) = sealed.split_at_checked(NONCE)?;
+    let cipher = XChaCha20Poly1305::new((&key.0).into());
+    cipher
+        .decrypt(XNonce::from_slice(nonce), Payload { msg: body, aad })
+        .ok()
+}
+
 /// A calendar's source as the fetch needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredSource {

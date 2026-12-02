@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "01936f5e-8a00-7c3e-9b1a-000000000004",
+  "kind": "task",
+  "title": "Plan the trip",
+  "source": "samu:01936f5e-8a00-7c3e-9b1a-000000000004",
+  "url": "https://samudo.example/#/task/01936f5e-8a00-7c3e-9b1a-000000000004",
+  "format": "org",
+  "tags": [
+    "travel",
+    "Place/Office"
+  ],
+  "created": "2026-03-01T12:00:00Z",
+  "modified": "2026-03-02T08:30:00Z",
+  "files": [
+    {
+      "name": "ticket.pdf",
+      "media_type": "application/pdf",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "size": 48000
+    },
+    {
+      "name": "ticket-2.pdf",
+      "media_type": "application/pdf",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "size": 211
+    }
+  ]
+}

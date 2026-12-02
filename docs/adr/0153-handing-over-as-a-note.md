@@ -83,8 +83,9 @@ Considered and not taken:
    picture the note or a comment already shows (0150 §9) keeps its
    place and gets the same relative link.
 5. **File names.** `name` is the attachment's file name with path
-   separators and control characters removed. Two attachments of the
-   same name get `-2`, `-3` before the extension, so every name in a
+   separators, control characters and the brackets `[ ] < >` replaced
+   by `_`, so it can neither leave a folder nor break a link. Two
+   attachments of the same name (compared without regard to case) get `-2`, `-3` before the extension, so every name in a
    request is unique and the links cannot be mistaken. The same bytes
    under two names are sent twice; a receiver may fold them by
    `sha256`. Where the files end up, and under which names, is for the
@@ -99,7 +100,11 @@ Considered and not taken:
 7. **The note service is a setting of the account**: an address, a
    token and the format (`org` unless set). The token is sealed with
    the server's secret key, as a calendar's password is (0047), and
-   never read back. `GET /handover` answers the address and the format,
+   never read back. A `PUT` without a token keeps the stored one while
+   the address stays the same and drops it with a new address, so a
+   token never goes where it was not given for; an empty token means
+   none. The service is the whole account's: a restricted session
+   (0095) neither reads nor sets it. `GET /handover` answers the address and the format,
    `PUT /handover` sets and `DELETE /handover` removes the service;
    the CLI has `samu handover service [show|set|remove]`. Without a
    secret key the server refuses to keep a service.
@@ -113,8 +118,9 @@ Considered and not taken:
    context menu of a task and of a project only then.
 9. **Guards**, as for calendars (0097 §3):
    - `https` only, except to a loopback address.
-   - With `SAMU_HANDOVER_HOSTS` set, only those hosts are sent to. A
-     redirect is not followed.
+   - With `SAMU_HANDOVER_HOSTS` set, only those hosts are sent to, and
+     those over plain `http` too: the operator vouches for a service in
+     the same private network. A redirect is not followed.
    - A demo account cannot set a service.
    - One request carries at most `SAMU_HANDOVER_MAX_BYTES` of files
      (unset: no limit beyond the account's quota). Beyond it the route
@@ -130,8 +136,10 @@ Considered and not taken:
     `testdata/export/` hold both.
 12. A new version of `samu-api` carries the service, the request and
     the answer of §8 and the field in the session, each with a fixture.
-    No migration for the objects; the service is one row in the
-    account's settings.
+    No migration for the objects. The service is a table of its own in
+    the account's file (migration 0032), outside the settings: those
+    are an object and travel to every client, and the token must not.
+    It is in no change and no export.
 13. **Not decided here:** handing over many objects at once (the picks
     of 0052), taking a note back in, telling the receiver that the
     object was deleted, and a second service per account.
@@ -149,3 +157,13 @@ Considered and not taken:
   depends on the receiver reading `id`.
 - Order of building: the writers in `samu-core`, then service, route
   and CLI, then the web UI, then the app.
+
+## Changes
+
+- 2026-12-02, while building: §5 also replaces the brackets of a link
+  in a file name and compares names without regard to case; §7 says
+  what a `PUT` without a token does and who may manage the service; §9
+  lets a host the operator names be reached over `http`; §12 has a
+  migration after all, because the settings are an object that travels
+  to every client. Before, §12 said the service was a row in the
+  settings and §9 allowed `http` to a loopback address only.

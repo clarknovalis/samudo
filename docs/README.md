@@ -25,6 +25,8 @@ it looks like is on <https://samudo.de>, and it can be tried in the
 ## Features
 
 - [Habits](habits.md): goals entered day by day, with streak and rate.
+- [Handing over as a note](handover.md): a task with its comments and
+  files to a note service of your choice, in one request.
 - [Capture from the Index ring](ring.md): webhook, and offline through
   Tasker and the app.
 

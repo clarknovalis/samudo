@@ -27,10 +27,12 @@ use crate::{DatabaseLock, Error, Result, open};
 
 mod calendar;
 mod export;
+mod handover;
 mod transcript;
 
 pub use calendar::{Fetched, KnownResource, Pending, SecretKey, StoredSource, Synced, WriteJob};
 pub use export::RestoreRefused;
+pub use handover::NoteService;
 pub use transcript::{Asked, Transcribed};
 
 /// One account's database, open for writing.
@@ -3419,7 +3421,8 @@ pub(crate) mod tests {
                 "0028_transcript",
                 "0029_checklist",
                 "0030_hit_children",
-                "0031_matrix"
+                "0031_matrix",
+                "0032_handover"
             ]
         );
         drop(store);
@@ -3470,7 +3473,8 @@ pub(crate) mod tests {
                     "0028_transcript",
                     "0029_checklist",
                     "0030_hit_children",
-                    "0031_matrix"
+                    "0031_matrix",
+                    "0032_handover"
                 ]
             );
             // The settings object, made on opening (ADR 0045 §4).
@@ -3484,7 +3488,7 @@ pub(crate) mod tests {
         let history: i64 = conn
             .query_row("SELECT count(*) FROM schema_history", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(history, 31);
+        assert_eq!(history, 32);
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
@@ -3599,7 +3603,8 @@ pub(crate) mod tests {
                 "0028_transcript",
                 "0029_checklist",
                 "0030_hit_children",
-                "0031_matrix"
+                "0031_matrix",
+                "0032_handover"
             ]
         );
         let id: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -3701,7 +3706,8 @@ pub(crate) mod tests {
                 "0028_transcript",
                 "0029_checklist",
                 "0030_hit_children",
-                "0031_matrix"
+                "0031_matrix",
+                "0032_handover"
             ]
         );
         let reminder: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e22".parse().unwrap();
@@ -3806,7 +3812,8 @@ pub(crate) mod tests {
                 "0028_transcript",
                 "0029_checklist",
                 "0030_hit_children",
-                "0031_matrix"
+                "0031_matrix",
+                "0032_handover"
             ]
         );
 
@@ -4011,7 +4018,8 @@ pub(crate) mod tests {
                 "0028_transcript",
                 "0029_checklist",
                 "0030_hit_children",
-                "0031_matrix"
+                "0031_matrix",
+                "0032_handover"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -4124,7 +4132,8 @@ pub(crate) mod tests {
                 "0028_transcript",
                 "0029_checklist",
                 "0030_hit_children",
-                "0031_matrix"
+                "0031_matrix",
+                "0032_handover"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();

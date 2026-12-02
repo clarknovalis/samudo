@@ -2139,7 +2139,7 @@ fn the_migration_marks_what_the_ring_delivered() {
     {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch(
-            "DROP TABLE checklist_item; DROP TABLE habit_entry; ALTER TABLE task DROP COLUMN habit; \
+            "DROP TABLE handover_service; DROP TABLE checklist_item; DROP TABLE habit_entry; ALTER TABLE task DROP COLUMN habit; \
              DROP TABLE perspective; DROP TABLE template; ALTER TABLE scope DROP COLUMN layout; \
              ALTER TABLE folder DROP COLUMN own_scope; \
              ALTER TABLE project DROP COLUMN own_scope; ALTER TABLE tag DROP COLUMN own_scope; \
@@ -3461,7 +3461,7 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
+             DROP TABLE handover_service; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
         )
         .unwrap();
         mark("folder", &habits);
@@ -3480,7 +3480,8 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
             "0028_transcript",
             "0029_checklist",
             "0030_hit_children",
-            "0031_matrix"
+            "0031_matrix",
+            "0032_handover"
         ]
     );
     assert_eq!(
@@ -3559,7 +3560,7 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
+             DROP TABLE handover_service; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
             id_of(&calendar).to_string().replace('-', "")
         ))
         .unwrap();
@@ -3574,7 +3575,8 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
             "0028_transcript",
             "0029_checklist",
             "0030_hit_children",
-            "0031_matrix"
+            "0031_matrix",
+            "0032_handover"
         ]
     );
     drop(store);

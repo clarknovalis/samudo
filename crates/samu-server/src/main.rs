@@ -13,6 +13,7 @@ mod demo;
 mod export;
 mod front;
 mod grant;
+mod handover;
 mod hooks;
 mod import;
 mod register;
@@ -228,6 +229,14 @@ struct Limits {
     /// §3); any without it.
     #[arg(long, env = "SAMU_CALENDAR_HOSTS", value_delimiter = ',')]
     calendar_hosts: Vec<String>,
+    /// The hosts a note may be handed over to, separated by commas
+    /// (ADR 0153 §9); without it any host over https, and this computer
+    /// itself over http. A host named here may be reached over http too.
+    #[arg(long, env = "SAMU_HANDOVER_HOSTS", value_delimiter = ',')]
+    handover_hosts: Vec<String>,
+    /// Bytes of files one hand-over may carry; no limit without it.
+    #[arg(long, env = "SAMU_HANDOVER_MAX_BYTES")]
+    handover_max_bytes: Option<u64>,
     /// Accounts with a public password, separated by commas: no brake on
     /// their sign-ins per name (ADR 0098 §1).
     #[arg(long, env = "SAMU_BRAKE_EXEMPT", value_delimiter = ',')]
@@ -266,6 +275,19 @@ impl Limits {
             .filter(|h| !h.is_empty())
             .collect();
         (!hosts.is_empty()).then_some(hosts)
+    }
+
+    fn handover(&self) -> Result<handover::Sender> {
+        let hosts: Vec<String> = self
+            .handover_hosts
+            .iter()
+            .map(|h| h.trim().to_ascii_lowercase())
+            .filter(|h| !h.is_empty())
+            .collect();
+        handover::Sender::new(
+            (!hosts.is_empty()).then_some(hosts),
+            self.handover_max_bytes,
+        )
     }
 }
 
@@ -497,6 +519,7 @@ async fn serve(
             .with_diagram_editor(services.diagram_editor()?)
             .with_blob_limits(limits.blobs())
             .with_calendar_hosts(limits.calendar_hosts())?
+            .with_handover(limits.handover()?)
             .with_unbraked(&limits.brake_exempt)
             .with_demo_reset(limits.demo_reset_minutes)
             .with_demo_days(limits.demo_account_days)

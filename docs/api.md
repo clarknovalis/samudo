@@ -102,6 +102,8 @@ Writes with logic of their own have their own routes:
 | `POST /capture/lines` | [several lines](quick-capture.md#several-lines), a task each, all or none; with preview |
 | `POST /objects/{id}/delete` | delete with what hangs on it |
 | `POST /objects/{id}/close` | complete or drop; with open tasks below `children` says `ask` (write nothing, answer how many are open), `close` or `lift`; `preview` never writes |
+| `POST /objects/{id}/handover` | send the task or project as a note, with comments and the attachments' files, to the account's [note service](handover.md); `all` takes completed and dropped tasks along. Answers what was sent and what the service named; 502 with the service's status when it refuses |
+| `GET /handover`, `PUT /handover`, `DELETE /handover` | the account's note service: address, format (`org`, `markdown`) and, only in `PUT`, its token; `GET` answers `null` when there is none |
 | `PUT /blobs/{sha256}` | upload a file; then create an attachment that names it |
 | `POST /attachments/{id}/transcribe` | ask for the transcript of an audio attachment; answers at once with the attachment, `transcript_state` `pending`. The text arrives with the changes, in `transcript`; a failure leaves `failed` and `transcript_error`. 503 on a server without a [transcript service](self-hosting.md#transcripts). An attachment created with `transcript_state: "pending"` asks the same |
 | `POST /render` | a note or comment as a document tree |

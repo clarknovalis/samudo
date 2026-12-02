@@ -95,6 +95,10 @@ pub struct SessionInfo {
     /// sketches; a client offers each kind only with its page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagram_editor: Option<String>,
+    /// Since samu-api 0.1.74: whether the account has a note service
+    /// (ADR 0153 §8); a client offers to hand over only then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub handover: bool,
 }
 
 /// One session of the account in `GET /sessions` (ADR 0095 §7), without
@@ -219,6 +223,22 @@ pub const ROUTES: &[Route] = &[
     Route {
         method: "POST",
         path: "/objects/{id}/close",
+    },
+    Route {
+        method: "POST",
+        path: "/objects/{id}/handover",
+    },
+    Route {
+        method: "GET",
+        path: "/handover",
+    },
+    Route {
+        method: "PUT",
+        path: "/handover",
+    },
+    Route {
+        method: "DELETE",
+        path: "/handover",
     },
     Route {
         method: "GET",
