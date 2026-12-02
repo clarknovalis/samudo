@@ -150,6 +150,11 @@ server because of them.
       the task or project already has, each in its own editor. "Edit
       drawing" at a drawing stays without a dialog. Alt+Z opens the
       same as the button.
+    - *A page may say its kind.* drawframe's `ready` carries `kind`,
+      `sketch` or `diagram`. Where it does and it is not the kind the
+      address was named for, the web UI closes the frame and says so:
+      two mixed-up settings would otherwise store a sketch under a
+      diagram's name. A page that says nothing is taken at its address.
 
     The user's choice is kept in the browser, as the theme is (decided
     02.12.2026); a setting of the account, which would follow the user
@@ -160,7 +165,8 @@ server because of them.
 - A build without the setting behaves exactly as before; the feature
   costs a self-hoster nothing but the lines in the binary.
 - `samu-api`: `SessionInfo.draw_editor` and a fixture in the first
-  stage; the attachment in a rendered tree in the second.
+  stage; the attachment in a rendered tree in the second;
+  `SessionInfo.diagram_editor` and a fixture with §14.
 - No migration: `blob` and `size` are columns already.
 - A replaced file stays in the blob store with nothing pointing at it.
   Cleaning up orphaned blobs is still open (0039 §8), and drawings make
@@ -194,3 +200,8 @@ server because of them.
   `SAMU_DRAW_EDITOR`, the user's choice in the browser, one button with a
   dialog when both are on offer. Before, there was one editor and one
   kind of drawing.
+- 2026-12-02: §14 is built. Added while building: the web UI checks
+  the `kind` a page names in `ready`. The user's choice is a section of
+  the settings page that shows only where the server names both
+  editors, and it narrows what a new drawing may be; a drawing that is
+  there stays editable in the editor of its kind.

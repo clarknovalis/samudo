@@ -337,9 +337,10 @@ Hintergrund und steht in `samu attachments` (`transcript`,
 
 `--replace` legt die Datei unter einen vorhandenen Anhang, statt einen
 neuen anzulegen; die ID ist dann die des Anhangs. Nur eine
-[Zeichnung](self-hosting.md#zeichnungen) (ein Name auf `.excalidraw.svg`)
-bekommt eine neue Datei; jeder andere Anhang behält seine. `samu session`
-nennt den Editor des Servers für Zeichnungen als `draw_editor`.
+[Zeichnung](self-hosting.md#zeichnungen) (ein Name auf `.excalidraw.svg`
+oder `.drawio.svg`) bekommt eine neue Datei; jeder andere Anhang behält
+seine. `samu session --format json` nennt die Editoren des Servers als
+`draw_editor`, für Skizzen, und `diagram_editor`, für Diagramme.
 
 Kommentare sind Org oder Markdown; `samu render` zeigt, wie ein Text
 gelesen wird.

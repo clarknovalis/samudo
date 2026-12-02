@@ -328,9 +328,10 @@ background and shows in `samu attachments` (`transcript`,
 
 `--replace` puts the file under an attachment that is there instead of
 making one; the id is then the attachment's. Only a
-[drawing](self-hosting.md#drawings) (a name ending in `.excalidraw.svg`)
-gets a new file; every other attachment keeps its own. `samu session`
-names the server's editor for drawings as `draw_editor`.
+[drawing](self-hosting.md#drawings) (a name ending in `.excalidraw.svg`
+or `.drawio.svg`) gets a new file; every other attachment keeps its
+own. `samu session --format json` names the server's editors as
+`draw_editor`, for sketches, and `diagram_editor`, for diagrams.
 
 Comments are Org or Markdown; `samu render` shows how a text is read.
 

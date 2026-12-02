@@ -98,7 +98,8 @@ direkt erreicht wird: Dann könnte jeder diese Header mitschicken.
 | `--transcribe-model` | `SAMU_TRANSCRIBE_MODEL` | `whisper-1` | das Modell, nach dem der Dienst gefragt wird |
 | `--transcribe-token-file` | `SAMU_TRANSCRIBE_TOKEN_FILE` | keine | eine Datei mit dem Bearer-Token des Dienstes |
 | `--transcribe-language` | `SAMU_TRANSCRIBE_LANGUAGE` | erkannt | die gesprochene Sprache, etwa `de` |
-| `--draw-editor` | `SAMU_DRAW_EDITOR` | keine | die Adresse eines Editors für Zeichnungen; siehe [Zeichnungen](#zeichnungen) |
+| `--draw-editor` | `SAMU_DRAW_EDITOR` | keine | die Adresse eines Editors für Skizzen; siehe [Zeichnungen](#zeichnungen) |
+| `--diagram-editor` | `SAMU_DIAGRAM_EDITOR` | keine | die Adresse eines Editors für Diagramme; siehe [Zeichnungen](#zeichnungen) |
 
 ## Konten
 
@@ -233,32 +234,44 @@ wird. samudo bringt kein Sprachmodell mit: man zeigt es auf einen Dienst.
 ## Zeichnungen
 
 Eine Zeichnung ist ein Anhang, den die Web-UI wieder öffnen und ändern
-kann: eine Datei `*.excalidraw.svg`, ein SVG, das jeder Client als Bild
-zeigt und das seine Szene in sich trägt. samudo liefert keinen Editor
-mit. Du nennst ihm eine Seite, die einer ist.
+kann: ein SVG, das jeder Client als Bild zeigt und das in sich trägt,
+woraus es gezeichnet wurde. Es gibt zwei Arten, am Namen zu erkennen:
+die Skizze, `*.excalidraw.svg`, und das Diagramm, `*.drawio.svg`.
+samudo liefert keinen Editor mit. Du nennst ihm eine Seite, die einer
+ist, für eine der Arten oder für beide.
 
-- **Ohne `SAMU_DRAW_EDITOR` ändert sich nichts.** Es gibt keinen Knopf,
-  die Web-UI darf keinen Rahmen öffnen, und eine vorhandene Zeichnung
-  ist ein Bild wie jedes andere.
-- Mit ihr bietet die Web-UI „Zeichnung …“ an einer Aufgabe oder einem
-  Projekt und „Zeichnung bearbeiten“ an einer Zeichnung an und öffnet
-  die Seite unter dieser Adresse in einem Rahmen. Der Server erlaubt der
-  Web-UI genau diese eine Herkunft im Rahmen und keine andere.
-- Die Seite muss das kleine Nachrichtenprotokoll aus
+- **Ohne `SAMU_DRAW_EDITOR` und `SAMU_DIAGRAM_EDITOR` ändert sich
+  nichts.** Es gibt keinen Knopf, die Web-UI darf keinen Rahmen öffnen,
+  und eine vorhandene Zeichnung ist ein Bild wie jedes andere.
+- `SAMU_DRAW_EDITOR` nennt den Editor für Skizzen,
+  `SAMU_DIAGRAM_EDITOR` den für Diagramme. Mit einer von beiden bietet
+  die Web-UI „Zeichnung …“ an einer Aufgabe oder einem Projekt und
+  „Zeichnung bearbeiten“ an einer Zeichnung dieser Art an und öffnet die
+  Seite unter dieser Adresse in einem Rahmen. Der Server erlaubt der
+  Web-UI die genannten Herkünfte im Rahmen und keine andere.
+- Mit beiden fragt „Zeichnung …“ zuerst: eine neue Skizze, ein neues
+  Diagramm oder eine der Zeichnungen, die schon da sind. Jeder Nutzer
+  kann das unter Einstellungen, Zeichnungen auf eine Art einschränken;
+  die Wahl bleibt im Browser. Eine vorhandene Zeichnung öffnet immer
+  der Editor ihrer Art.
+- Jede Seite muss das kleine Nachrichtenprotokoll aus
   [Entscheidung 0150](../adr/0150-drawings.md), §4, sprechen.
-  [`drawframe`](https://github.com/clarknovalis/drawframe), eine
+  Entwickelt wird samudo gegen
+  [`drawframe`](https://github.com/clarknovalis/drawframe): eine
   statische Seite um
-  [Excalidraw](https://github.com/excalidraw/excalidraw), ist der
-  Editor, gegen den samudo entwickelt wird; sein README sagt, wie man
-  ihn baut, und jeder Webserver kann ihn ausliefern.
-- Der Editor braucht **eine eigene Adresse**: einen anderen Host oder
+  [Excalidraw](https://github.com/excalidraw/excalidraw) für Skizzen
+  und eine zweite um [draw.io](https://github.com/jgraph/drawio) für
+  Diagramme. Sein README sagt, wie man sie baut, und jeder Webserver
+  kann sie ausliefern.
+- Ein Editor braucht **eine eigene Adresse**: einen anderen Host oder
   einen anderen Port als samudo. Einer unter samudos eigener Adresse
-  wird abgelehnt, weil der Rahmen dann dessen Sitzung teilen würde.
+  wird abgelehnt, weil der Rahmen dann dessen Sitzung teilen würde. Die
+  beiden Editoren dürfen sich einen Host teilen.
 - Der Editor bekommt die Zeichnung und gibt eine zurück. Er sieht keine
   Sitzung und keine anderen Daten, aber wer ihn ausliefert, kann sehen,
   was gezeichnet wird. Nenne also einen Editor, den du selbst betreibst
   oder dem du traust.
-- Eine [Replik](profiles.md) auf einem Rechner übernimmt die Adresse
+- Eine [Replik](profiles.md) auf einem Rechner übernimmt die Adressen
   von ihrem Server.
 
 ## Eine öffentliche Instanz

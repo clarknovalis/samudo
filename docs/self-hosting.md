@@ -97,7 +97,8 @@ reached directly: then anyone could send these headers.
 | `--transcribe-model` | `SAMU_TRANSCRIBE_MODEL` | `whisper-1` | the model the service is asked for |
 | `--transcribe-token-file` | `SAMU_TRANSCRIBE_TOKEN_FILE` | none | a file with the service's bearer token |
 | `--transcribe-language` | `SAMU_TRANSCRIBE_LANGUAGE` | detected | the language spoken, like `de` |
-| `--draw-editor` | `SAMU_DRAW_EDITOR` | none | the address of an editor for drawings; see [Drawings](#drawings) |
+| `--draw-editor` | `SAMU_DRAW_EDITOR` | none | the address of an editor for sketches; see [Drawings](#drawings) |
+| `--diagram-editor` | `SAMU_DIAGRAM_EDITOR` | none | the address of an editor for diagrams; see [Drawings](#drawings) |
 
 ## Accounts
 
@@ -225,30 +226,40 @@ model: you point it at a service.
 
 ## Drawings
 
-A drawing is an attachment the web UI can open again and change: a file
-`*.excalidraw.svg`, an SVG that every client shows as a picture and that
-carries its scene. samudo ships no editor. You point it at a page that
-is one.
+A drawing is an attachment the web UI can open again and change: an SVG
+that every client shows as a picture and that carries what it was drawn
+from. There are two kinds, told apart by the name: a sketch,
+`*.excalidraw.svg`, and a diagram, `*.drawio.svg`. samudo ships no
+editor. You point it at a page that is one, for either kind or for
+both.
 
-- **Without `SAMU_DRAW_EDITOR` nothing changes.** No button shows, the
-  web UI may open no frame, and a drawing that is already there is a
-  picture like any other.
-- With it, the web UI offers "Drawing …" on a task or project and "Edit
-  drawing" on a drawing, and opens the page at that address in a frame.
-  The server lets the web UI frame that one origin and no other.
-- The page has to speak the small message protocol of
+- **Without `SAMU_DRAW_EDITOR` and `SAMU_DIAGRAM_EDITOR` nothing
+  changes.** No button shows, the web UI may open no frame, and a
+  drawing that is already there is a picture like any other.
+- `SAMU_DRAW_EDITOR` names the editor for sketches,
+  `SAMU_DIAGRAM_EDITOR` the one for diagrams. With either, the web UI
+  offers "Drawing …" on a task or project and "Edit drawing" on a
+  drawing of that kind, and opens the page at that address in a frame.
+  The server lets the web UI frame the origins named and no other.
+- With both, "Drawing …" asks first: a new sketch, a new diagram, or one
+  of the drawings that are already there. Each user can narrow that to
+  one kind under Settings, Drawings; the choice is kept in the browser.
+  A drawing that is there always opens in the editor of its kind.
+- Each page has to speak the small message protocol of
   [decision record 0150](adr/0150-drawings.md), §4.
-  [`drawframe`](https://github.com/clarknovalis/drawframe), a static page
-  around [Excalidraw](https://github.com/excalidraw/excalidraw), is the
-  editor samudo is developed against; its README says how to build it,
-  and any web server can hand it out.
-- The editor needs **an address of its own**: another host or another
+  [`drawframe`](https://github.com/clarknovalis/drawframe) is what
+  samudo is developed against: a static page around
+  [Excalidraw](https://github.com/excalidraw/excalidraw) for sketches,
+  and a second one around [draw.io](https://github.com/jgraph/drawio)
+  for diagrams. Its README says how to build them, and any web server
+  can hand them out.
+- An editor needs **an address of its own**: another host or another
   port than samudo's. One at samudo's own address is refused, because
-  the frame would share its session.
+  the frame would share its session. The two editors may share a host.
 - The editor gets the drawing and gives one back. It sees no session and
   no other data, but whoever serves it can see what is drawn, so name an
   editor you run or trust.
-- A [replica](profiles.md) on a computer takes the address from its
+- A [replica](profiles.md) on a computer takes the addresses from its
   server.
 
 ## A public instance
