@@ -70,7 +70,10 @@ server because of them.
 5. **A drawing is an attachment** whose name ends in `.excalidraw.svg`,
    with the type `image/svg+xml`. It is shown as a picture like any
    image attachment, also where there is no editor, and in the dark
-   theme inverted (the file stays white).
+   theme inverted (the file stays white). A blob that is an SVG goes
+   out with `style-src 'unsafe-inline'` beside `default-src 'none'` and
+   `sandbox`, so that it looks the same opened as a document as it does
+   in an `<img>`; a style can load nothing under that policy.
 6. **Saving puts a new file under the same attachment.** For an
    attachment whose name ends in `.excalidraw.svg`, `blob` becomes a
    field that `set` may change, to a blob that is already there; the
@@ -205,3 +208,7 @@ server because of them.
   the settings page that shows only where the server names both
   editors, and it narrows what a new drawing may be; a drawing that is
   there stays editable in the editor of its kind.
+- 2026-12-02: §5 lets an SVG blob keep its own styles. A diagram places
+  its text with `style` attributes in a `foreignObject`; opened in a
+  tab of its own, the policy of blobs dropped them and the text lay in
+  a heap at the top left, while the picture in the note was right.

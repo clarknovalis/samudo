@@ -251,9 +251,29 @@ pub(crate) async fn get(
     Ok(response)
 }
 
-/// The policy every blob is answered with; the compression knows a blob
-/// by it (`app::Text`).
+/// The policy a blob is answered with: nothing loads, nothing runs, and
+/// the file is in no origin.
 pub(crate) const BLOB_POLICY: &str = "default-src 'none'; media-src 'self'; sandbox";
+
+/// The policy of a blob that is an SVG: the same, and its own `style`
+/// attributes and `<style>` hold. A diagram sets its text as HTML in a
+/// `foreignObject` and places it with styles; opened as a document it
+/// was a heap of words without them, though right in an `<img>`
+/// (ADR 0150 §5). A style can load nothing, since no source for a
+/// picture or a font is allowed, and `sandbox` still keeps scripts out.
+pub(crate) const SVG_BLOB_POLICY: &str =
+    "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox";
+
+/// Whether this is the policy of a blob; the compression knows a blob by
+/// it (`app::Text`).
+pub(crate) fn is_blob_policy(policy: &str) -> bool {
+    policy == BLOB_POLICY || policy == SVG_BLOB_POLICY
+}
+
+fn is_svg(media_type: &str) -> bool {
+    let kind = media_type.split(';').next().unwrap_or_default().trim();
+    kind.eq_ignore_ascii_case("image/svg+xml")
+}
 
 /// The headers of a file answer: its type and size, cached for good, and
 /// kept from running in samu's origin.
@@ -271,7 +291,11 @@ pub(crate) fn file_headers(headers: &mut HeaderMap, media_type: &str, size: u64)
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(
         CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(BLOB_POLICY),
+        HeaderValue::from_static(if is_svg(media_type) {
+            SVG_BLOB_POLICY
+        } else {
+            BLOB_POLICY
+        }),
     );
     if !shown_inline(media_type) {
         headers.insert(CONTENT_DISPOSITION, HeaderValue::from_static("attachment"));

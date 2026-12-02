@@ -2546,8 +2546,8 @@ impl tower_http::compression::Predicate for Text {
         // A blob of such a type is still a file someone put there; every
         // blob is answered with its own policy. The web UI has a policy
         // too, another one, and is text to compress.
-        let blob =
-            header(axum::http::header::CONTENT_SECURITY_POLICY) == Some(crate::blobs::BLOB_POLICY);
+        let blob = header(axum::http::header::CONTENT_SECURITY_POLICY)
+            .is_some_and(crate::blobs::is_blob_policy);
         // What is still coming in pieces has no size yet and is taken.
         let long = response
             .body()

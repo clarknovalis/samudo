@@ -2682,6 +2682,61 @@ async fn a_page_as_a_blob_is_a_download_in_a_sandbox() {
     assert!(head.contains("sandbox"), "{head}");
 }
 
+/// ADR 0150 §5: an SVG opened as a document keeps its own styles, which
+/// a diagram places its text with, and nothing more; any other blob has
+/// the policy without them. Neither is compressed like the UI's text.
+#[tokio::test]
+async fn an_svg_blob_keeps_its_styles_and_nothing_else() {
+    let (address, _dir) = start(true).await;
+    let token = sign_in(address).await;
+    let auth = format!("Authorization: Bearer {token}\r\n");
+    let policy = |head: &str| {
+        head.to_lowercase()
+            .lines()
+            .find_map(|line| line.strip_prefix("content-security-policy: "))
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    };
+    let mut svg = String::from("<svg xmlns=\"http://www.w3.org/2000/svg\"><foreignObject>");
+    for _ in 0..40 {
+        svg.push_str(
+            "<div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"margin-left: 61px\">a</div>",
+        );
+    }
+    svg.push_str("</foreignObject><script>fetch('/changes')</script></svg>");
+    let png = vec![7u8; 2000];
+    for (file, kind, styles) in [
+        (svg.as_bytes(), "image/svg+xml", true),
+        (svg.as_bytes(), "Image/SVG+XML; charset=utf-8", true),
+        (png.as_slice(), "image/png", false),
+    ] {
+        let path = format!("/blobs/{}", sha256(file));
+        let put = format!("{auth}Content-Type: {kind}\r\n");
+        let (status, _, _) = call_bytes(address, "PUT", &path, &put, file).await;
+        assert_eq!(status, 200, "{kind}");
+        let asking = format!("{auth}Accept-Encoding: gzip\r\n");
+        let (status, head, body) = call_bytes(address, "GET", &path, &asking, &[]).await;
+        assert_eq!(status, 200, "{kind}");
+        let policy = policy(&head);
+        let parts: Vec<&str> = policy.split("; ").collect();
+        assert!(parts.contains(&"default-src 'none'"), "{kind}: {policy}");
+        assert!(parts.contains(&"sandbox"), "{kind}: {policy}");
+        assert_eq!(
+            parts.contains(&"style-src 'unsafe-inline'"),
+            styles,
+            "{kind}: {policy}"
+        );
+        assert!(!policy.contains("script-src"), "{kind}: {policy}");
+        assert!(!policy.contains("img-src"), "{kind}: {policy}");
+        assert!(
+            !head.to_lowercase().contains("content-encoding"),
+            "{kind}: {head}"
+        );
+        assert_eq!(body, file, "{kind}");
+    }
+}
+
 /// What every file of the web UI must go out with.
 pub(crate) fn assert_ui_headers(path: &str, answer: &Answer) {
     assert_eq!(answer.status, 200, "{path}");
