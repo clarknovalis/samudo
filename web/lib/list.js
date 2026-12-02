@@ -10,7 +10,7 @@ import { api, change } from "./api.js";
 import { startNew, writableCalendars } from "./appointment.js";
 import { boardConfig, boardFull, boardView, clearBoard, closeBoardMenu, renderBoardMenu, setBoardFull, toggleBoardMenu } from "./board.js";
 import { draggedTasks, forgetDrag, rowClick, rowDrag } from "./bulk.js";
-import { $, el, replace } from "./dom.js";
+import { $, el, icon, replace } from "./dom.js";
 import { openObject } from "./address.js";
 import { noteEditor } from "./noteedit.js";
 import { drawCalendar } from "./calendar.js";
@@ -97,6 +97,8 @@ const WHY = { due: tr("fällig"), planned: tr("geplant"), defer: tr("verfügbar 
 // where the heading is its folder, else project and folder path.
 let place = "none";
 
+// The slip of the note mark: a sheet with a folded corner and two lines.
+const NOTE_ICON = ["M6 3h8l5 5v13H6z", "M9.5 12.5h6M9.5 16.5h6"];
 // The first lines of a note, for the mark's hover (ADR 0053 §5).
 const noteHint = (note) => (note.length > 300 ? `${note.slice(0, 300)} …` : note);
 
@@ -507,17 +509,18 @@ function fieldSpan(part, before = false) {
   return el("span", { ...attrs, text: part.text });
 }
 
-// The title, 🚧 before it when an open task waits for it, the note mark
-// when there is a note, and the fields placed on line 2 (ADR 0130). The
+// The title, before it the note mark (a slip when there is a note, its
+// empty column when there is none) and 🚧 when an open task waits for it,
+// and the fields placed on line 2 (ADR 0130). The
 // table draws it without `status`: its columns say the rest.
 function lines(task, status = null, depth = 0) {
   const note = task.note?.trim();
   const second = status ? fieldParts(status, 2, rowLayout(), whereOf(depth)).map((part) => fieldSpan(part)) : [];
   return el("span", { class: "lines" }, [
     el("span", { class: "title" }, [
+      note ? el("span", { class: "note-mark", title: noteHint(note), role: "img", "aria-label": tr("hat Notiz") }, icon(NOTE_ICON)) : el("span", { class: "note-mark", "aria-hidden": "true" }),
       holdsUp(task.id) ? el("span", { class: "blocker-mark", title: `${tr("Hält auf:")} ${heldUpBy(task.id).map((h) => h.task.title).join(", ")}`, "aria-label": "Blocker", text: "🚧 " }) : null,
       task.title,
-      note ? el("span", { class: "note-mark", title: noteHint(note), "aria-label": tr("hat Notiz"), text: "✎" }) : null,
     ]),
     second.length ? el("span", { class: "details" }, second) : null,
   ]);

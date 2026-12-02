@@ -132,8 +132,9 @@ Notiz an Ort und Stelle.
   Datum, [Quadrant](concepts.md#eisenhower-matrix) oder gar nicht; sortieren nach eigener Reihenfolge, fällig,
   geplant, Start, Titel, angelegt, geändert, Schätzung oder Priorität, mit
   einem zweiten Schlüssel; bleibt je Ansicht in diesem Browser.
-- Jede Zeile zeigt die Priorität als Balken, den Titel, ein Zeichen für
-  eine Notiz, die Markierung und 🚧 für einen Blocker. **Zeile …**
+- Jede Zeile zeigt die Priorität als Balken, vor dem Titel einen gelben
+  Zettel, wenn die Aufgabe eine Notiz hat, den Titel, die Markierung und
+  🚧 für einen Blocker. **Zeile …**
   bestimmt den Rest, in diesem Browser für alle Listen. Es zeigt Zeile 1
   mit dem Titel, Zeile 2 und „Aus“ als Reihen von Feldern (Fällig,
   Zustand, Tags, Ort, Grund, Start, Geplant, Schätzung, Wiederholung,

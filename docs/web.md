@@ -122,7 +122,8 @@ the note in place.
   priority, date, [quadrant](concepts.md#eisenhower-matrix) or nothing; sort by own order, due, planned, defer,
   title, created, modified, estimate or priority, with a second key; kept
   per view in this browser.
-- Each row shows the priority as a bar, the title, a note mark, a flag
+- Each row shows the priority as a bar, a yellow slip before the title
+  when the task has a note, the title, a flag
   and 🚧 for a blocker. **Row …** decides the rest, in this browser for
   every list. It shows line 1 with the title, line 2 and "Off" as rows
   of fields (due, state, tags, place, reason, defer, planned, estimate,
