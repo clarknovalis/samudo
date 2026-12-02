@@ -10,16 +10,17 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+use crate::api::{Id, Project, Task};
 use jiff::tz::TimeZone;
-use samu_api::{Id, Project, Task};
 
-use crate::export_org::{Hanging, author_kind, one_line};
+use crate::api::Attachment;
+use crate::export_org::{Hanging, author_kind, beside, md_target, one_line};
 
 /// The tasks in outline order: each one right after its parent when that
 /// is in the list, the rest at the top; siblings keep the order given.
 /// The server orders `GET /available` flat (overdue first, then by
 /// project and position), where a child may come before its parent.
-pub(crate) fn outline<'a>(tasks: &[&'a Task]) -> Vec<&'a Task> {
+pub fn outline<'a>(tasks: &[&'a Task]) -> Vec<&'a Task> {
     let ids: std::collections::HashSet<Id> = tasks.iter().map(|t| t.id).collect();
     let mut children: HashMap<Id, Vec<&'a Task>> = HashMap::new();
     let mut roots = Vec::new();
@@ -42,7 +43,7 @@ pub(crate) fn outline<'a>(tasks: &[&'a Task]) -> Vec<&'a Task> {
 
 /// How deep each task stands: one below its parent when that is in the
 /// list before it, else at the top.
-pub(crate) fn depths(tasks: &[&Task]) -> Vec<usize> {
+pub fn depths(tasks: &[&Task]) -> Vec<usize> {
     let mut seen: HashMap<Id, usize> = HashMap::new();
     tasks
         .iter()
@@ -56,7 +57,7 @@ pub(crate) fn depths(tasks: &[&Task]) -> Vec<usize> {
 
 /// `- [ ] Title`, `- [x]` for a completed or dropped task, two spaces
 /// deeper below a parent in the list.
-pub(crate) fn markdown(tasks: &[&Task]) -> String {
+pub fn markdown(tasks: &[&Task]) -> String {
     let mut out = String::new();
     for (task, depth) in tasks.iter().zip(depths(tasks)) {
         let closed = task.completed_at.is_some() || task.dropped_at.is_some();
@@ -76,7 +77,7 @@ pub(crate) fn markdown(tasks: &[&Task]) -> String {
 /// below its line, indented to stay in its item. With a project, its
 /// title as a heading first, then its note and comments. Stamps in
 /// `zone`. For people to read; its look may change (ADR 0145).
-pub(crate) fn markdown_full(
+pub fn markdown_full(
     tasks: &[&Task],
     hanging: &Hanging<'_>,
     zone: &TimeZone,
@@ -138,8 +139,21 @@ fn details(
             }
         }
     };
+    let named = |a: &Attachment| match hanging.files.get(&a.id) {
+        Some(name) if a.media_type.starts_with("image/") => {
+            format!("![{name}]({})", md_target(name))
+        }
+        Some(name) => format!("[{name}]({}) ({})", md_target(name), a.media_type),
+        None => format!("{} ({})", one_line(&a.name), a.media_type),
+    };
     if let Some(note) = note.map(str::trim_end).filter(|n| !n.trim().is_empty()) {
-        part(out, note.lines().map(str::to_owned).collect());
+        part(
+            out,
+            beside(note, &hanging.files)
+                .lines()
+                .map(str::to_owned)
+                .collect(),
+        );
     }
     for comment in hanging.comments.get(&owner).into_iter().flatten() {
         let by = comment
@@ -151,7 +165,8 @@ fn details(
             .created
             .to_zoned(zone.clone())
             .strftime("%Y-%m-%d %H:%M");
-        let mut lines = comment.body.trim_end().lines();
+        let text = beside(comment.body.trim_end(), &hanging.files);
+        let mut lines = text.lines();
         let mut quoted = vec![format!(
             "> **{stamp}{by}:** {}",
             lines.next().unwrap_or_default()
@@ -165,11 +180,7 @@ fn details(
         }));
         for a in hanging.attachments.get(&comment.id).into_iter().flatten() {
             quoted.push(">".into());
-            quoted.push(format!(
-                "> Attachment: {} ({})",
-                one_line(&a.name),
-                a.media_type
-            ));
+            quoted.push(format!("> Attachment: {}", named(a)));
         }
         part(out, quoted);
     }
@@ -178,7 +189,7 @@ fn details(
         .get(&owner)
         .into_iter()
         .flatten()
-        .map(|a| format!("Attachment: {} ({})", one_line(&a.name), a.media_type))
+        .map(|a| format!("Attachment: {}", named(a)))
         .collect();
     if !files.is_empty() {
         // One per line: a hard break, two spaces, between them.
@@ -206,11 +217,8 @@ mod tests {
 
     use std::collections::HashMap;
 
+    use crate::api::{Tag, Task};
     use jiff::tz::TimeZone;
-    use samu_api::{Tag, Task};
-    use serde::Deserialize;
-
-    #[derive(Deserialize)]
     struct Cases {
         zone: String,
         tags: Vec<Tag>,
@@ -218,8 +226,14 @@ mod tests {
     }
 
     fn cases() -> Cases {
-        serde_json::from_str(include_str!("../../../testdata/export/tasks.json"))
-            .expect("testdata/export/tasks.json is well formed")
+        let mut all: serde_json::Value =
+            serde_json::from_str(include_str!("../../../testdata/export/tasks.json"))
+                .expect("testdata/export/tasks.json is well formed");
+        Cases {
+            zone: all["zone"].as_str().expect("a zone").to_owned(),
+            tags: serde_json::from_value(all["tags"].take()).expect("tags"),
+            tasks: serde_json::from_value(all["tasks"].take()).expect("tasks"),
+        }
     }
 
     #[test]
@@ -237,7 +251,7 @@ mod tests {
     fn org_matches_the_shared_cases() {
         let cases = cases();
         let tasks: Vec<&Task> = cases.tasks.iter().collect();
-        let tags: HashMap<samu_api::Id, Tag> =
+        let tags: HashMap<crate::api::Id, Tag> =
             cases.tags.iter().map(|t| (t.id, t.clone())).collect();
         let zone = TimeZone::get(&cases.zone).expect("a known zone");
         assert_eq!(
@@ -248,7 +262,7 @@ mod tests {
 
     /// A comment by an agent on the first task, with an attachment, and
     /// one on the comment; synthetic.
-    fn hung() -> Vec<samu_api::AnyObject> {
+    fn hung() -> Vec<crate::api::AnyObject> {
         serde_json::from_value(serde_json::json!([
             {"kind": "comment", "object": {"id": "01900000-0000-7000-8000-0000000000c1",
                 "created": "2026-03-01T12:05:00Z", "modified": "2026-03-01T12:05:00Z",
@@ -298,11 +312,78 @@ mod tests {
         );
     }
 
+    /// With the files beside the text (ADR 0153 §4): each attachment is a
+    /// relative link, a picture is shown, and a picture the note names by
+    /// `samu:<id>` points at its file.
+    #[test]
+    fn full_forms_link_the_files_beside_them() {
+        let mut cases = cases();
+        cases.tasks[0].note = Some(
+            "Seen: ![](samu:01900000-0000-7000-8000-0000000000a3) and \
+             [[samu:01900000-0000-7000-8000-0000000000a3]]"
+                .into(),
+        );
+        let tasks: Vec<&Task> = cases.tasks.iter().collect();
+        let tags: HashMap<crate::api::Id, Tag> =
+            cases.tags.iter().map(|t| (t.id, t.clone())).collect();
+        let mut objects = hung();
+        objects.extend(
+            serde_json::from_value::<Vec<crate::api::AnyObject>>(serde_json::json!([
+                {"kind": "attachment", "object": {"id": "01900000-0000-7000-8000-0000000000a3",
+                    "created": "2026-03-01T12:08:00Z", "modified": "2026-03-01T12:08:00Z",
+                    "owner": "01900000-0000-7000-8000-00000000000a", "blob": "d".repeat(64),
+                    "name": "white board.png", "media_type": "image/png", "size": 3}}
+            ]))
+            .unwrap(),
+        );
+        let files = |hanging: &mut crate::export_org::Hanging<'_>| {
+            for (id, name) in [
+                ("01900000-0000-7000-8000-0000000000a1", "mail.txt"),
+                ("01900000-0000-7000-8000-0000000000a2", "ticket.pdf"),
+                ("01900000-0000-7000-8000-0000000000a3", "white board.png"),
+            ] {
+                hanging.files.insert(id.parse().unwrap(), name.into());
+            }
+        };
+        let zone = TimeZone::get(&cases.zone).unwrap();
+        let mut hanging = crate::export_org::Hanging::of(&objects);
+        files(&mut hanging);
+        let md = super::markdown_full(&tasks, &hanging, &zone, None);
+        assert!(
+            md.contains("Seen: ![](<white board.png>) and [[file:white board.png]]"),
+            "{md}"
+        );
+        assert!(
+            md.contains("> Attachment: [mail.txt](mail.txt) (text/plain)"),
+            "{md}"
+        );
+        assert!(
+            md.contains("Attachment: ![white board.png](<white board.png>)\n"),
+            "{md}"
+        );
+        assert!(
+            md.contains("Attachment: [ticket.pdf](ticket.pdf) (application/pdf)"),
+            "{md}"
+        );
+        let mut hanging = crate::export_org::Hanging::of(&objects);
+        files(&mut hanging);
+        let org = crate::export_org::task_list_full(&tasks, &tags, zone, hanging, None);
+        assert!(org.contains("and [[file:white board.png]]\n"), "{org}");
+        assert!(
+            org.contains("  - [[file:mail.txt][mail.txt]] (text/plain)\n"),
+            "{org}"
+        );
+        assert!(
+            org.contains("- [[file:white board.png][white board.png]] (image/png)\n"),
+            "{org}"
+        );
+    }
+
     #[test]
     fn org_full_hangs_comments_without_links() {
         let cases = cases();
         let tasks: Vec<&Task> = cases.tasks.iter().collect();
-        let tags: HashMap<samu_api::Id, Tag> =
+        let tags: HashMap<crate::api::Id, Tag> =
             cases.tags.iter().map(|t| (t.id, t.clone())).collect();
         let objects = hung();
         let hanging = crate::export_org::Hanging::of(&objects);
@@ -343,7 +424,7 @@ mod tests {
         let t = &cases.tasks;
         // As the server may give them: the grandchild first, the parent last.
         let flat: Vec<&Task> = vec![&t[2], &t[3], &t[1], &t[0]];
-        let ordered: Vec<samu_api::Id> = super::outline(&flat).iter().map(|t| t.id).collect();
+        let ordered: Vec<crate::api::Id> = super::outline(&flat).iter().map(|t| t.id).collect();
         assert_eq!(ordered, vec![t[3].id, t[0].id, t[1].id, t[2].id]);
         assert_eq!(super::depths(&super::outline(&flat)), vec![0, 0, 1, 2]);
     }

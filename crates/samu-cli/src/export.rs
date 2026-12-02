@@ -15,7 +15,7 @@ use anyhow::{Context, Result, bail};
 use samu_api::{EXPORT_BLOBS, Export};
 use sha2::{Digest, Sha256};
 
-use crate::export_org;
+use samu_core::export_org;
 
 /// The Org file beside the JSON.
 pub(crate) const ORG_FILE: &str = "samu.org";

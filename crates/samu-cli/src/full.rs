@@ -18,12 +18,11 @@ use samu_api::{
 use serde_json::{Value, json};
 
 use crate::client::Client;
-use crate::export_org::{self, Hanging};
 use crate::output::{Format, emit};
-use crate::{
-    Names, checklist, comments, habits, list_text, object_record, props, remind, status_record,
-};
+use crate::{Names, checklist, comments, habits, object_record, props, remind, status_record};
 use samu_client::Error as Failure;
+use samu_core::export_org::{self, Hanging};
+use samu_core::list_text;
 
 /// The tasks below a task, or in a project, in the order of `statuses`:
 /// the open ones, with `all` the completed and dropped ones too.

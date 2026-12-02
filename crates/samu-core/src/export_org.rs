@@ -10,12 +10,12 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
-use jiff::Timestamp;
-use jiff::tz::TimeZone;
-use samu_api::{
+use crate::api::{
     AnyObject, Attachment, Comment, EXPORT_BLOBS, Export, Folder, FolderStatus, Id, Priority,
     Project, ProjectKind, ProjectStatus, RepeatMode, Schedule, Tag, Task, When,
 };
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 
 /// What the outline needs, by id.
 struct Index<'a> {
@@ -29,18 +29,48 @@ struct Index<'a> {
     /// Attachments as links into the export's `files/`; elsewhere there
     /// is no such folder, and they are named only.
     links: bool,
+    /// The attachments whose file lies beside the text, with its name
+    /// there (ADR 0153 §4): each is a relative link.
+    files: HashMap<Id, String>,
 }
 
 /// The comments and attachments of a set of objects, by owner, oldest
 /// first: what the full text forms hang below a task or project.
 #[derive(Default)]
-pub(crate) struct Hanging<'a> {
-    pub(crate) comments: HashMap<Id, Vec<&'a Comment>>,
-    pub(crate) attachments: HashMap<Id, Vec<&'a Attachment>>,
+pub struct Hanging<'a> {
+    pub comments: HashMap<Id, Vec<&'a Comment>>,
+    pub attachments: HashMap<Id, Vec<&'a Attachment>>,
+    /// The attachments whose file lies beside the text, with its name
+    /// there (ADR 0153 §4, §5); empty where the text goes out alone.
+    pub files: HashMap<Id, String>,
+}
+
+/// A note or comment with its pictures (`samu:<id>` of an attachment,
+/// ADR 0150 §9) pointing at the file beside the text instead.
+pub fn beside(text: &str, files: &HashMap<Id, String>) -> String {
+    let mut text = text.to_owned();
+    for (id, name) in files {
+        if text.contains(&id.to_string()) {
+            text = text
+                .replace(&format!("](samu:{id})"), &format!("]({})", md_target(name)))
+                .replace(&format!("[[samu:{id}]"), &format!("[[file:{name}]"));
+        }
+    }
+    text
+}
+
+/// A Markdown link target: in angle brackets when it has a space or a
+/// parenthesis.
+pub fn md_target(name: &str) -> String {
+    if name.contains([' ', '(', ')']) {
+        format!("<{name}>")
+    } else {
+        name.to_owned()
+    }
 }
 
 impl<'a> Hanging<'a> {
-    pub(crate) fn of(objects: impl IntoIterator<Item = &'a AnyObject>) -> Self {
+    pub fn of(objects: impl IntoIterator<Item = &'a AnyObject>) -> Self {
         let mut hanging = Self::default();
         for object in objects {
             match object {
@@ -74,6 +104,7 @@ impl<'a> Index<'a> {
             comments: hanging.comments,
             attachments: hanging.attachments,
             links: true,
+            files: HashMap::new(),
         };
         for exported in &export.objects {
             match &exported.object {
@@ -98,8 +129,8 @@ impl<'a> Index<'a> {
         format!("[{}]", local.strftime("%Y-%m-%d %a %H:%M"))
     }
 
-    fn tag_names(&self, tags: &[samu_api::Tagging]) -> Vec<String> {
-        let mut tags: Vec<&samu_api::Tagging> = tags.iter().collect();
+    fn tag_names(&self, tags: &[crate::api::Tagging]) -> Vec<String> {
+        let mut tags: Vec<&crate::api::Tagging> = tags.iter().collect();
         tags.sort_by_key(|t| (t.position, t.tag));
         tags.iter()
             .filter_map(|t| self.tags.get(&t.tag))
@@ -124,7 +155,7 @@ fn org_tag(title: &str) -> String {
 }
 
 /// A heading title on one line.
-pub(crate) fn one_line(text: &str) -> String {
+pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -247,7 +278,8 @@ fn hanging(out: &mut String, index: &Index<'_>, owner: Id) {
                 .as_ref()
                 .map(|a| format!(" {} ({})", a.device, author_kind(a.kind)))
                 .unwrap_or_default();
-            let mut lines = c.body.lines();
+            let text = beside(&c.body, &index.files);
+            let mut lines = text.lines();
             let _ = writeln!(
                 out,
                 "- {}{by}: {}",
@@ -274,6 +306,8 @@ fn hanging_files(out: &mut String, index: &Index<'_>, owner: Id, indent: &str) {
                     one_line(&a.name),
                     a.media_type
                 );
+            } else if let Some(name) = index.files.get(&a.id) {
+                let _ = writeln!(out, "{indent}- [[file:{name}][{name}]] ({})", a.media_type);
             } else {
                 let _ = writeln!(out, "{indent}- {} ({})", one_line(&a.name), a.media_type);
             }
@@ -281,9 +315,9 @@ fn hanging_files(out: &mut String, index: &Index<'_>, owner: Id, indent: &str) {
     }
 }
 
-pub(crate) fn author_kind(kind: samu_api::AuthorKind) -> &'static str {
+pub fn author_kind(kind: crate::api::AuthorKind) -> &'static str {
     match kind {
-        samu_api::AuthorKind::Agent => "agent",
+        crate::api::AuthorKind::Agent => "agent",
         _ => "human",
     }
 }
@@ -337,7 +371,7 @@ fn write_task_alone(out: &mut String, index: &Index<'_>, task: &Task, level: usi
     }
     drawer(out, &props);
     if let Some(note) = &task.note {
-        body(out, note);
+        body(out, &beside(note, &index.files));
     }
 }
 
@@ -345,7 +379,7 @@ fn write_task_alone(out: &mut String, index: &Index<'_>, task: &Task, level: usi
 /// `samu list --format org`: one per task in the order given, a level
 /// deeper below a parent in the list, written as the export writes a
 /// task but without its comments and attachments. Stamps in `zone`.
-pub(crate) fn task_list(tasks: &[&Task], tags: &HashMap<Id, Tag>, zone: TimeZone) -> String {
+pub fn task_list(tasks: &[&Task], tags: &HashMap<Id, Tag>, zone: TimeZone) -> String {
     let index = Index {
         zone,
         folders: Vec::new(),
@@ -355,6 +389,7 @@ pub(crate) fn task_list(tasks: &[&Task], tags: &HashMap<Id, Tag>, zone: TimeZone
         comments: HashMap::new(),
         attachments: HashMap::new(),
         links: false,
+        files: HashMap::new(),
     };
     let mut out = String::new();
     for (task, depth) in tasks.iter().zip(crate::list_text::depths(tasks)) {
@@ -367,7 +402,7 @@ pub(crate) fn task_list(tasks: &[&Task], tags: &HashMap<Id, Tag>, zone: TimeZone
 /// [`task_list`], with each task's comments and attachments below its
 /// note. With a project, its heading comes first and the tasks one level
 /// below it.
-pub(crate) fn task_list_full(
+pub fn task_list_full(
     tasks: &[&Task],
     tags: &HashMap<Id, Tag>,
     zone: TimeZone,
@@ -383,6 +418,7 @@ pub(crate) fn task_list_full(
         comments: below.comments,
         attachments: below.attachments,
         links: false,
+        files: below.files,
     };
     let mut out = String::new();
     let top = match project {
@@ -450,7 +486,7 @@ fn write_project_alone(out: &mut String, index: &Index<'_>, project: &Project, l
     }
     drawer(out, &props);
     if let Some(note) = &project.note {
-        body(out, note);
+        body(out, &beside(note, &index.files));
     }
     hanging(out, index, project.id);
 }
@@ -480,7 +516,7 @@ fn write_folder(out: &mut String, index: &Index<'_>, folder: &Folder, level: usi
 }
 
 /// The whole export as one Org file.
-pub(crate) fn render(export: &Export) -> String {
+pub fn render(export: &Export) -> String {
     let index = Index::new(export);
     let mut out = String::new();
     let _ = writeln!(out, "#+TITLE: samudo – {}", export.manifest.account);

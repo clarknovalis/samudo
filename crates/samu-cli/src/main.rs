@@ -21,13 +21,11 @@ mod comments;
 mod complete;
 mod config;
 mod export;
-mod export_org;
 mod forecast;
 mod full;
 mod grant;
 mod habits;
 mod import;
-mod list_text;
 mod org;
 mod output;
 mod perspectives;
@@ -61,6 +59,7 @@ use crate::client::Client;
 use crate::config::Config;
 use crate::output::{Format, emit};
 use samu_client::Error as Failure;
+use samu_core::{export_org, list_text};
 
 /// The exit codes (ADR 0019 §7).
 pub mod exit {
