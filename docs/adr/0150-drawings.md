@@ -119,7 +119,7 @@ server because of them.
     the server's `draw_editor` in its own `/session` and builds its
     policy from it; while it has not heard from the server, there is no
     drawing.
-14. **Two editors, a sketch and a diagram, one button (proposal).**
+14. **Two editors, a sketch and a diagram, one button.**
     Asked for on 02.12.2026, after catastr's study of draw.io in embed mode
     (catastr `specs/studien/2026-12-02-drawio-embed.org`; the same
     change there is catastr ADR 0117 §9): draw.io beside Excalidraw,
@@ -189,3 +189,8 @@ server because of them.
   comment. §10 said the app shows a drawing from the second stage on;
   it shows none so far, as an attachment or in a text, because nothing
   in it reads SVG.
+- 2026-12-02: §14 is accepted: draw.io beside Excalidraw, a diagram
+  `.drawio.svg` beside the sketch, `SAMU_DIAGRAM_EDITOR` beside
+  `SAMU_DRAW_EDITOR`, the user's choice in the browser, one button with a
+  dialog when both are on offer. Before, there was one editor and one
+  kind of drawing.
