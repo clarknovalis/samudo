@@ -31,6 +31,7 @@ import { openSettings } from "./settings.js";
 import { matcher } from "./query.js";
 import { byId, isOpen, onlyIn, searching, shown, state, toggleFold, update } from "./state.js";
 import { addDays, dayOf, today } from "./words.js";
+import { canHandOver, handOver } from "./handover.js";
 import { tr } from "./i18n.js";
 import { SIDES, layout, setSide } from "./windows.js";
 import {
@@ -443,6 +444,8 @@ function placeMenu(id, kind) {
             : []),
           menuItem(tr("Verschieben nach …"), () => openPlacePalette(id, kind)),
           menuItem(tr("Umbenennen"), () => startDraft({ mode: "rename", id, kind })),
+          // ADR 0153 §8: a project with its open tasks, as one note.
+          ...(kind === "project" && canHandOver() ? [menuItem(tr("Als Notiz übergeben"), () => handOver(id))] : []),
           menuItem(tr("In den Einstellungen"), () => {
             openSettings(null, "places");
             update({ settings: { ...state.settings, place: id } });

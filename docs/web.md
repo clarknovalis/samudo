@@ -304,6 +304,13 @@ view and the day. The bar above a selection offers both under
 
 The order is the order shown. "Copy link" sits in "Copy" as well.
 
+With a [note service](handover.md) set, the context menu of a task and
+the menu of a project in the sidebar have "Hand over as a note": the
+task with the open tasks below it, or the project with its open tasks,
+goes there as one note with its comments and the attachments' files.
+The task stays; a reference the service answers is hung on it as a
+link.
+
 ### Status line
 
 Account and device, the running clock with its task and time (click stops
@@ -416,6 +423,9 @@ stays as text and unchanged until you replace it.
   [Copying and exporting](#copying-and-exporting), or "Everything": the
   whole account as JSON, without the files of attachments
   (`samu export` makes the full backup).
+  Below it, the **note service**: the address notes are
+  [handed over](handover.md) to, Org or Markdown, and its token, which
+  is never shown again.
 - **"Account"**: "Get demo data" fetches the demo content into the
   account (all of it into an empty one, else under a folder and a tag
   "Demo"), and a registered account deletes itself there with its

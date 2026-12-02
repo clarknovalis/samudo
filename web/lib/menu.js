@@ -30,6 +30,7 @@ import { $, el, replace } from "./dom.js";
 import { copyEntries } from "./export.js";
 import { enterState, setDone, statesOf, toggleFlag, toggleSequential } from "./detail.js";
 import { habitMenu } from "./habits.js";
+import { canHandOver, handOver } from "./handover.js";
 import { ownOrder } from "./list.js";
 import { indent, openBlockPalette, openPalette, outdent, siblingAbove } from "./palette.js";
 import { shiftTarget, shiftTask } from "./reorder.js";
@@ -169,6 +170,7 @@ function single(status) {
       : null,
     "-",
     ...copyEntries([status], [{ label: tr("Link kopieren"), key: k("copy-link"), run: () => copyLink(task.id) }]),
+    canHandOver() ? { label: tr("Als Notiz übergeben"), run: () => handOver(task.id) } : null,
     "-",
     { label: tr("Löschen …"), key: k("delete"), danger: true, run: () => askDelete([task.id]) },
   ];

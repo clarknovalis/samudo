@@ -25,6 +25,7 @@ import { sidebarPane } from "./sidebarpane.js";
 import { templatesPane } from "./templates.js";
 import { keysPane } from "./keycapture.js";
 import { exportPane } from "./export.js";
+import { handoverPane } from "./handover.js";
 import { accountPane } from "./register.js";
 import { forgetLogbook, logbookPane } from "./logbook.js";
 import { alarmChoice, permission, setAlarmChoice } from "./alarms.js";
@@ -621,7 +622,7 @@ export function renderSettings() {
               : section === "keys"
                 ? keysPane()
                 : section === "export"
-                ? exportPane()
+                ? el("div", {}, [exportPane(), handoverPane()])
                 : section === "account"
                   ? accountPane()
                   : section === "logbook"

@@ -260,6 +260,14 @@ export const api = {
   // text comes later, with the changes.
   transcribe: (id) => post(`/attachments/${encodeURIComponent(id)}/transcribe`, {}),
   blobUrl: (hash) => `/blobs/${encodeURIComponent(hash)}`,
+  // Hands a task or project over as a note (ADR 0153 §8); the server
+  // sends it to the account's note service.
+  handOver: (id, all) => post(`/objects/${encodeURIComponent(id)}/handover`, all ? { all: true } : {}),
+  // The account's note service (ADR 0153 §7); its token is never answered.
+  handoverService: () => get("/handover"),
+  setHandoverService: (body) =>
+    request("/handover", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  removeHandoverService: () => request("/handover", { method: "DELETE" }),
   // Deletes with what hangs on it (ADR 0036); with `preview`, the counts.
   async deleteObject(id, body) {
     const undo = body.preview ? null : drawing([{ op: "delete", object: id, below: true }]);

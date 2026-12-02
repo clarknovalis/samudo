@@ -171,6 +171,16 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/handover.js",
+        include_str!("../../../web/lib/handover.js"),
+        JS,
+    ),
+    (
+        "lib/handovertext.js",
+        include_str!("../../../web/lib/handovertext.js"),
+        JS,
+    ),
+    (
         "lib/checklist.js",
         include_str!("../../../web/lib/checklist.js"),
         JS,
