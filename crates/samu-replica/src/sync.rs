@@ -76,6 +76,7 @@ pub fn remember_session(cache: &Cache, session: &SessionInfo) -> Result<(), Erro
     )?;
     cache.set_meta("transcribe", session.transcribe.then_some("1"))?;
     cache.set_meta("draw_editor", session.draw_editor.as_deref())?;
+    cache.set_meta("diagram_editor", session.diagram_editor.as_deref())?;
     Ok(())
 }
 
@@ -83,6 +84,12 @@ pub fn remember_session(cache: &Cache, session: &SessionInfo) -> Result<(), Erro
 /// the last sync.
 pub fn draw_editor(cache: &Cache) -> Result<Option<String>, Error> {
     Ok(cache.meta("draw_editor")?)
+}
+
+/// The page diagrams are made with (ADR 0150 §14), as the server said at
+/// the last sync.
+pub fn diagram_editor(cache: &Cache) -> Result<Option<String>, Error> {
+    Ok(cache.meta("diagram_editor")?)
 }
 
 /// Whether the server has a transcript service (ADR 0140 §3), as it said

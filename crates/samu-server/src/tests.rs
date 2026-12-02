@@ -2792,6 +2792,96 @@ async fn a_drawing_editor_is_named_and_framed_only_when_set() {
     );
 }
 
+/// ADR 0150 §14: the session names the diagram editor beside the one for
+/// sketches, and the UI may frame each origin named, once.
+#[tokio::test]
+async fn a_diagram_editor_is_named_and_framed_beside_the_sketch_editor() {
+    let editor = |address| Some(crate::web::DrawEditor::new(address).unwrap());
+    let frames = |policy: &str| {
+        policy
+            .split("; ")
+            .find_map(|p| p.strip_prefix("frame-src "))
+            .map(str::to_string)
+    };
+
+    // Two origins.
+    let (address, _dir) = start_with(true, |s| {
+        s.with_draw_editor(editor("https://draw.example/"))
+            .with_diagram_editor(editor("https://Diagram.Example:8443/drawio/"))
+    })
+    .await;
+    let token = sign_in(address).await;
+    let session = call(address, "GET", "/session", Some(&token), None).await;
+    assert_eq!(
+        session.json()["draw_editor"],
+        "https://draw.example/",
+        "{}",
+        session.body
+    );
+    assert_eq!(
+        session.json()["diagram_editor"],
+        "https://Diagram.Example:8443/drawio/",
+        "{}",
+        session.body
+    );
+    let page = call(address, "GET", "/", None, None).await;
+    assert_ui_headers("/", &page);
+    assert_eq!(
+        frames(&policy_of(&page)).as_deref(),
+        Some("https://draw.example https://diagram.example:8443"),
+        "{}",
+        page.headers
+    );
+
+    // Both pages at one origin: named once.
+    let (address, _dir) = start_with(true, |s| {
+        s.with_draw_editor(editor("https://draw.example/"))
+            .with_diagram_editor(editor("https://draw.example/drawio/"))
+    })
+    .await;
+    let page = call(address, "GET", "/", None, None).await;
+    assert_eq!(
+        frames(&policy_of(&page)).as_deref(),
+        Some("https://draw.example"),
+        "{}",
+        page.headers
+    );
+
+    // Only diagrams: no sketch editor is named, the frame is allowed.
+    let (address, _dir) = start_with(true, |s| {
+        s.with_diagram_editor(editor("https://draw.example/drawio/"))
+    })
+    .await;
+    let token = sign_in(address).await;
+    let session = call(address, "GET", "/session", Some(&token), None).await;
+    assert!(
+        session.json().get("draw_editor").is_none(),
+        "{}",
+        session.body
+    );
+    assert_eq!(
+        session.json()["diagram_editor"],
+        "https://draw.example/drawio/"
+    );
+    let page = call(address, "GET", "/", None, None).await;
+    assert_eq!(
+        frames(&policy_of(&page)).as_deref(),
+        Some("https://draw.example"),
+        "{}",
+        page.headers
+    );
+}
+
+/// ADR 0150 §14: a bad address is refused under the name of its setting.
+#[test]
+fn a_bad_diagram_editor_is_named_by_its_setting() {
+    let refused = crate::web::DrawEditor::named("SAMU_DIAGRAM_EDITOR", "draw.example")
+        .unwrap_err()
+        .to_string();
+    assert!(refused.starts_with("SAMU_DIAGRAM_EDITOR "), "{refused}");
+    assert!(crate::web::DrawEditor::named("SAMU_DIAGRAM_EDITOR", "https://d.example/x").is_ok());
+}
+
 /// ADR 0150 §1: the address is http or https with a host, and nothing in
 /// it can add to the policy.
 #[test]

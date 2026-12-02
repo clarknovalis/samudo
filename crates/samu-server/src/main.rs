@@ -135,14 +135,27 @@ struct Services {
     /// speaks its protocol. Without it there is no drawing.
     #[arg(long = "draw-editor", env = "SAMU_DRAW_EDITOR")]
     draw_editor: Option<String>,
+    /// The address of a page that diagrams are made with, beside the one
+    /// for sketches (ADR 0150 §14): the draw.io page of a `drawframe` or
+    /// anything that speaks its protocol. Without it there is no diagram.
+    #[arg(long = "diagram-editor", env = "SAMU_DIAGRAM_EDITOR")]
+    diagram_editor: Option<String>,
 }
 
 impl Services {
     fn draw_editor(&self) -> Result<Option<web::DrawEditor>> {
-        self.draw_editor
-            .as_deref()
+        Self::editor("SAMU_DRAW_EDITOR", self.draw_editor.as_deref())
+    }
+
+    fn diagram_editor(&self) -> Result<Option<web::DrawEditor>> {
+        Self::editor("SAMU_DIAGRAM_EDITOR", self.diagram_editor.as_deref())
+    }
+
+    /// An empty setting is none; a bad one stops the server (§1).
+    fn editor(setting: &str, address: Option<&str>) -> Result<Option<web::DrawEditor>> {
+        address
             .filter(|a| !a.trim().is_empty())
-            .map(web::DrawEditor::new)
+            .map(|a| web::DrawEditor::named(setting, a))
             .transpose()
     }
 }
@@ -467,6 +480,7 @@ async fn serve(
             .with_trust_proxy(trust_proxy)
             .with_transcriber(services.transcribe.service()?)
             .with_draw_editor(services.draw_editor()?)
+            .with_diagram_editor(services.diagram_editor()?)
             .with_blob_limits(limits.blobs())
             .with_calendar_hosts(limits.calendar_hosts())?
             .with_unbraked(&limits.brake_exempt)

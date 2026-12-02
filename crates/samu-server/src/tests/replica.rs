@@ -257,6 +257,9 @@ async fn the_replica_follows_the_servers_drawing_editor() {
         s.with_draw_editor(Some(
             crate::web::DrawEditor::new("https://draw.example/").unwrap(),
         ))
+        .with_diagram_editor(Some(
+            crate::web::DrawEditor::new("https://diagram.example/drawio/").unwrap(),
+        ))
     })
     .await;
     let dir = TempDir::new();
@@ -278,12 +281,19 @@ async fn the_replica_follows_the_servers_drawing_editor() {
         "{}",
         session.body
     );
+    // §14: the diagram editor too.
+    assert_eq!(
+        session.json()["diagram_editor"],
+        "https://diagram.example/drawio/",
+        "{}",
+        session.body
+    );
     let page = call(address, "GET", "/", None, None).await;
     super::assert_ui_headers("/", &page);
     assert!(
         super::policy_of(&page)
             .split("; ")
-            .any(|p| p == "frame-src https://draw.example"),
+            .any(|p| p == "frame-src https://draw.example https://diagram.example"),
         "{}",
         page.headers
     );
@@ -300,6 +310,11 @@ async fn the_replica_follows_the_servers_drawing_editor() {
     let session = call(address, "GET", "/session", Some(&token), None).await;
     assert!(
         session.json().get("draw_editor").is_none(),
+        "{}",
+        session.body
+    );
+    assert!(
+        session.json().get("diagram_editor").is_none(),
         "{}",
         session.body
     );

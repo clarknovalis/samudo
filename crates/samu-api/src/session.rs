@@ -90,6 +90,11 @@ pub struct SessionInfo {
     /// with (ADR 0150 §2); a client offers drawing only with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draw_editor: Option<String>,
+    /// Since samu-api 0.1.73: the address of the page diagrams are made
+    /// with (ADR 0150 §14), beside `draw_editor`, which is the one for
+    /// sketches; a client offers each kind only with its page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagram_editor: Option<String>,
 }
 
 /// One session of the account in `GET /sessions` (ADR 0095 §7), without

@@ -6246,6 +6246,25 @@ fn attach_replace_gives_a_drawing_a_new_file() {
     assert_eq!(all.as_array().unwrap().len(), 2, "{all}");
 }
 
+/// ADR 0150 §14: `samu session` names both editors of the server.
+#[test]
+fn session_names_the_editors_for_sketches_and_diagrams() {
+    let server = Server::start_with_env(
+        true,
+        &[
+            ("SAMU_DRAW_EDITOR", "https://draw.example/"),
+            ("SAMU_DIAGRAM_EDITOR", "https://draw.example/drawio/"),
+        ],
+    );
+    assert_eq!(
+        code(&server.samu(&["login", "--password-stdin"], Some(PASSWORD))),
+        0
+    );
+    let session = json_out(&server.samu(&["session", "--format", "json"], None));
+    assert_eq!(session[0]["draw_editor"], "https://draw.example/");
+    assert_eq!(session[0]["diagram_editor"], "https://draw.example/drawio/");
+}
+
 /// ADR 0150 §14: a diagram is replaced as a sketch is.
 #[test]
 fn attach_replace_gives_a_diagram_a_new_file() {

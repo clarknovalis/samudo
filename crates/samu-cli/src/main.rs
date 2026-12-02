@@ -898,6 +898,8 @@ fn session_record(session: &SessionInfo) -> Value {
         // The page drawings are made with, if the server has one
         // (ADR 0150 §2).
         "draw_editor": session.draw_editor,
+        // The page for diagrams beside it (ADR 0150 §14).
+        "diagram_editor": session.diagram_editor,
         // Only from the replica on a computer (ADR 0066 §6).
         "replica": session.replica.as_ref().map(|r| r.upstream.clone()),
         "online": session.replica.as_ref().map(|r| r.online),

@@ -723,6 +723,10 @@ fn session_info(replica: &Replica, account: &str, device: &str) -> Result<Sessio
     let (settings, known) = samu_replica::settings(&*replica.cache()?).map_err(replica_error)?;
     // What the server said at the last sync (ADR 0140 §3).
     let transcribe = samu_replica::transcribes(&*replica.cache()?).map_err(replica_error)?;
+    // The server's editors, as it said at the last sync (ADR 0150 §13,
+    // §14). Each read takes the cache for itself.
+    let draw_editor = samu_replica::draw_editor(&*replica.cache()?).map_err(replica_error)?;
+    let diagram_editor = samu_replica::diagram_editor(&*replica.cache()?).map_err(replica_error)?;
     let expires = Timestamp::now()
         .checked_add(SignedDuration::from_hours(LOCAL_SESSION_DAYS * 24))
         .unwrap_or(Timestamp::MAX);
@@ -741,8 +745,8 @@ fn session_info(replica: &Replica, account: &str, device: &str) -> Result<Sessio
         grant: None,
         demo_until: None,
         transcribe,
-        // The server's editor, as it said at the last sync (ADR 0150 §13).
-        draw_editor: samu_replica::draw_editor(&*replica.cache()?).map_err(replica_error)?,
+        draw_editor,
+        diagram_editor,
     })
 }
 
@@ -1551,9 +1555,9 @@ async fn events(
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
-/// Lets the web UI open the server's drawing editor in a frame
-/// (ADR 0150 §13): the address is the one the server named at the last
-/// sync, so there is none before the first.
+/// Lets the web UI open the server's drawing editors in a frame
+/// (ADR 0150 §13, §14): the addresses are those the server named at the
+/// last sync, so there is none before the first.
 async fn frame_policy(
     State(replica): State<Arc<Replica>>,
     request: Request,
@@ -1563,13 +1567,19 @@ async fn frame_policy(
     if !crate::web::is_ui(response.headers()) {
         return response;
     }
-    let named = replica
-        .cache()
-        .ok()
-        .and_then(|cache| samu_replica::draw_editor(&cache).ok().flatten());
-    if let Some(editor) = named.and_then(|a| crate::web::DrawEditor::new(&a).ok()) {
-        crate::web::allow_frame(response.headers_mut(), &editor);
-    }
+    let Ok(cache) = replica.cache() else {
+        return response;
+    };
+    let editors: Vec<_> = [
+        samu_replica::draw_editor(&cache),
+        samu_replica::diagram_editor(&cache),
+    ]
+    .into_iter()
+    .filter_map(|named| named.ok().flatten())
+    .filter_map(|address| crate::web::DrawEditor::new(&address).ok())
+    .collect();
+    drop(cache);
+    crate::web::allow_frame(response.headers_mut(), &editors);
     response
 }
 

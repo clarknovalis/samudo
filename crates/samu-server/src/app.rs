@@ -55,6 +55,9 @@ pub(crate) struct AppState {
     /// The page drawings are made with (ADR 0150 §1); none without
     /// `SAMU_DRAW_EDITOR`.
     draw_editor: Option<crate::web::DrawEditor>,
+    /// The page diagrams are made with (ADR 0150 §14); none without
+    /// `SAMU_DIAGRAM_EDITOR`.
+    diagram_editor: Option<crate::web::DrawEditor>,
     /// Failed sign-ins by account name (ADR 0097 §1).
     sign_ins: crate::brake::Brake,
     /// Failed pairing codes, all under one key (ADR 0097 §1).
@@ -141,6 +144,7 @@ impl AppState {
             transcriber: None,
             transcribing: tokio::sync::Mutex::new(()),
             draw_editor: None,
+            diagram_editor: None,
             sign_ins: crate::brake::Brake::new(crate::brake::PER_ACCOUNT, crate::brake::WINDOW),
             pairings: crate::brake::Brake::new(crate::brake::PAIRING, crate::brake::WINDOW),
             checks: tokio::sync::Semaphore::new(crate::brake::CHECKS_AT_ONCE),
@@ -170,6 +174,17 @@ impl AppState {
 
     pub(crate) const fn draw_editor(&self) -> Option<&crate::web::DrawEditor> {
         self.draw_editor.as_ref()
+    }
+
+    /// With the page diagrams are made with (ADR 0150 §14).
+    #[must_use]
+    pub(crate) fn with_diagram_editor(mut self, editor: Option<crate::web::DrawEditor>) -> Self {
+        self.diagram_editor = editor;
+        self
+    }
+
+    pub(crate) const fn diagram_editor(&self) -> Option<&crate::web::DrawEditor> {
+        self.diagram_editor.as_ref()
     }
 
     /// With the key that seals calendar sources.
@@ -851,6 +866,7 @@ fn signed_in_answer(token: String, row: samu_store::SessionRow, state: &AppState
             demo_until: None,
             transcribe: false,
             draw_editor: None,
+            diagram_editor: None,
         },
         state,
     );
@@ -1011,6 +1027,7 @@ async fn session(
             demo_until: None,
             transcribe: false,
             draw_editor: None,
+            diagram_editor: None,
         },
         &state,
     ))
@@ -1077,6 +1094,7 @@ fn with_settings(mut info: SessionInfo, state: &AppState) -> SessionInfo {
     info.demo_until = demo_until(state, &info.account, &settings.zone);
     info.transcribe = state.transcriber().is_some();
     info.draw_editor = state.draw_editor().map(|e| e.address().to_string());
+    info.diagram_editor = state.diagram_editor().map(|e| e.address().to_string());
     info
 }
 
@@ -2396,17 +2414,16 @@ async fn events(
 /// How often `/events` asks for the change number.
 const POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// Lets the web UI open the drawing editor in a frame, when the server
-/// has one (ADR 0150 §3).
+/// Lets the web UI open the drawing editors in a frame, those the server
+/// has (ADR 0150 §3, §14).
 async fn frame_policy(
     State(state): State<Arc<AppState>>,
     request: Request,
     next: Next,
 ) -> Response {
     let mut response = next.run(request).await;
-    if let Some(editor) = state.draw_editor() {
-        crate::web::allow_frame(response.headers_mut(), editor);
-    }
+    let editors = [state.draw_editor(), state.diagram_editor()];
+    crate::web::allow_frame(response.headers_mut(), editors.into_iter().flatten());
     response
 }
 
