@@ -1,7 +1,7 @@
 ---
 number: 0153
 title: Handing over as a note – a task or project goes, with note, comments and attachments, in one request to a note service the account names; the contract is samudo's own, so any service can take it
-status: draft
+status: accepted
 date: 2026-12-02
 adds_to: ["0039", "0074", "0145"]
 ---
