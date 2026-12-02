@@ -17,7 +17,7 @@ use samu_api::{
     AnyObject, Attachment, Author, AuthorKind, Blob, Change, ChangesPage, Comment, Id, ObjectKind,
     TranscriptState,
 };
-use samu_core::drawing::{DRAWING_SUFFIX, is_drawing};
+use samu_core::drawing::{DIAGRAM_SUFFIX, DRAWING_SUFFIX, is_drawing};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -48,8 +48,9 @@ pub(crate) struct Attach {
     #[arg(long)]
     pub(crate) transcribe: bool,
     /// Put the file under an attachment that is there instead of making
-    /// one: `id` is then a drawing (a name ending in `.excalidraw.svg`),
-    /// the only attachment whose file changes (ADR 0150 §6).
+    /// one: `id` is then a drawing (a name ending in `.excalidraw.svg`
+    /// or `.drawio.svg`), the only attachment whose file changes
+    /// (ADR 0150 §6).
     #[arg(long, conflicts_with_all = ["to_comment", "name", "transcribe"])]
     pub(crate) replace: bool,
 }
@@ -301,7 +302,7 @@ fn replace(client: &Client, format: Format, attach: &Attach) -> Result<()> {
     };
     if !is_drawing(&drawing.name, &drawing.media_type) {
         bail!(
-            "{} is not a drawing: only a file named *{DRAWING_SUFFIX} is replaced",
+            "{} is not a drawing: only a file named *{DRAWING_SUFFIX} or *{DIAGRAM_SUFFIX} is replaced",
             drawing.name
         );
     }

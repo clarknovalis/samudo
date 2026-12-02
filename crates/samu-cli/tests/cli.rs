@@ -6246,6 +6246,36 @@ fn attach_replace_gives_a_drawing_a_new_file() {
     assert_eq!(all.as_array().unwrap().len(), 2, "{all}");
 }
 
+/// ADR 0150 §14: a diagram is replaced as a sketch is.
+#[test]
+fn attach_replace_gives_a_diagram_a_new_file() {
+    let server = signed_in_server();
+    let task = json_out(&server.samu(&["add", "Plan", "--format", "json"], None));
+    let task = task[0]["id"].as_str().unwrap().to_string();
+    let first = server.dir.join("plan.drawio.svg");
+    std::fs::write(&first, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+    let attached = json_out(&server.samu(
+        &["attach", &task, first.to_str().unwrap(), "--format", "json"],
+        None,
+    ));
+    let id = attached[0]["id"].as_str().unwrap().to_string();
+    let next = server.dir.join("next.svg");
+    let text = "<svg xmlns=\"http://www.w3.org/2000/svg\"><g/></svg>";
+    std::fs::write(&next, text).unwrap();
+    let replaced = server.samu(&["attach", &id, next.to_str().unwrap(), "--replace"], None);
+    assert_eq!(
+        code(&replaced),
+        0,
+        "{}",
+        String::from_utf8_lossy(&replaced.stderr)
+    );
+    let all = json_out(&server.samu(&["attachments", &task, "--format", "json"], None));
+    assert_eq!(all.as_array().unwrap().len(), 1, "{all}");
+    assert_eq!(all[0]["name"], "plan.drawio.svg");
+    assert_ne!(all[0]["blob"], attached[0]["blob"]);
+    assert_eq!(all[0]["size"], text.len());
+}
+
 /// ADR 0140 §3: `samu attach --transcribe` asks with the attachment,
 /// `samu transcribe` for one that is there; the text shows in
 /// `samu attachments`.

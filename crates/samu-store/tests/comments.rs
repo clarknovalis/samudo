@@ -384,6 +384,37 @@ fn an_attachment_on_a_comment_and_only_its_name_changes() {
     assert!(rejected(&delete(&mut store, on, 2_003, &person())));
 }
 
+/// ADR 0150 §14: a diagram is a drawing too, and gets a new file as a
+/// sketch does.
+#[test]
+fn a_diagram_gets_a_new_file_like_a_sketch() {
+    const NEXT: &str = "486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7";
+    let (mut store, owner) = with_task();
+    store.add_blob(HASH, 5, "image/svg+xml", now()).unwrap();
+    store.add_blob(NEXT, 9, "image/svg+xml", now()).unwrap();
+    let (id, mut value) = attachment(owner, 5);
+    value["name"] = json!("plan.drawio.svg");
+    value["media_type"] = json!("image/svg+xml");
+    assert!(applied(&create(
+        &mut store,
+        ObjectKind::Attachment,
+        &value,
+        &person()
+    )));
+    assert!(applied(&set(
+        &mut store,
+        id,
+        "blob",
+        json!(NEXT),
+        2_000,
+        &person()
+    )));
+    match store.get(id).unwrap() {
+        Some(Object::Attachment(a)) => assert_eq!((a.blob.as_str(), a.size), (NEXT, 9)),
+        other => panic!("not an attachment: {other:?}"),
+    }
+}
+
 /// ADR 0150 §6: a drawing gets a new file under the same attachment, with
 /// the size of that file; nothing else about it changes, and a renamed
 /// drawing is a picture again.
