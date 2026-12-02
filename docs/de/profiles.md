@@ -100,6 +100,23 @@ Diesen Schlüssel nie ersetzen: Ein neuer kann die gespeicherten Quellen
 nicht öffnen. Eine Replik ruft keine Kalender ab; das ist Sache des
 Servers.
 
+## Zeichnungen und Transkripte eines lokalen Profils
+
+Ein lokales Profil ist ein eigener Server und nennt darum seine eigenen
+Editoren für [Zeichnungen](self-hosting.md#zeichnungen) und seinen
+eigenen Dienst für [Transkripte](self-hosting.md#transkripte).
+`samu@.service` startet es ohne Optionen; die Einstellungen kommen in
+dieselbe `~/.config/samu/<profil>.env`, eine je Zeile:
+
+```sh
+echo "SAMU_DRAW_EDITOR=https://draw.example/" >> ~/.config/samu/arbeit.env
+systemctl --user restart samu@arbeit
+```
+
+Ohne sie bietet ein lokales Profil keins von beidem an. Eine Replik
+braucht nichts davon: Sie übernimmt die Editoren von ihrem Server, und
+Transkripte entstehen dort.
+
 ## Ein lokales Profil sichern
 
 Ein lokales Profil hat keinen Server hinter sich, also wird es auf dem

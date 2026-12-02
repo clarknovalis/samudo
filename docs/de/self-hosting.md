@@ -272,7 +272,9 @@ ist, für eine der Arten oder für beide.
   was gezeichnet wird. Nenne also einen Editor, den du selbst betreibst
   oder dem du traust.
 - Eine [Replik](profiles.md) auf einem Rechner übernimmt die Adressen
-  von ihrem Server.
+  von ihrem Server. Ein lokales Profil ist ein eigener Server und liest
+  sie aus seiner
+  [Umgebungsdatei](profiles.md#zeichnungen-und-transkripte-eines-lokalen-profils).
 
 ## Eine öffentliche Instanz
 

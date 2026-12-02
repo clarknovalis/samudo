@@ -70,6 +70,17 @@ fn server(dir: &Path) -> Command {
         .env("XDG_DATA_HOME", dir.join("data"))
         .env_remove("SAMU_DATA")
         .env_remove("SAMU_SECRET_KEY");
+    // What a developer's shell may name must not reach a test.
+    for service in [
+        "SAMU_DRAW_EDITOR",
+        "SAMU_DIAGRAM_EDITOR",
+        "SAMU_TRANSCRIBE_URL",
+        "SAMU_TRANSCRIBE_MODEL",
+        "SAMU_TRANSCRIBE_TOKEN_FILE",
+        "SAMU_TRANSCRIBE_LANGUAGE",
+    ] {
+        command.env_remove(service);
+    }
     command
 }
 
@@ -95,8 +106,14 @@ fn add_account(dir: &Path, profile: &str, account: &str) -> Output {
 /// Starts a profile and waits for its first line, which says where it
 /// listens.
 fn start(dir: &Path, profile: &str) -> (Running, String) {
+    start_with(dir, profile, &[])
+}
+
+/// The same with settings in the profile's environment.
+fn start_with(dir: &Path, profile: &str, settings: &[(&str, &str)]) -> (Running, String) {
     let mut child = server(dir)
         .args(["profile", profile])
+        .envs(settings.iter().copied())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
@@ -185,6 +202,70 @@ fn a_local_profile_is_a_server_of_its_own_on_the_loopback() {
     assert_eq!(
         status(port, "home.samu.localhost", "GET", "/health", ""),
         421
+    );
+}
+
+/// The whole answer to one GET, headers and body.
+fn answer(port: u16, path: &str) -> String {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        stream,
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+/// A local profile is started without options, so what it may use beside
+/// itself comes from its environment (ADR 0150 §13). It used to start
+/// with none of it, and no drawing was offered.
+#[test]
+fn a_local_profile_takes_its_editors_from_the_environment() {
+    let dir = TempDir::new("editors");
+    let port = free_port();
+    std::fs::write(
+        dir.0.join("config.toml"),
+        format!("[profile.lokal]\naccount = \"work\"\nport = {port}\n"),
+    )
+    .unwrap();
+    assert!(add_account(&dir.0, "lokal", "work").status.success());
+
+    // Without the settings the web UI may open no frame.
+    {
+        let (_server, _) = start(&dir.0, "lokal");
+        let page = answer(port, "/").to_ascii_lowercase();
+        assert!(page.contains("content-security-policy"), "{page}");
+        assert!(!page.contains("frame-src"), "{page}");
+    }
+
+    let (_server, first) = start_with(
+        &dir.0,
+        "lokal",
+        &[
+            ("SAMU_DRAW_EDITOR", "https://draw.example/"),
+            ("SAMU_DIAGRAM_EDITOR", "https://diagram.example/drawio/"),
+        ],
+    );
+    assert!(first.contains(&format!("127.0.0.1:{port}")), "{first}");
+    let page = answer(port, "/");
+    assert!(
+        page.contains("frame-src https://draw.example https://diagram.example"),
+        "{page}"
+    );
+
+    // A bad address stops the profile, as it stops the server (§1).
+    let bad = server(&dir.0)
+        .args(["profile", "lokal"])
+        .env("SAMU_DRAW_EDITOR", "not an address")
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    assert!(
+        String::from_utf8_lossy(&bad.stderr).contains("SAMU_DRAW_EDITOR"),
+        "{}",
+        String::from_utf8_lossy(&bad.stderr)
     );
 }
 

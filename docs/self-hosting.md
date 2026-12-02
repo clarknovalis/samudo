@@ -260,7 +260,8 @@ both.
   no other data, but whoever serves it can see what is drawn, so name an
   editor you run or trust.
 - A [replica](profiles.md) on a computer takes the addresses from its
-  server.
+  server. A local profile is a server of its own and reads them from
+  its [environment file](profiles.md#drawings-and-transcripts-of-a-local-profile).
 
 ## A public instance
 

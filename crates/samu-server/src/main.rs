@@ -143,6 +143,18 @@ struct Services {
 }
 
 impl Services {
+    /// What the environment names, for a profile: `samu@.service` starts
+    /// it without options and reads `~/.config/samu/<profile>.env`
+    /// (ADR 0150 §13).
+    fn from_env() -> Result<Self> {
+        #[derive(Parser)]
+        struct Environment {
+            #[command(flatten)]
+            services: Services,
+        }
+        Ok(Environment::try_parse_from(["samu-server"])?.services)
+    }
+
     fn draw_editor(&self) -> Result<Option<web::DrawEditor>> {
         Self::editor("SAMU_DRAW_EDITOR", self.draw_editor.as_deref())
     }
@@ -443,6 +455,8 @@ fn profile(name: &str, command: Option<ProfileCommand>) -> Result<()> {
                      set it in ~/.config/samu/{name}.env"
                 );
             }
+            // Before the runtime: a bad address stops it at once.
+            let services = Services::from_env()?;
             tokio::runtime::Runtime::new()?.block_on(serve(
                 dir,
                 listen,
@@ -450,7 +464,7 @@ fn profile(name: &str, command: Option<ProfileCommand>) -> Result<()> {
                 // A profile is asked on the loopback, never through a proxy.
                 false,
                 &Limits::default(),
-                &Services::default(),
+                &services,
                 Some(Some(host)),
             ))
         }

@@ -96,6 +96,23 @@ systemctl --user restart samu@work
 Never replace that key: a new one cannot open the stored sources. A
 replica fetches no calendars; that is the server's job.
 
+## Drawings and transcripts of a local profile
+
+A local profile is a server of its own, so it names its own editors for
+[drawings](self-hosting.md#drawings) and its own service for
+[transcripts](self-hosting.md#transcripts). `samu@.service` starts it
+without options; the settings go into the same
+`~/.config/samu/<profile>.env`, one per line:
+
+```sh
+echo "SAMU_DRAW_EDITOR=https://draw.example/" >> ~/.config/samu/work.env
+systemctl --user restart samu@work
+```
+
+Without them a local profile offers neither. A replica needs none of
+this: it takes the editors from its server, and transcripts are made
+there.
+
 ## Backing up a local profile
 
 A local profile has no server behind it, so back it up on the computer:

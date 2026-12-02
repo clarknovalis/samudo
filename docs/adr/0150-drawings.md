@@ -121,7 +121,9 @@ server because of them.
 13. **The replica on a computer** serves the web UI too. It passes on
     the server's `draw_editor` in its own `/session` and builds its
     policy from it; while it has not heard from the server, there is no
-    drawing.
+    drawing. A local profile is a server of its own: started without
+    options, it reads `SAMU_DRAW_EDITOR` and `SAMU_DIAGRAM_EDITOR` from
+    its environment, like every other service a server may use.
 14. **Two editors, a sketch and a diagram, one button.**
     Asked for on 02.12.2026, after catastr's study of draw.io in embed mode
     (catastr `specs/studien/2026-12-02-drawio-embed.org`; the same
@@ -212,3 +214,7 @@ server because of them.
   its text with `style` attributes in a `foreignObject`; opened in a
   tab of its own, the policy of blobs dropped them and the text lay in
   a heap at the top left, while the picture in the note was right.
+- 2026-12-02: §13 names the local profile. It started with no service
+  at all, whatever its environment said, so a profile without a server
+  behind it could offer no drawing and no transcript. It now reads the
+  same settings as the server, from the file its unit loads.
