@@ -119,6 +119,41 @@ server because of them.
     the server's `draw_editor` in its own `/session` and builds its
     policy from it; while it has not heard from the server, there is no
     drawing.
+14. **Two editors, a sketch and a diagram, one button (proposal).**
+    Asked for on 02.12.2026, after catastr's study of draw.io in embed mode
+    (catastr `specs/studien/2026-12-02-drawio-embed.org`; the same
+    change there is catastr ADR 0117 §9): draw.io beside Excalidraw,
+    each user choosing both or one.
+    - *Two kinds of attachment.* A sketch ends in `.excalidraw.svg`
+      (§5), a diagram in `.drawio.svg`. §5 to §7 and §11 hold for both:
+      shown as a picture, the file replaceable under the same
+      attachment, the question before overwriting. An existing drawing
+      opens in the editor of its kind; only a new one asks which.
+    - *One protocol.* drawframe gets a second page that speaks version 1
+      of §4 outward and draw.io's embed protocol inward, to a pinned copy
+      of draw.io's static files beside it (Apache 2.0). samudo still
+      speaks one protocol and knows draw.io only as a suffix and an
+      address; §12 holds for both pages: samudo ships neither and names
+      no public instance.
+    - *The server names the editors.* Beside `SAMU_DRAW_EDITOR`, which
+      stays the sketch editor, `SAMU_DIAGRAM_EDITOR`
+      (`--diagram-editor`) names the diagram page, with the same check
+      at start (§1). `GET /session` carries both (§2, a new version of
+      `samu-api` with a fixture), the policy allows the frame for each
+      origin named (§3), the replica passes both on (§13).
+    - *The user picks among them*: "sketch", "diagram" or both, on the
+      settings page; unset means all the server names.
+    - *One button.* "Drawing" beside the upload, in the note's editor
+      and in a comment's field (§8, §9): with one kind on offer it opens
+      that editor on a new drawing, as today; with two a small dialog
+      offers "New sketch", "New diagram", and below them the drawings
+      the task or project already has, each in its own editor. "Edit
+      drawing" at a drawing stays without a dialog. Alt+Z opens the
+      same as the button.
+
+    The user's choice is kept in the browser, as the theme is (decided
+    02.12.2026); a setting of the account, which would follow the user
+    to every device and app, was the alternative.
 
 ## Consequences
 
