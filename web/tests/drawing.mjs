@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 
 const root = new URL("../../", import.meta.url);
-const { isDrawing, editorAt, drawingName, savedElsewhere, attachmentOf, isPicture, drawingLink, insertLink, isDrawKey } = await import(new URL("web/lib/drawing.js", root));
+const { isDrawing, kindOf, editorsOf, choiceOf, kindsOffered, editorAt, drawingName, savedElsewhere, attachmentOf, isPicture, drawingLink, insertLink, isDrawKey } = await import(new URL("web/lib/drawing.js", root));
 
 const svg = (name, media_type = "image/svg+xml") => ({ name, media_type });
 
@@ -49,6 +49,50 @@ assert.equal(drawingName("///", "Drawing"), "Drawing.excalidraw.svg");
 assert.equal(drawingName("..versteckt", "Drawing"), "versteckt.excalidraw.svg");
 assert.equal(drawingName("x".repeat(200), "Drawing"), `${"x".repeat(60)}.excalidraw.svg`);
 assert.equal(isDrawing(svg(drawingName("Übung 🙂", "Drawing"))), true);
+
+// A diagram is the second kind of drawing (§14).
+assert.equal(kindOf(svg("plan.excalidraw.svg")), "sketch");
+assert.equal(kindOf(svg("plan.drawio.svg")), "diagram");
+assert.equal(kindOf(svg("Plan.DrawIO.SVG", "image/svg+xml; charset=utf-8")), "diagram");
+assert.equal(kindOf(svg("plan.drawio.svg", "image/png")), null);
+assert.equal(kindOf(svg(".drawio.svg")), null);
+assert.equal(kindOf(svg("plan.drawio")), null);
+assert.equal(kindOf(svg("plan.svg")), null);
+assert.equal(kindOf(null), null);
+assert.equal(isDrawing(svg("plan.drawio.svg")), true);
+assert.equal(drawingName("Garten planen", "Drawing", "diagram"), "Garten planen.drawio.svg");
+assert.equal(drawingName("", "Drawing", "diagram"), "Drawing.drawio.svg");
+assert.equal(kindOf(svg(drawingName("Übung 🙂", "Drawing", "diagram"))), "diagram");
+
+// The editors the server names, by kind.
+const sketchAt = { address: "https://draw.example/", origin: "https://draw.example" };
+const diagramAt = { address: "https://draw.example/drawio/", origin: "https://draw.example" };
+const both = { draw_editor: sketchAt.address, diagram_editor: diagramAt.address };
+assert.deepEqual(editorsOf(both, here), { sketch: sketchAt, diagram: diagramAt });
+assert.deepEqual(editorsOf({ draw_editor: sketchAt.address }, here), { sketch: sketchAt });
+assert.deepEqual(editorsOf({ diagram_editor: diagramAt.address }, here), { diagram: diagramAt });
+assert.deepEqual(editorsOf({}, here), {});
+assert.deepEqual(editorsOf(null, here), {});
+// One at this page's own origin is none, the other stays.
+assert.deepEqual(editorsOf({ draw_editor: `${here}/draw/`, diagram_editor: diagramAt.address }, here), {
+  diagram: diagramAt,
+});
+
+// The user's choice: one kind, or all the server names.
+assert.equal(choiceOf("sketch"), "sketch");
+assert.equal(choiceOf("diagram"), "diagram");
+assert.equal(choiceOf(null), null);
+assert.equal(choiceOf(""), null);
+assert.equal(choiceOf("both"), null);
+assert.equal(choiceOf("toString"), null);
+const two = editorsOf(both, here);
+assert.deepEqual(kindsOffered(two, null), ["sketch", "diagram"]);
+assert.deepEqual(kindsOffered(two, "sketch"), ["sketch"]);
+assert.deepEqual(kindsOffered(two, "diagram"), ["diagram"]);
+assert.deepEqual(kindsOffered({ sketch: sketchAt }, null), ["sketch"]);
+// A choice the server no longer has an editor for does not take drawing away.
+assert.deepEqual(kindsOffered({ sketch: sketchAt }, "diagram"), ["sketch"]);
+assert.deepEqual(kindsOffered({}, "sketch"), []);
 
 // Saved elsewhere: the attachment points at another file.
 assert.equal(savedElsewhere("aa", { blob: "aa" }), false);

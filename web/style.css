@@ -634,6 +634,9 @@ button.recording { border-color: var(--overdue); color: var(--overdue); }
 .draw-frame .draw-wait p { margin: 0; }
 .draw-frame .draw-ask { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; max-width: calc(100vw - 32px); padding: 10px 14px; background: var(--pane); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
 .draw-frame .draw-ask p { margin: 0; flex-basis: 100%; text-align: center; }
+.overlay .box.draw-choose .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.overlay .box.draw-choose ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.draw-settings { display: grid; gap: 8px; }
 .composer { display: grid; gap: 8px; }
 .composer .quiet { margin: 0; font-size: 12px; }
 .logbook { list-style: none; padding: 0; margin: 0; font-size: 13px; }

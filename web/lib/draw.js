@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Making and editing a drawing (ADR 0150 §4, §6–§8): the editor is a page
-// of another origin, opened in a frame over this one and spoken to in
+// Making and editing a drawing (ADR 0150 §4, §6–§8, §14): the editor is a
+// page of another origin, one for each kind of drawing, opened in a frame over this one and spoken to in
 // messages. This page reads the file and writes it; the frame gets the
 // drawing and gives one back, and sees no address and no session of this
 // server.
@@ -12,9 +12,9 @@
 // sandboxed and shown in an <img>.
 
 import { api, change } from "./api.js";
-import { attachmentFor } from "./comments.js";
+import { attachmentFor, attachmentsOf } from "./comments.js";
 import { el } from "./dom.js";
-import { DRAWING_TYPE, drawingName, editorAt, isDrawing, savedElsewhere } from "./drawing.js";
+import { DRAWING_TYPE, choiceOf, drawingName, editorsOf, kindOf, kindsOffered, savedElsewhere } from "./drawing.js";
 import { lang, tr } from "./i18n.js";
 import { info } from "./message.js";
 import { state, update } from "./state.js";
@@ -27,25 +27,61 @@ const VERSION = 1;
 // it does not answer.
 const PATIENCE = 15_000;
 
-// The one drawing open, or null: { attachment, base, owner, title, svg,
-// origin, frame, overlay, wait, loaded, timer, hidden, busy }. One that
+// The one drawing open, or null: { kind, attachment, base, owner, title,
+// svg, origin, frame, overlay, wait, loaded, timer, hidden, busy }. One that
 // is being made has no `attachment` until its first save.
 let session = null;
 // Set while a drawing is being fetched for the frame, so that a second
 // click opens nothing twice.
 let opening = false;
+// Set while the dialog asks which kind a new drawing is to be.
+let choosing = false;
 
-const editor = () => editorAt(state.session?.draw_editor, location.origin);
+// The editors this page may open, by kind: those the server names.
+const editors = () => editorsOf(state.session, location.origin);
+
+// Which kinds the user wants offered for a new drawing (§14): kept in
+// this browser like the theme, never synced.
+const CHOICE_KEY = "samu.draw";
+
+export function drawChoice() {
+  try {
+    return choiceOf(localStorage.getItem(CHOICE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function setDrawChoice(choice) {
+  try {
+    if (choice) localStorage.setItem(CHOICE_KEY, choice);
+    else localStorage.removeItem(CHOICE_KEY);
+  } catch {
+    // Private mode: nothing is kept, and all kinds stay on offer.
+  }
+  update({});
+}
+
+// The kinds a new drawing may be of here.
+const offered = () => kindsOffered(editors(), drawChoice());
 
 // Whether drawing is offered at all: the server names an editor this page
 // may open.
 export function drawOffered() {
-  return editor() !== null;
+  return offered().length > 0;
 }
 
-// Whether `attachment` can be opened in the editor.
+// Whether there is anything to choose: the server names both editors.
+export function drawChoiceOffered() {
+  const named = editors();
+  return Boolean(named.sketch && named.diagram);
+}
+
+// Whether `attachment` can be opened in an editor: a drawing whose kind
+// the server names one for, whatever the user offers for new ones.
 export function drawable(attachment) {
-  return isDrawing(attachment) && drawOffered();
+  const kind = kindOf(attachment);
+  return kind !== null && Boolean(editors()[kind]);
 }
 
 // Whether this session may put a new file under `attachment`: a drawing,
@@ -57,20 +93,114 @@ export function editable(attachment) {
   return drawable(attachment) && kind === (state.session?.kind ?? "human");
 }
 
-// Opens the frame empty, for a drawing on `owner` (a task or project)
-// titled `title`. Nothing is made until the first save; `onCreated` gets
-// the attachment that save made, once, to put its link into a text (§9).
-export function newDrawing(owner, title, { onCreated } = {}) {
-  if (session || opening) return;
-  const at = editor();
+// A new drawing on `owner` (a task or project) titled `title`: with one
+// kind on offer the frame opens empty; with two, a dialog asks which, and
+// offers the drawings `owner` already has (§14). Nothing is made until
+// the first save; `onCreated` gets the attachment that save made, once,
+// to put its link into a text (§9).
+export async function newDrawing(owner, title, { onCreated } = {}) {
+  if (session || opening || choosing) return;
+  const kinds = offered();
+  if (!kinds.length) return;
+  let kind = kinds[0];
+  if (kinds.length > 1) {
+    choosing = true;
+    let chosen;
+    try {
+      chosen = await choose(kinds, attachmentsOf(owner).filter(editable));
+    } finally {
+      choosing = false;
+    }
+    if (!chosen) return;
+    if (chosen.attachment) {
+      await openDrawing(chosen.attachment);
+      return;
+    }
+    kind = chosen.kind;
+  }
+  const at = editors()[kind];
   if (!at) return;
-  raise(at, { attachment: null, base: null, owner, title, svg: null, onCreated }, tr("Neue Zeichnung"));
+  raise(at, { kind, attachment: null, base: null, owner, title, svg: null, onCreated }, NEW[kind]());
 }
 
-// Opens the drawing `attachment` in the frame, on its file as it is.
+// What a new drawing of each kind is called.
+const NEW = { sketch: () => tr("Neue Skizze"), diagram: () => tr("Neues Diagramm") };
+
+// The dialog of the one button: a new drawing of one of `kinds`, or one
+// of `drawings` that are there. Answers { kind }, { attachment } or null.
+function choose(kinds, drawings) {
+  return new Promise((resolve) => {
+    const before = document.activeElement;
+    const done = (choice) => {
+      window.removeEventListener("keydown", onKey, true);
+      overlay.remove();
+      if (!choice && before?.isConnected) before.focus();
+      resolve(choice);
+    };
+    // Every key stays in the dialog; Enter, Space and Tab still work the
+    // buttons.
+    const onKey = (event) => {
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        done(null);
+      }
+    };
+    const fresh = kinds.map((kind) =>
+      el("button", { type: "button", class: "primary", text: NEW[kind](), onclick: () => done({ kind }) }),
+    );
+    const box = el("div", { class: "box draw-choose", role: "dialog", "aria-modal": "true", "aria-label": tr("Zeichnung") }, [
+      el("div", { class: "actions" }, [
+        ...fresh,
+        el("button", { type: "button", text: tr("Abbrechen"), onclick: () => done(null) }),
+      ]),
+      drawings.length ? el("p", { class: "quiet", text: tr("Oder eine vorhandene bearbeiten:") }) : null,
+      drawings.length
+        ? el(
+            "ul",
+            {},
+            drawings.map((attachment) =>
+              el("li", {}, el("button", { type: "button", class: "link", text: attachment.name, onclick: () => done({ attachment }) })),
+            ),
+          )
+        : null,
+    ]);
+    const overlay = el("div", { class: "overlay" }, [box]);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) done(null);
+    });
+    window.addEventListener("keydown", onKey, true);
+    document.body.append(overlay);
+    fresh[0].focus();
+  });
+}
+
+// The choice among the kinds, for the settings page: only in this
+// browser, and only about new drawings.
+export function drawPane() {
+  const choice = drawChoice();
+  const option = (value, text) =>
+    el("label", { class: "toggle" }, [
+      el("input", { type: "radio", name: "draw-kinds", checked: choice === value, onchange: () => setDrawChoice(value) }),
+      el("span", { text }),
+    ]);
+  return el("div", { class: "draw-settings", role: "radiogroup", "aria-label": tr("Neue Zeichnungen") }, [
+    el("p", {
+      class: "quiet",
+      text: tr("Nur in diesem Browser. Eine vorhandene Zeichnung öffnet immer der Editor ihrer Art."),
+    }),
+    option(null, tr("Skizze und Diagramm: der Knopf fragt")),
+    option("sketch", tr("Nur Skizzen (Excalidraw)")),
+    option("diagram", tr("Nur Diagramme (draw.io)")),
+  ]);
+}
+
+// Opens the drawing `attachment` in the frame of the editor of its kind,
+// on its file as it is.
 export async function openDrawing(attachment) {
   if (session || opening) return;
-  const at = editor();
+  const kind = kindOf(attachment);
+  const at = editors()[kind];
   if (!at) return;
   // Read before anything opens: a file that cannot be read is no empty
   // drawing.
@@ -86,7 +216,7 @@ export async function openDrawing(attachment) {
   } finally {
     opening = false;
   }
-  raise(at, { attachment: attachment.id, base: attachment.blob, owner: attachment.owner, svg }, attachment.name);
+  raise(at, { kind, attachment: attachment.id, base: attachment.blob, owner: attachment.owner, svg }, attachment.name);
 }
 
 // Puts the frame over the page and waits for the editor's `ready`.
@@ -139,6 +269,15 @@ function onMessage(event) {
       if (!Array.isArray(message.versions) || !message.versions.includes(VERSION)) {
         shut();
         update({ message: tr("Der Editor für Zeichnungen spricht nicht Version {version} des Protokolls.", { version: VERSION }) });
+        return;
+      }
+      // A page that says what it draws, and it is the other kind: the
+      // two addresses are mixed up, and its file would get the wrong
+      // name (§14). One that says nothing is taken at its address.
+      if (typeof message.kind === "string" && message.kind !== session.kind) {
+        const { address } = editors()[session.kind] ?? {};
+        shut();
+        update({ message: tr("Der Editor unter {address} ist für eine andere Art von Zeichnung.", { address: address ?? "?" }) });
         return;
       }
       send("load", { svg: session.svg, theme: theme(), language: lang() });
@@ -213,11 +352,11 @@ async function keep(svg) {
 async function store(current, svg, copy) {
   const fresh = current.attachment === null || copy;
   const known = state.attachments.find((a) => a.id === current.attachment);
-  const name = fresh && known ? known.name : drawingName(current.title, tr("Zeichnung"));
+  const name = fresh && known ? known.name : drawingName(current.title, tr("Zeichnung"), current.kind);
   const made = await attachmentFor(current.owner, new File([svg], name, { type: DRAWING_TYPE }));
   // A file that was here before under another type keeps that type, and
   // would be no drawing.
-  if (!isDrawing(made)) throw new Error(tr("Die Datei gilt dem Server nicht als Zeichnung ({type}).", { type: made.media_type }));
+  if (kindOf(made) !== current.kind) throw new Error(tr("Die Datei gilt dem Server nicht als Zeichnung ({type}).", { type: made.media_type }));
   if (fresh) {
     await api.write([change.create("attachment", made)]);
     const first = current.attachment === null;

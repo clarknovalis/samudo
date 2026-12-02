@@ -28,6 +28,7 @@ import { exportPane } from "./export.js";
 import { accountPane } from "./register.js";
 import { forgetLogbook, logbookPane } from "./logbook.js";
 import { alarmChoice, permission, setAlarmChoice } from "./alarms.js";
+import { drawChoiceOffered, drawPane } from "./draw.js";
 import { byId, chooseScope, onlyIn, state, update } from "./state.js";
 import { tr } from "./i18n.js";
 
@@ -49,6 +50,7 @@ const SECTIONS = [
   ["sidebar", tr("Leiste")],
   ["calendars", tr("Mehrzahl|Kalender")],
   ["alarms", tr("Erinnerungen")],
+  ["drawings", tr("Zeichnungen")],
   ["properties", "Properties"],
   ["templates", tr("Vorlagen")],
   ["keys", tr("Tastatur")],
@@ -215,7 +217,9 @@ function nav() {
     el(
       "ul",
       {},
-      SECTIONS.map(([key, text]) =>
+      // Drawings only where there is something to choose: the server
+      // names an editor for sketches and one for diagrams (ADR 0150 §14).
+      SECTIONS.filter(([key]) => key !== "drawings" || drawChoiceOffered()).map(([key, text]) =>
         el("li", { class: state.settings.section === key ? "current" : null }, el("button", {
           type: "button",
           "aria-current": state.settings.section === key ? "page" : null,
@@ -604,6 +608,8 @@ export function renderSettings() {
           ? matrixPane()
         : section === "alarms"
           ? alarmsPane()
+        : section === "drawings"
+          ? drawPane()
           : section === "sidebar"
           ? sidebarPane()
           : section === "calendars"

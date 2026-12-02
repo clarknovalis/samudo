@@ -2,21 +2,32 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// What a drawing is, where its editor may be, and which attachment a text
-// shows as a picture (ADR 0150 §3, §5, §7, §9).
+// What a drawing is and of which kind, where its editor may be, and which
+// attachment a text shows as a picture (ADR 0150 §3, §5, §7, §9, §14).
 // No DOM in here: web/tests/drawing.mjs runs it with node.
 
-// What the name of a drawing ends in: an SVG that carries its scene
-// (samu-core, `drawing::DRAWING_SUFFIX`).
-export const DRAWING_SUFFIX = ".excalidraw.svg";
+// The kinds of drawing and what the name of each ends in: an SVG that
+// carries its scene or its diagram (samu-core, `drawing::DrawingKind`).
+// Each kind has an editor of its own (§14).
+export const KINDS = { sketch: ".excalidraw.svg", diagram: ".drawio.svg" };
+export const DRAWING_SUFFIX = KINDS.sketch;
 export const DRAWING_TYPE = "image/svg+xml";
 
-// Whether an attachment is a drawing: the name decides together with the
-// type, any other SVG is a picture.
-export function isDrawing(attachment) {
+// The kind of drawing an attachment is, "sketch" or "diagram", or null:
+// the name decides together with the type, any other SVG is a picture.
+export function kindOf(attachment) {
   const name = String(attachment?.name ?? "").toLowerCase();
   const type = String(attachment?.media_type ?? "").split(";")[0].trim().toLowerCase();
-  return type === DRAWING_TYPE && name.length > DRAWING_SUFFIX.length && name.endsWith(DRAWING_SUFFIX);
+  if (type !== DRAWING_TYPE) return null;
+  for (const [kind, suffix] of Object.entries(KINDS)) {
+    if (name.length > suffix.length && name.endsWith(suffix)) return kind;
+  }
+  return null;
+}
+
+// Whether an attachment is a drawing.
+export function isDrawing(attachment) {
+  return kindOf(attachment) !== null;
 }
 
 // Where the editor is, as { address, origin }, or null: none named, an
@@ -35,16 +46,44 @@ export function editorAt(address, here) {
   return { address: url.href, origin: url.origin };
 }
 
-// The file name of a new drawing on something titled `title`: nothing a
-// file system or a link would stumble over, and not endless.
-export function drawingName(title, fallback) {
+// The editors the server names, by kind, each as `editorAt` gives it:
+// `draw_editor` is the one for sketches, `diagram_editor` the one for
+// diagrams (§14). A kind without a usable address is not in it.
+export function editorsOf(session, here) {
+  const named = { sketch: session?.draw_editor, diagram: session?.diagram_editor };
+  const editors = {};
+  for (const kind of Object.keys(KINDS)) {
+    const at = editorAt(named[kind], here);
+    if (at) editors[kind] = at;
+  }
+  return editors;
+}
+
+// What a browser keeps as the user's choice among the kinds: "sketch",
+// "diagram", or null for all the server names (§14).
+export function choiceOf(raw) {
+  return Object.hasOwn(KINDS, raw ?? "") ? raw : null;
+}
+
+// The kinds a new drawing may be of: those with an editor, only the
+// chosen one if the user chose and the server still names its editor.
+// The choice is about new drawings; one that is there opens in the
+// editor of its kind.
+export function kindsOffered(editors, choice) {
+  const kinds = Object.keys(KINDS).filter((kind) => editors[kind]);
+  return kinds.includes(choice) ? [choice] : kinds;
+}
+
+// The file name of a new drawing of `kind` on something titled `title`:
+// nothing a file system or a link would stumble over, and not endless.
+export function drawingName(title, fallback, kind = "sketch") {
   const clean = String(title ?? "")
     .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\.+/, "");
   const stem = [...clean].slice(0, 60).join("").trim() || fallback;
-  return `${stem}${DRAWING_SUFFIX}`;
+  return `${stem}${KINDS[kind]}`;
 }
 
 // Whether someone else saved since this drawing was loaded: the
