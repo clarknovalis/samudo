@@ -292,7 +292,7 @@ private fun Main(status: Status, tick: Int, accounts: List<AccountLine>) {
     LaunchedEffect(place.entry, place.project, place.task, place.settings) { treeDraft = null }
     // Forecast as a list or as the calendar (ADR 0047 §11).
     var forecastMode by rememberSaveable { mutableStateOf(ForecastMode.LIST) }
-    val changed: () -> Unit = { refresh.intValue++; Sync.afterChange(context); Reminders.arm(context); Clocking.refresh(context) }
+    val changed: () -> Unit = { refresh.intValue++; Sync.afterChange(context); Reminders.arm(context); Clocking.refresh(context); Watch.changed(context) }
     val opened = pendingOpen.value
     LaunchedEffect(opened) {
         when (opened) {

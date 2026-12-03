@@ -225,6 +225,7 @@ object Widgets {
      * Draw every "Heute" and "Habits" widget anew: after a sync, on leaving
      * the app and at midnight ([Midnight]).
      * The launcher hears of it at the same moments ([Launcher]).
+     * So does a watch adapter that observes the provider ([Watch]).
      */
     suspend fun refresh(context: Context) {
         try {
@@ -235,5 +236,6 @@ object Widgets {
         }
         Midnight.arm(context)
         Launcher.tell(context)
+        Watch.changed(context)
     }
 }

@@ -145,6 +145,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/files" />
         </provider>
+        <!-- The watch contract (ADR 0154 §9): an adapter app calls index,
+             view and apply here. Open without a permission, because an
+             adapter is any app the user chose; each call is checked
+             against the adapters allowed in the settings (§10). -->
+        <provider
+            android:name=".WatchProvider"
+            android:authorities="${applicationId}.watch"
+            android:exported="true" />
         <!-- Reminders (ADR 0030). -->
         <receiver android:name=".AlarmReceiver" android:exported="false" />
         <receiver android:name=".NoticeAction" android:exported="false" />
