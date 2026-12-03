@@ -112,9 +112,10 @@ Considered and not taken:
    - A read that cannot be answered gets
      `{"version": 1, "error": {"code": "unknown_view", "reason": "…"}}`
      instead. The codes are `unknown_view`, `unknown_after`,
-     `unsupported_version`, `bad_request` and `failed`; `reason` is
-     English text for a log, not for the watch's face. `apply` answers
-     the same when the whole call cannot be read.
+     `unsupported_version`, `bad_request`, `not_allowed` (§10) and
+     `failed`; `reason` is English text for a log, not for the watch's
+     face. `apply` answers the same when the whole call cannot be
+     read.
    - `clock` is absent when no clock runs. The watch counts the seconds
      from `started` itself.
 5. **One write.** `apply` takes actions and answers one outcome each:
@@ -168,15 +169,20 @@ Considered and not taken:
    habits ignore it, as their widget does (0092 §4).
 9. **The channel is a content provider** the app exports. `index`,
    `view` and `apply` are its `call` methods, each taking and
-   answering one JSON text. After a sync or a change that alters what
-   `index` would answer, the app notifies the provider's address, so
-   an adapter can observe it and decide for itself when to wake the
+   answering one JSON text. Its address is `content://` followed by
+   the app's id and `.watch`. The request is the call's `arg`, absent
+   for `index`; the answer is the text under `json` in the bundle
+   that comes back. After a sync or a change that alters what `index`
+   would answer, the app notifies the provider's address, so an
+   adapter can observe it and decide for itself when to wake the
    watch.
 10. **The user allows each adapter.** A call from an app that is not
-    allowed is refused, and the app lists the caller in its settings
-    with its name and the fingerprint of its signature, to allow or
-    dismiss. An allowed adapter reads what §8 shows and writes what §5
-    lists, nothing else. Allowing is kept per phone and ends when the
+    allowed is refused with the error `not_allowed`, and the app lists
+    the caller in its settings with its name and the fingerprint of
+    its signature, to allow or dismiss. A dismissed caller stays
+    listed, so that one that keeps calling does not ask again. An
+    allowed adapter reads what §8 shows and writes what §5 lists,
+    nothing else. Allowing is kept per phone and ends when the
     adapter's signature changes.
 11. **A change that an adapter of version 1 could misread is a new
     version.** An adapter ignores fields it does not know. The app
@@ -232,3 +238,8 @@ Considered and not taken:
   not count the completion of a task as time that is content, so a
   task completed out of reach of the phone was completed when the
   action arrived.
+- 2026-12-03: §10 said a call that is not allowed is refused, but not
+  how. It is the error `not_allowed`, the sixth code of §4, so that an
+  adapter has one way of failing and can tell its user where to allow
+  it. §9 named neither the provider's address nor where the request
+  and the answer travel.

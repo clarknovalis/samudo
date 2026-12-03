@@ -273,7 +273,8 @@ pub struct WatchError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WatchFailure {
     /// `unknown_view`, `unknown_after`, `unsupported_version`,
-    /// `bad_request` or `failed`; text, so that a newer code reads.
+    /// `bad_request`, `not_allowed` or `failed`; text, so that a newer
+    /// code reads.
     pub code: String,
     /// English text for a log, not for the watch's face.
     pub reason: String,
