@@ -208,6 +208,7 @@ fun SettingsScreen(tick: Int, changed: () -> Unit, start: String? = null, back: 
         "scopes" -> ScopesSection(tick, changed) { section = null }
         "places", "tags" -> PlacesScreen(section!!, tick, changed, if (section == "places") start else null) { section = null }
         "bar" -> BarSection(tick, changed) { section = null }
+        "watch" -> WatchSection(tick, changed) { section = null }
         "forecast" -> ForecastSection(tick, changed) { section = null }
         "matrix" -> MatrixSection(tick, changed) { section = null }
         "lists" -> ListsSection(tick, changed) { section = null }
@@ -230,6 +231,7 @@ fun SettingsScreen(tick: Int, changed: () -> Unit, start: String? = null, back: 
                     Triple("lists", tr("Listen"), tr("Unteraufgaben einer Gruppe, die ein Treffer ist")),
                     Triple("calendars", tr("Kalender"), tr("Ein/aus, Name, Farbe, jetzt abrufen")),
                     Triple("reminders", tr("Erinnerungen"), tr("An Termine erinnern, nur auf diesem Gerät")),
+                    Triple("watch", tr("Uhren"), tr("Was eine Smartwatch zeigt und welche Adapter-App fragen darf")),
                     Triple("properties", "Properties", tr("Wohin ein Wert führt, je Schlüssel")),
                     Triple("language", tr("Sprache"), tr("System, Deutsch oder English, nur auf diesem Gerät")),
                 ),
