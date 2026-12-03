@@ -81,3 +81,4 @@ its citations in the code have no target.
 | [0151](0151-window-layouts.md) | accepted | Window layouts: the inspector folds away and a click then only selects; one button sets sidebar and inspector in four layouts, kept in the browser per kind of view |
 | [0152](0152-calendar-task-strip.md) | accepted | A strip of tasks beside the calendar: a switch shows the matrix's strip left of the grid, its source a plain perspective, Inbox or Today; dropping writes `planned`, blocks move and stretch |
 | [0153](0153-handing-over-as-a-note.md) | accepted | Handing over as a note: a task or project goes, with note, comments and attachments, in one multipart request to a note service the account names; the contract is samudo's own, so any service can take it |
+| [0154](0154-watches.md) | draft | Watches: the Android app answers a small contract of lists and actions to other apps on the phone, each kind of watch is an adapter app of its own; no vendor library in samudo |
