@@ -30,6 +30,7 @@ mod remind;
 mod rowfields;
 mod search;
 mod views;
+mod watch;
 
 pub use arrange::{Arrange, Show};
 pub use bar::{BarEntry, BarItem};
@@ -44,6 +45,7 @@ pub use remind::{AlarmRow, Anchor, Notice, ReminderRow};
 pub use rowfields::RowFields;
 pub use search::{SearchChip, SearchOffer, SearchSplit};
 pub use views::{PerspectiveRow, ProjectView, ShownBlock};
+pub use watch::WatchChoice;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -1078,12 +1080,23 @@ impl Samu {
     /// `completed_at` or `dropped_at` now, and the end of a clock running
     /// on the task, as the server will (ADR 0046 §3).
     fn close_task(&self, id: &str, field: &str) -> Result<Vec<i64>, MobileError> {
+        self.close_task_at(id, field, Timestamp::now())
+    }
+
+    /// [`Self::close_task`] with the time it closed: a watch says when it
+    /// was ticked (ADR 0154 §5).
+    pub(crate) fn close_task_at(
+        &self,
+        id: &str,
+        field: &str,
+        at: Timestamp,
+    ) -> Result<Vec<i64>, MobileError> {
         let id = parse_id(id)?;
         self.queue_numbered(|objects, stamp| {
             if !objects.tasks.iter().any(|t| t.id == id) {
                 return Err(input(format!("no task {id}")));
             }
-            Ok(clocking::close(objects, id, field, Timestamp::now(), stamp))
+            Ok(clocking::close(objects, id, field, at, stamp))
         })
     }
 
@@ -4451,6 +4464,21 @@ impl Samu {
         shared: Option<&Shared>,
         source: Option<&str>,
     ) -> Result<String, MobileError> {
+        self.make_at(text, project, shared, source, None, Timestamp::now())
+    }
+
+    /// [`Self::make`] with a template chosen by a button and the time the
+    /// task was entered, from which its relative dates count: a watch
+    /// says both (ADR 0154 §5).
+    pub(crate) fn make_at(
+        &self,
+        text: &str,
+        project: Option<&str>,
+        shared: Option<&Shared>,
+        source: Option<&str>,
+        template: Option<Id>,
+        now: Timestamp,
+    ) -> Result<String, MobileError> {
         let fallback = project.map(parse_id).transpose()?;
         let (zone, chosen) = {
             let cache = self.cache()?;
@@ -4460,7 +4488,11 @@ impl Samu {
         };
         let mut made = None;
         self.queue(|objects, stamp| {
-            let now = Timestamp::now();
+            if let Some(id) = template
+                && !objects.templates.iter().any(|t| t.id == id)
+            {
+                return Err(input(format!("no template {id}")));
+            }
             // The scope chosen here fills in what the line names not
             // (ADR 0043 §6).
             let scope = chosen
@@ -4468,7 +4500,7 @@ impl Samu {
                 .and_then(|id| objects.scopes.iter().find(|s| s.id.to_string() == id));
             // Line, then template, then scope (ADR 0073 §4), as the server.
             let mut draft = parse(text, now, &zone);
-            let template = apply_template(&mut draft, &objects.templates, None, now, &zone);
+            let template = apply_template(&mut draft, &objects.templates, template, now, &zone);
             let mut resolved = resolve_in_scope(
                 draft,
                 Known {

@@ -94,55 +94,12 @@ impl Samu {
     /// Start a clock on a task or project now; one running elsewhere ends
     /// where this one begins (§2).
     pub fn clock_in(&self, owner: String) -> Result<String, MobileError> {
-        let owner = parse_id(&owner)?;
-        let id = Id::new();
-        self.queue(|objects, stamp| {
-            let open_task = objects
-                .tasks
-                .iter()
-                .any(|t| t.id == owner && t.completed_at.is_none() && t.dropped_at.is_none());
-            if !open_task && !objects.projects.iter().any(|p| p.id == owner) {
-                return Err(input(format!("no open task or project {owner}")));
-            }
-            let now = Timestamp::now();
-            let clock = Clock {
-                id,
-                created: now,
-                modified: now,
-                owner,
-                start: now,
-                end: None,
-                note: None,
-            };
-            let mut after = objects.clocks.clone();
-            after.push(clock.clone());
-            let mut changes = vec![Change::Create {
-                object: id,
-                kind: ObjectKind::Clock,
-                value: serde_json::to_value(&clock).map_err(|e| input(e.to_string()))?,
-                hlc: stamp(),
-            }];
-            changes.extend(ended(one_running(&after), stamp));
-            Ok(changes)
-        })?;
-        Ok(id.to_string())
+        self.clock_in_at(&owner, Timestamp::now())
     }
 
     /// Stop the running clock now; nothing when none runs.
     pub fn clock_out(&self) -> Result<(), MobileError> {
-        self.queue(|objects, stamp| {
-            let Some(clock) = running(&objects.clocks) else {
-                return Ok(Vec::new());
-            };
-            let end = Timestamp::now().max(clock.start);
-            Ok(ended(
-                vec![Ending {
-                    clock: clock.id,
-                    end,
-                }],
-                stamp,
-            ))
-        })
+        self.clock_out_at(Timestamp::now()).map(|_| ())
     }
 
     /// The running clock, as the outbox has it.
@@ -182,5 +139,63 @@ impl Samu {
         let cache = self.cache()?;
         let (objects, _) = Self::view(&cache)?;
         Ok(total(&objects.clocks, owner, Timestamp::now()))
+    }
+}
+
+impl Samu {
+    /// [`Samu::clock_in`] with the time the clock begins: a watch says
+    /// when it was started (ADR 0154 §5).
+    pub(crate) fn clock_in_at(&self, owner: &str, at: Timestamp) -> Result<String, MobileError> {
+        let owner = parse_id(owner)?;
+        let id = Id::new();
+        self.queue(|objects, stamp| {
+            let open_task = objects
+                .tasks
+                .iter()
+                .any(|t| t.id == owner && t.completed_at.is_none() && t.dropped_at.is_none());
+            if !open_task && !objects.projects.iter().any(|p| p.id == owner) {
+                return Err(input(format!("no open task or project {owner}")));
+            }
+            let clock = Clock {
+                id,
+                created: at,
+                modified: at,
+                owner,
+                start: at,
+                end: None,
+                note: None,
+            };
+            let mut after = objects.clocks.clone();
+            after.push(clock.clone());
+            let mut changes = vec![Change::Create {
+                object: id,
+                kind: ObjectKind::Clock,
+                value: serde_json::to_value(&clock).map_err(|e| input(e.to_string()))?,
+                hlc: stamp(),
+            }];
+            changes.extend(ended(one_running(&after), stamp));
+            Ok(changes)
+        })?;
+        Ok(id.to_string())
+    }
+
+    /// [`Samu::clock_out`] with the time the clock ends, never before it
+    /// began; `false` when none runs.
+    pub(crate) fn clock_out_at(&self, at: Timestamp) -> Result<bool, MobileError> {
+        let mut stopped = false;
+        self.queue(|objects, stamp| {
+            let Some(clock) = running(&objects.clocks) else {
+                return Ok(Vec::new());
+            };
+            stopped = true;
+            Ok(ended(
+                vec![Ending {
+                    clock: clock.id,
+                    end: at.max(clock.start),
+                }],
+                stamp,
+            ))
+        })?;
+        Ok(stopped)
     }
 }
