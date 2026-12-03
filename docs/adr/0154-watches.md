@@ -1,7 +1,7 @@
 ---
 number: 0154
 title: Watches – the Android app answers a small contract of lists and actions to other apps on the phone; each kind of watch is an adapter app of its own
-status: draft
+status: accepted
 date: 2026-12-03
 adds_to: ["0004", "0028", "0046", "0091", "0092"]
 ---
@@ -169,11 +169,11 @@ Considered and not taken:
     version.** An adapter ignores fields it does not know. The app
     answers every version it still supports and says in `index` which
     those are.
-12. **The contract can be exercised without a watch.** `index`, `view`
-    and `apply` are built beside the mirror and the outbox, not in the
-    app, and the CLI speaks them on a computer (`samu watch index`,
-    `samu watch view`, `samu watch apply`). The fixtures, the actions
-    and the remembered ids are tested there.
+12. **The contract is built once, in `samu-mobile`**, over the
+    functions the app's lists and widgets already use, and tested
+    there without a watch: the fixtures, each action, the remembered
+    ids. It is a contract of the app, not a route of the server, so
+    the server, the replica on a computer and the CLI do not speak it.
 
 ## Consequences
 
@@ -193,8 +193,10 @@ Considered and not taken:
   capture. That is why §10 asks, where the ring's and the scope's
   receivers (0032, 0043 §8) are open.
 - Order of building: the types and fixtures in `samu-api`; `index`,
-  `view` and `apply` over the replica with the CLI; the provider and
-  the settings in the app; then the adapter and the watch app.
+  `view` and `apply` in `samu-mobile`; the provider and the settings
+  in the app; `docs/watch.md`; then the adapter and the watch app.
+- The contract cannot be tried on a computer. An adapter is developed
+  against the app on a phone or an emulator.
 
 ## Open
 
