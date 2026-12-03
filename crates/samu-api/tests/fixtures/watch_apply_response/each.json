@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "outcomes": [
+    {
+      "id": "a1",
+      "status": "applied"
+    },
+    {
+      "id": "a2",
+      "status": "duplicate"
+    },
+    {
+      "id": "a3",
+      "status": "refused",
+      "reason": "no clock is running"
+    }
+  ]
+}

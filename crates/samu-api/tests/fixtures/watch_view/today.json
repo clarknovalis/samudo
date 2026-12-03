@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "today",
+  "rows": [
+    {
+      "id": "01920000-0000-7000-8000-000000000002",
+      "title": "Scan the receipt",
+      "line": "due 14:00",
+      "mark": "soon"
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000004",
+      "title": "Renew the passport",
+      "line": "due yesterday",
+      "mark": "overdue"
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000005",
+      "title": "Call the plumber",
+      "mark": "flagged"
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000006",
+      "title": "Water",
+      "line": "5/8 glasses · streak 12",
+      "habit": {
+        "button": "amount",
+        "met": false,
+        "amount": 5,
+        "target": 8,
+        "unit": "glass",
+        "presets": [
+          1,
+          2,
+          3,
+          5,
+          10
+        ],
+        "streak": 12
+      }
+    }
+  ],
+  "next": "01920000-0000-7000-8000-000000000006"
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "habits",
+  "rows": [
+    {
+      "id": "01920000-0000-7000-8000-000000000007",
+      "title": "Stretch",
+      "line": "streak 3",
+      "habit": {
+        "button": "done",
+        "met": true,
+        "amount": 1,
+        "target": 1,
+        "streak": 3
+      }
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000008",
+      "title": "Push-ups",
+      "line": "2/3 · streak 0",
+      "habit": {
+        "button": "count",
+        "met": false,
+        "amount": 2,
+        "target": 3,
+        "streak": 0
+      }
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000009",
+      "title": "No sweets",
+      "line": "free for 9 days",
+      "habit": {
+        "button": "relapse",
+        "met": true,
+        "amount": 0,
+        "target": 0,
+        "streak": 9
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "versions": [
+    1
+  ],
+  "views": [
+    {
+      "id": "today",
+      "kind": "today",
+      "title": "Today",
+      "count": 5
+    },
+    {
+      "id": "inbox",
+      "kind": "inbox",
+      "title": "Inbox",
+      "count": 3
+    },
+    {
+      "id": "habits",
+      "kind": "habits",
+      "title": "Habits",
+      "count": 4
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000001",
+      "kind": "perspective",
+      "title": "Waiting",
+      "count": 2
+    }
+  ],
+  "clock": {
+    "task": "01920000-0000-7000-8000-000000000002",
+    "title": "Scan the receipt",
+    "started": "2026-12-03T08:59:00Z"
+  },
+  "templates": [
+    {
+      "id": "01920000-0000-7000-8000-000000000003",
+      "title": "Call"
+    }
+  ]
+}

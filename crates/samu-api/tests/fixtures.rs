@@ -28,7 +28,8 @@ use samu_api::{
     PairCodeRequest, PairRequest, Perspective, Project, ProjectAvailability, Register, Registered,
     RegistrationInfo, Reminder, RenderRequest, RenderResponse, Report, ReportRow, ResetNotice,
     ScheduledScope, Scope, SessionInfo, SessionSummary, Tag, Task, TaskStatus, Template,
-    ToProjectRequest, ToProjectResponse,
+    ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse, WatchError,
+    WatchIndex, WatchView, WatchViewRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -125,6 +126,12 @@ const TYPES: &[(&str, RoundTrip)] = &[
     ("handover_response", round_trip::<HandoverResponse>),
     ("handover_meta", round_trip::<HandoverMeta>),
     ("handover_answer", round_trip::<HandoverAnswer>),
+    ("watch_index", round_trip::<WatchIndex>),
+    ("watch_view_request", round_trip::<WatchViewRequest>),
+    ("watch_view", round_trip::<WatchView>),
+    ("watch_apply_request", round_trip::<WatchApplyRequest>),
+    ("watch_apply_response", round_trip::<WatchApplyResponse>),
+    ("watch_error", round_trip::<WatchError>),
     ("document", round_trip::<Document>),
     ("render_request", round_trip::<RenderRequest>),
     ("render_response", round_trip::<RenderResponse>),
@@ -281,6 +288,15 @@ fn unknown_enum_values_read_as_unknown() {
         ("document/markdown.json", &["blocks", "3", "align", "1"]),
         ("render_request/two.json", &["texts", "1", "format"]),
         ("attachment/transcript_pending.json", &["transcript_state"]),
+        ("watch_index/full.json", &["views", "0", "kind"]),
+        ("watch_view/today.json", &["rows", "0", "mark"]),
+        ("watch_view/today.json", &["rows", "3", "habit", "button"]),
+        ("watch_apply_request/each.json", &["actions", "0", "kind"]),
+        ("watch_apply_request/each.json", &["actions", "3", "entry"]),
+        (
+            "watch_apply_response/each.json",
+            &["outcomes", "0", "status"],
+        ),
     ];
     for (file, pointer) in cases {
         let dir = file.split('/').next().unwrap();

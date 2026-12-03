@@ -44,6 +44,7 @@ mod report;
 mod session;
 mod status;
 mod time;
+mod watch;
 
 pub use calendar::{
     APPOINTMENT_FIELDS, AlarmRelated, Alert, Appointment, AppointmentAlarm, AppointmentEdit,
@@ -106,6 +107,12 @@ pub use status::{
     NextRepeat, ProjectAvailability, Reason, ScheduledScope, TaskStatus,
 };
 pub use time::{Repeat, RepeatMode, When};
+pub use watch::{
+    WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest, WatchApplyResponse, WatchClock,
+    WatchError, WatchFailure, WatchHabit, WatchHabitButton, WatchIndex, WatchMark, WatchOutcome,
+    WatchRow, WatchStatus, WatchTemplate, WatchView, WatchViewInfo, WatchViewKind,
+    WatchViewRequest,
+};
 
 /// The version of this crate, which is the version of the wire format.
 ///

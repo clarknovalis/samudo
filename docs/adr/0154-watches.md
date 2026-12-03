@@ -91,7 +91,7 @@ Considered and not taken:
      "rows": [
        {"id": "0192…", "title": "Scan the receipt", "line": "due 14:00", "mark": "soon"},
        {"id": "0192…", "title": "Water", "line": "5/8 glasses · streak 12",
-        "habit": {"button": "count", "met": false, "amount": 5, "target": 8,
+        "habit": {"button": "amount", "met": false, "amount": 5, "target": 8,
                   "unit": "glass", "presets": [1, 2, 3, 5, 10], "streak": 12}}
      ],
      "next": "0192…"
