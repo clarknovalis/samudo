@@ -70,6 +70,7 @@ Considered and not taken:
    ```json
    {
      "version": 1,
+     "versions": [1],
      "views": [
        {"id": "today", "kind": "today", "title": "Today", "count": 5},
        {"id": "inbox", "kind": "inbox", "title": "Inbox", "count": 3},
@@ -104,7 +105,16 @@ Considered and not taken:
    - `habit.button` is `done`, `count`, `amount` or `relapse`, as the
      app's rows have it (0092 §2).
    - `limit` is the watch's to choose, at most 50. `next` is absent on
-     the last page.
+     the last page; `after` takes the `next` of the page before. When
+     the row it names has left the view, the answer is the error
+     `unknown_after`, and the watch loads the view from its start.
+   - `versions` lists the versions the app answers (§11).
+   - A read that cannot be answered gets
+     `{"version": 1, "error": {"code": "unknown_view", "reason": "…"}}`
+     instead. The codes are `unknown_view`, `unknown_after`,
+     `unsupported_version`, `bad_request` and `failed`; `reason` is
+     English text for a log, not for the watch's face. `apply` answers
+     the same when the whole call cannot be read.
    - `clock` is absent when no clock runs. The watch counts the seconds
      from `started` itself.
 5. **One write.** `apply` takes actions and answers one outcome each:
@@ -130,12 +140,15 @@ Considered and not taken:
    ```
 
    - `id` is any text the watch makes up, unique per adapter. The app
-     remembers the ids it has applied for seven days, so an action
-     delivered twice is applied once.
+     remembers the ids it has applied for seven days, per adapter, so
+     an action delivered twice is applied once.
    - `at` is the watch's time. It is content where time is content:
-     the start and the end of a clock, and the creation of a captured
-     task. It is never a stamp of the sync. An `at` later than the
-     phone's time, or older than seven days, is refused.
+     the start and the end of a clock, the completion of a task, with
+     the end of a clock that stops with it, and the creation of a
+     captured task. It is never a stamp of the sync. An `at` up to two
+     minutes after the phone's time counts as the phone's time, since
+     two clocks never agree to the second; one later than that, or
+     older than seven days, is refused.
    - `capture` with `text` goes through quick capture as typed text
      does. With `template` and no text it files the template's line
      with the time in it, to be completed on the phone: the way to
@@ -208,3 +221,14 @@ Considered and not taken:
   found on the device.
 - Whether the selection of §8 should be per adapter after all, once a
   second watch exists.
+
+## Changes
+
+- 2026-12-03: §4 showed no `versions` in `index`, though §11 asks for
+  it, and said neither what a read answers that cannot be answered nor
+  what an `after` does whose row is gone.
+- 2026-12-03: §5 refused every `at` later than the phone's time, so a
+  watch running two seconds fast had each action refused; and it did
+  not count the completion of a task as time that is content, so a
+  task completed out of reach of the phone was completed when the
+  action arrived.
