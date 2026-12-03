@@ -306,6 +306,16 @@ impl Samu {
         }
     }
 
+    /// What a caller is answered that the user has not allowed (ADR 0154
+    /// §10). Who is allowed is the app's to know, per phone; the words of
+    /// the refusal are here, with the other errors.
+    pub fn watch_not_allowed(&self) -> String {
+        failure((
+            "not_allowed",
+            "the user has not allowed this app; it is listed in the settings, under watches".into(),
+        ))
+    }
+
     /// Every view the watches can show (ADR 0154 §8): the chosen ones
     /// first, in their order, then the others. A block perspective is not
     /// among them.
@@ -892,6 +902,15 @@ mod tests {
             error(&samu.watch_apply("a".into(), json!({"version": 9, "actions": []}).to_string())),
             "unsupported_version"
         );
+    }
+
+    #[test]
+    fn a_caller_that_is_not_allowed_gets_an_error_of_the_contract() {
+        let answer = phone().watch_not_allowed();
+        let refused: WatchError = serde_json::from_str(&answer).unwrap();
+        assert_eq!(refused.version, WATCH_VERSION);
+        assert_eq!(refused.error.code, "not_allowed");
+        assert!(!refused.error.reason.is_empty());
     }
 
     #[test]
