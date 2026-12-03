@@ -291,3 +291,10 @@ adb shell am broadcast -a de.samudo.app.action.RING -p de.samudo.app --es text "
 ```
 
 Back to the sign-in screen: `adb shell pm clear de.samudo.app`.
+
+## Watches
+
+A smartwatch is served by an adapter app on the phone, which asks the
+app for lists and sends it actions. *Settings → Watches* chooses the
+views a watch shows and allows each adapter; until then it reads and
+writes nothing. What an adapter speaks is in [Watches](watch.md).

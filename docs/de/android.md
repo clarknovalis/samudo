@@ -317,3 +317,11 @@ adb shell am broadcast -a de.samudo.app.action.RING -p de.samudo.app --es text "
 ```
 
 Zurück zum Anmeldebildschirm: `adb shell pm clear de.samudo.app`.
+
+## Uhren
+
+Eine Smartwatch wird von einer Adapter-App auf dem Handy bedient, die die
+App nach Listen fragt und ihr Aktionen schickt. *Einstellungen → Uhren*
+wählt die Ansichten, die eine Uhr zeigt, und erlaubt jeden Adapter; bis
+dahin liest und schreibt er nichts. Was ein Adapter spricht, steht unter
+[Uhren](watch.md).

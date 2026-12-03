@@ -41,6 +41,8 @@ it looks like is on <https://samudo.de>, and it can be tried in the
 
 - [Architecture](architecture.md): crates, data flow, rules.
 - [HTTP API](api.md): sign-in, reading, changes, live events.
+- [Watches](watch.md): the contract the Android app answers to an
+  adapter app for a watch.
 - Building the app: [`android/README.md`](../android/README.md); the web
   UI's internals: [`web/README.md`](../web/README.md) (both German).
 
