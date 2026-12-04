@@ -88,7 +88,7 @@ direkt erreicht wird: Dann könnte jeder diese Header mitschicken.
 | `--trust-proxy` | `SAMU_TRUST_PROXY` | aus | glaubt `X-Forwarded-Host` und `X-Forwarded-Proto` für die Adresse im Kopplungscode; nur hinter einem Reverse-Proxy, der sie setzt |
 | `--blob-max-bytes` | `SAMU_BLOB_MAX_BYTES` | 50 MB | größter Anhang; nie mehr als 50 MB |
 | `--blob-quota-bytes` | `SAMU_BLOB_QUOTA_BYTES` | keine | alle Anhänge eines Kontos zusammen |
-| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | alle | Hosts, von denen Kalender abgerufen werden, durch Kommas getrennt |
+| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | alle mit öffentlicher Adresse | Hosts, von denen Kalender abgerufen werden, durch Kommas getrennt; ein hier genannter Host darf auch eine private Adresse haben |
 | `--brake-exempt` | `SAMU_BRAKE_EXEMPT` | keine | Konten mit öffentlichem Passwort, durch Kommas getrennt: ihre Anmeldungen werden nicht gebremst |
 | `--demo-reset-minutes` | `SAMU_DEMO_RESET_MINUTES` | keiner | alle N Minuten ab Mitternacht ein Reset der Demo: die Web-Oberfläche zeigt ein Banner dazu |
 | `--registration` | `SAMU_REGISTRATION` | `off` | wer über HTTP ein Konto anlegen darf: `off`, `demo` oder `open`; siehe [Registrierung](#registrierung) |
@@ -289,10 +289,14 @@ damit anstellen kann:
   an. Ein Neustart vergisst all das.
 - **Anhänge**: `SAMU_BLOB_MAX_BYTES` und `SAMU_BLOB_QUOTA_BYTES` setzen,
   damit die Platte nicht vollläuft.
-- **Kalender**: Mit `SAMU_SECRET_KEY` ruft der Server jede Adresse ab, die
-  ein Benutzer ihm als Kalender gibt, auch im eigenen Netz.
-  `SAMU_CALENDAR_HOSTS=cal.example.org` begrenzt das auf die genannten
-  Hosts; Weiterleitungen auf andere Hosts werden nicht verfolgt.
+- **Kalender**: Mit `SAMU_SECRET_KEY` ruft der Server die Adressen ab,
+  die seine Benutzer ihm als Kalender geben, aber keine im eigenen Netz:
+  nicht diesen Rechner, keine private und keine Link-Local-Adresse, egal
+  welcher Name dorthin zeigt. `SAMU_CALENDAR_HOSTS=cal.example.org`
+  begrenzt den Abruf auf die genannten Hosts, und Weiterleitungen auf
+  andere Hosts werden nicht verfolgt. Ein genannter Host darf eine
+  private Adresse haben: so erreicht der Server einen Kalenderserver im
+  selben Netz.
 - **Registrierung**: aus lassen, oder `demo`, dessen Konten von selbst
   gehen. `open` auf einem öffentlichen Server sammelt fremde Daten.
 

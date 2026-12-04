@@ -87,7 +87,7 @@ reached directly: then anyone could send these headers.
 | `--trust-proxy` | `SAMU_TRUST_PROXY` | off | believe `X-Forwarded-Host` and `X-Forwarded-Proto` for the address in a pairing code; only behind a reverse proxy that sets them |
 | `--blob-max-bytes` | `SAMU_BLOB_MAX_BYTES` | 50 MB | largest attachment; never more than 50 MB |
 | `--blob-quota-bytes` | `SAMU_BLOB_QUOTA_BYTES` | none | all attachments of one account together |
-| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | any | hosts calendars are fetched from, separated by commas |
+| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | any with a public address | hosts calendars are fetched from, separated by commas; a host named here may have a private address too |
 | `--handover-hosts` | `SAMU_HANDOVER_HOSTS` | any over https | hosts a note may be [handed over](handover.md) to, separated by commas; a host named here may be reached over http too |
 | `--handover-max-bytes` | `SAMU_HANDOVER_MAX_BYTES` | no limit | bytes of files one hand-over may carry |
 | `--brake-exempt` | `SAMU_BRAKE_EXEMPT` | none | accounts with a public password, separated by commas: their sign-ins are not braked |
@@ -278,10 +278,13 @@ A server anyone can reach should limit what a stranger can do with it:
   anyone can lock it for everyone.
 - **Attachments**: set `SAMU_BLOB_MAX_BYTES` and `SAMU_BLOB_QUOTA_BYTES`
   so the disk cannot fill up.
-- **Calendars**: with `SAMU_SECRET_KEY` the server fetches whatever
-  address a user gives it as a calendar, also inside your own network.
-  `SAMU_CALENDAR_HOSTS=cal.example.org` limits that to the hosts you
-  name; redirects to other hosts are not followed.
+- **Calendars**: with `SAMU_SECRET_KEY` the server fetches the addresses
+  its users give it as calendars, but none inside your own network: not
+  this computer, not a private or link-local address, whatever name
+  points there. `SAMU_CALENDAR_HOSTS=cal.example.org` limits fetching to
+  the hosts you name, and redirects to other hosts are not followed. A
+  host you name may have a private address: that is how the server
+  reaches a calendar server in the same network.
 - **Registration**: leave it `off`, or use `demo`, whose accounts go by
   themselves. `open` on a public server collects strangers' data.
 

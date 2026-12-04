@@ -1025,10 +1025,9 @@ async fn only_the_allowed_hosts_are_fetched_from() {
         axum::serve(listener, redirecting).await.unwrap();
     });
     let (address, dir) = start_with(true, |state| {
-        state
-            .with_secret_key(Some(key()))
-            .with_calendar_hosts(Some(vec!["127.0.0.1".into()]))
-            .unwrap()
+        state.with_secret_key(Some(key())).with_fetcher(
+            crate::calendar::Fetcher::on_hosts(Some(vec!["127.0.0.1".into()])).unwrap(),
+        )
     })
     .await;
     let token = sign_in(address).await;
@@ -1075,4 +1074,96 @@ async fn only_the_allowed_hosts_are_fetched_from() {
     let answer = call(address, "POST", &refresh, Some(&token), None).await;
     assert!(answer.json().get("error").is_none(), "{}", answer.body);
     assert_eq!(ask(&dir, LIVE), 3);
+}
+
+/// ADR 0097 §3: a server without a list of hosts fetches from no private
+/// address, written as one or behind a name; a profile does.
+#[tokio::test]
+async fn a_server_fetches_from_no_private_address() {
+    let (ics, served) = ics_server().await;
+    let by_name = json!({"url": format!("http://localhost:{}/cal.ics", ics.port())});
+
+    // The probe that must find something: where nothing is refused, the
+    // same address behind the same name is fetched.
+    let (address, dir) = start_with(true, |state| state.with_secret_key(Some(key()))).await;
+    let token = sign_in(address).await;
+    let calendar = add_calendar(address, &token).await;
+    let path = format!("/calendars/{calendar}/source");
+    let refresh = format!("/calendars/{calendar}/refresh");
+    let answer = call(address, "PUT", &path, Some(&token), Some(&by_name)).await;
+    assert_eq!(answer.status, 204, "{}", answer.body);
+    let answer = call(address, "POST", &refresh, Some(&token), None).await;
+    assert!(answer.json().get("error").is_none(), "{}", answer.body);
+    let fetched = served.load(Ordering::SeqCst);
+    assert!(fetched > 0);
+    assert_eq!(ask(&dir, LIVE), 3);
+
+    let (address, dir) = start_with(true, |state| {
+        state
+            .with_secret_key(Some(key()))
+            .with_fetcher(crate::calendar::Fetcher::on_hosts(None).unwrap())
+    })
+    .await;
+    let token = sign_in(address).await;
+    let calendar = add_calendar(address, &token).await;
+    let path = format!("/calendars/{calendar}/source");
+    let refresh = format!("/calendars/{calendar}/refresh");
+    let port = ics.port();
+
+    // Written as an address, in every spelling a URL has for it.
+    for url in [
+        format!("http://127.0.0.1:{port}/cal.ics"),
+        format!("webcal://127.0.0.1:{port}/cal.ics"),
+        format!("http://2130706433:{port}/cal.ics"),
+        format!("http://0x7f.1:{port}/cal.ics"),
+        format!("http://[::1]:{port}/cal.ics"),
+        format!("http://[::ffff:127.0.0.1]:{port}/cal.ics"),
+        "http://169.254.169.254/latest/meta-data/".to_string(),
+        "https://192.168.1.10/cal.ics".to_string(),
+        "https://100.100.0.7/cal.ics".to_string(),
+    ] {
+        let answer = call(
+            address,
+            "PUT",
+            &path,
+            Some(&token),
+            Some(&json!({"url": url})),
+        )
+        .await;
+        assert_eq!(answer.status, 400, "{url}: {}", answer.body);
+        assert!(answer.body.contains("private addresses"), "{}", answer.body);
+    }
+    assert_eq!(ask(&dir, "SELECT count(*) FROM calendar_source"), 0);
+    let answer = call(
+        address,
+        "POST",
+        "/calendars/discover",
+        Some(&token),
+        Some(&json!({"url": format!("http://127.0.0.1:{port}/")})),
+    )
+    .await;
+    assert_eq!(answer.status, 400, "{}", answer.body);
+
+    // Behind a name: taken as a source, and refused when the name turns
+    // out to stand for this computer.
+    let answer = call(address, "PUT", &path, Some(&token), Some(&by_name)).await;
+    assert_eq!(answer.status, 204, "{}", answer.body);
+    let answer = call(address, "POST", &refresh, Some(&token), None).await;
+    let error = answer.json()["error"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    assert!(error.contains("private addresses"), "{}", answer.body);
+    assert!(!error.contains("localhost"), "{}", answer.body);
+    assert_eq!(served.load(Ordering::SeqCst), fetched);
+    assert_eq!(ask(&dir, LIVE), 0);
+    let answer = call(
+        address,
+        "POST",
+        "/calendars/discover",
+        Some(&token),
+        Some(&json!({"url": format!("http://localhost:{port}/")})),
+    )
+    .await;
+    assert!(answer.body.contains("private addresses"), "{}", answer.body);
 }

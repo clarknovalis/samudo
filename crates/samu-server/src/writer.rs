@@ -241,7 +241,7 @@ impl crate::calendar::Fetcher {
             .resource(reqwest::Method::GET, url.clone(), &job.source)
             .send()
             .await
-            .map_err(|e| Wrote::Retry(e.without_url().to_string()))?;
+            .map_err(|e| Wrote::Retry(crate::calendar::reason(e)))?;
         match response.status() {
             StatusCode::NOT_FOUND | StatusCode::GONE => Ok(None),
             status if status.is_success() => {
@@ -249,7 +249,7 @@ impl crate::calendar::Fetcher {
                 let text = response
                     .text()
                     .await
-                    .map_err(|e| Wrote::Retry(e.without_url().to_string()))?;
+                    .map_err(|e| Wrote::Retry(crate::calendar::reason(e)))?;
                 Ok(Some((text, etag)))
             }
             status => Err(refused(status)),
@@ -271,8 +271,8 @@ impl crate::calendar::Fetcher {
         let collection = job.source.source.url.as_str();
         // Not to a host the server does not fetch from (ADR 0097 §3); a
         // move leaves the old one where it is then.
-        if !self.allows(collection) {
-            return Wrote::Fail(crate::calendar::HOST_NOT_ALLOWED.into());
+        if let Some(why) = self.refuses(collection) {
+            return Wrote::Fail(why.into());
         }
         let outcome = if job.appointments.is_empty() {
             self.delete(job).await
@@ -283,7 +283,7 @@ impl crate::calendar::Fetcher {
         };
         // A move: what was in the old calendar goes there once it is here.
         if let (Wrote::Put { .. }, Some((source, href))) = (&outcome, &job.from)
-            && self.allows(&source.source.url)
+            && self.refuses(&source.source.url).is_none()
             && let Some(url) = address(&source.source.url, href)
         {
             match self
@@ -326,7 +326,7 @@ impl crate::calendar::Fetcher {
             .send()
             .await;
         match response {
-            Err(e) => Wrote::Retry(e.without_url().to_string()),
+            Err(e) => Wrote::Retry(crate::calendar::reason(e)),
             Ok(r) if r.status().is_success() => {
                 let etag = match etag_of(&r) {
                     Some(etag) => Some(etag),
@@ -376,7 +376,7 @@ impl crate::calendar::Fetcher {
             request = request.header(reqwest::header::IF_MATCH, etag);
         }
         match request.send().await {
-            Err(e) => Wrote::Retry(e.without_url().to_string()),
+            Err(e) => Wrote::Retry(crate::calendar::reason(e)),
             Ok(r) if r.status().is_success() => {
                 let etag = match etag_of(&r) {
                     Some(etag) => Some(etag),
@@ -417,7 +417,7 @@ impl crate::calendar::Fetcher {
             request = request.header(reqwest::header::IF_MATCH, etag);
         }
         match request.send().await {
-            Err(e) => Wrote::Retry(e.without_url().to_string()),
+            Err(e) => Wrote::Retry(crate::calendar::reason(e)),
             Ok(r) if r.status().is_success() || r.status() == StatusCode::NOT_FOUND => {
                 Wrote::Deleted
             }

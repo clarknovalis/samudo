@@ -141,7 +141,8 @@ impl AppState {
             server: Mutex::new(ServerStore::open(&data.join("server.db"))?),
             accounts: Mutex::new(Accounts::default()),
             secret_key: None,
-            fetcher: crate::calendar::Fetcher::new()?,
+            // Open until `with_fetcher` says what this one is.
+            fetcher: crate::calendar::Fetcher::anywhere()?,
             writing: tokio::sync::Mutex::new(()),
             transcriber: None,
             handover: crate::handover::Sender::new(None, None)?,
@@ -223,13 +224,12 @@ impl AppState {
         self
     }
 
-    /// Fetching calendars only from these hosts, when given (ADR 0097 §3).
-    pub(crate) fn with_calendar_hosts(
-        mut self,
-        hosts: Option<Vec<String>>,
-    ) -> anyhow::Result<Self> {
-        self.fetcher = crate::calendar::Fetcher::on_hosts(hosts)?;
-        Ok(self)
+    /// How calendars are fetched: as a server or as a profile does
+    /// (ADR 0097 §3).
+    #[must_use]
+    pub(crate) fn with_fetcher(mut self, fetcher: crate::calendar::Fetcher) -> Self {
+        self.fetcher = fetcher;
+        self
     }
 
     /// Without the brake per name for these accounts (ADR 0098 §1).

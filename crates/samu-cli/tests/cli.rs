@@ -79,6 +79,10 @@ impl Server {
                 "SAMU_SECRET_KEY",
                 "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
             )
+            // The calendars of the tests are served on this computer, which a
+            // server fetches from only when its operator names the host
+            // (ADR 0097 §3).
+            .env("SAMU_CALENDAR_HOSTS", "127.0.0.1")
             .envs(env.iter().copied())
             .stderr(Stdio::piped())
             .spawn()

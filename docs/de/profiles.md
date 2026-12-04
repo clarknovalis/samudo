@@ -100,6 +100,10 @@ Diesen Schlüssel nie ersetzen: Ein neuer kann die gespeicherten Quellen
 nicht öffnen. Eine Replik ruft keine Kalender ab; das ist Sache des
 Servers.
 
+Ein Profil ruft Kalender von jeder Adresse ab, auch aus dem eigenen
+Netz; nur ein Server hält sich an öffentliche Adressen
+([Selbst hosten](self-hosting.md)).
+
 ## Zeichnungen und Transkripte eines lokalen Profils
 
 Ein lokales Profil ist ein eigener Server und nennt darum seine eigenen

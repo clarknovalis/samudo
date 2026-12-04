@@ -96,6 +96,10 @@ systemctl --user restart samu@work
 Never replace that key: a new one cannot open the stored sources. A
 replica fetches no calendars; that is the server's job.
 
+A profile fetches calendars from any address, also one in your own
+network; only a server keeps to public addresses
+([self-hosting](self-hosting.md)).
+
 ## Drawings and transcripts of a local profile
 
 A local profile is a server of its own, so it names its own editors for

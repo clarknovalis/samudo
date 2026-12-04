@@ -57,12 +57,27 @@ Server configuration; without it everything stays as before.
 
 ### §3 Allowed calendar hosts
 
+- A server fetches calendars from public addresses only. Not from this
+  computer, a private network (10/8, 172.16/12, 192.168/16, fc00::/7),
+  the shared address space of carriers and overlay networks (RFC 6598),
+  a link-local address (169.254/16, fe80::/10, where cloud metadata
+  lives) or a reserved range, also when the address is written inside
+  an IPv6 one.
+- An address written as a number is refused where it is given: when
+  setting the source (`PUT /calendars/{id}/source`, 400), on discovery
+  (`POST /calendars/discover`, also after every redirect), on fetching
+  and on writing back (ADR 0068). A name is judged by what it resolves
+  to, in the resolver of the connection itself, so every redirect is
+  covered and a name that changes its answer gains nothing; the fetch
+  fails and the calendar says why. The reason never names the address.
 - `SAMU_CALENDAR_HOSTS=host1,host2`: when set, the server fetches only
-  addresses on these hosts. Another one is refused when setting the source
-  (`PUT /calendars/{id}/source`, 400), on discovery (`POST
-  /calendars/discover`, also after every redirect), on fetching and on
-  writing back (ADR 0068): a redirect to another host is not followed.
-- Without the variable any host, as before.
+  addresses on these hosts, and a redirect to another host is not
+  followed. A host named here may have a private address: the operator
+  vouches for it. This is how a server reaches a calendar in its own
+  network.
+- A local profile fetches from any address. Its user runs it on their
+  own computer and reaches whatever it reaches; there is nobody to
+  protect that network from.
 
 ### §4 The demo
 
@@ -72,7 +87,10 @@ the maintainer's installation and not part of this repository.
 
 ## Consequences
 
-- Private servers and local profiles change only through the login brake.
+- Local profiles change only through the login brake. A private server
+  whose calendars live in its own network names their hosts in
+  `SAMU_CALENDAR_HOSTS`; until then those calendars are not fetched and
+  say so.
 - Whoever mistypes five times waits up to 15 minutes; `samu-server
   account passwd` does not lift that, a restart does.
 - Someone can block the login of a known account for 15 minutes by
@@ -81,4 +99,8 @@ the maintainer's installation and not part of this repository.
 
 ## Changes
 
-None yet.
+- 2026-12-04: §3 used to fetch from any host without the variable, also
+  inside the server's own network, which left the protection to an
+  operator who knew to ask for it. Now a server fetches from public
+  addresses only, judged after the name is resolved; a host the variable
+  names may be private, and a local profile stays open.

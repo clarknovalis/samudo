@@ -26,6 +26,7 @@ use serde::Deserialize;
 
 use crate::app::{AppState, Failure, Session, lock};
 use crate::caldav;
+use crate::public_net::{self, PRIVATE_NOT_ALLOWED, PublicOnly};
 
 /// A line on stderr that never takes the server down: whoever started it
 /// may have read the first line and closed the pipe, and `eprintln!` panics
@@ -53,17 +54,47 @@ pub(crate) struct Fetcher {
     manual: reqwest::Client,
     /// The hosts it may fetch from; any without (ADR 0097 §3).
     hosts: Option<Arc<[String]>>,
+    /// Whether a host that is not named must have a public address
+    /// (ADR 0097 §3).
+    public_only: bool,
 }
 
 /// A calendar address on a host the server does not fetch from.
 pub(crate) const HOST_NOT_ALLOWED: &str = "this server fetches no calendars from that host";
 
-/// Whether `url` is on one of `hosts`; any is without a list.
-fn allowed(hosts: Option<&[String]>, url: &reqwest::Url) -> bool {
-    hosts.is_none_or(|hosts| {
-        url.host_str()
-            .is_some_and(|host| hosts.iter().any(|h| h.eq_ignore_ascii_case(host)))
-    })
+/// Why `url` is not fetched from, if it is not. With a list only its
+/// hosts, and those wherever they are: the operator named them. Without
+/// one, and with `public_only`, no host written as a private address; a
+/// name is judged by the resolver, when it is known what it stands for.
+fn refusal(
+    hosts: Option<&[String]>,
+    public_only: bool,
+    url: &reqwest::Url,
+) -> Option<&'static str> {
+    match hosts {
+        Some(hosts) => {
+            let named = url
+                .host_str()
+                .is_some_and(|host| hosts.iter().any(|h| h.eq_ignore_ascii_case(host)));
+            (!named).then_some(HOST_NOT_ALLOWED)
+        }
+        None if public_only => url
+            .host_str()
+            .and_then(public_net::literal)
+            .is_some_and(|ip| !public_net::is_public(ip))
+            .then_some(PRIVATE_NOT_ALLOWED),
+        None => None,
+    }
+}
+
+/// What a failed request says: never the address, it may carry the
+/// secret; and the reason itself when a private address was refused.
+pub(crate) fn reason(error: reqwest::Error) -> String {
+    if public_net::is_private(&error) {
+        PRIVATE_NOT_ALLOWED.to_string()
+    } else {
+        error.without_url().to_string()
+    }
 }
 
 impl Fetcher {
@@ -72,61 +103,78 @@ impl Fetcher {
         &self.client
     }
 
-    pub(crate) fn new() -> anyhow::Result<Self> {
-        Self::on_hosts(None)
+    /// From any address, also a private one: for a profile on its user's
+    /// own computer, who reaches what the profile reaches (ADR 0097 §3).
+    pub(crate) fn anywhere() -> anyhow::Result<Self> {
+        Self::build(None, false)
     }
 
-    /// Only for these hosts, when given (ADR 0097 §3): also a redirect
-    /// to another is not followed.
+    /// For a server (ADR 0097 §3): only from these hosts, when given,
+    /// and a redirect to another is not followed; without a list from
+    /// any host, but from no private address.
     pub(crate) fn on_hosts(hosts: Option<Vec<String>>) -> anyhow::Result<Self> {
+        Self::build(hosts, true)
+    }
+
+    fn build(hosts: Option<Vec<String>>, public_only: bool) -> anyhow::Result<Self> {
         let hosts: Option<Arc<[String]>> = hosts.map(Into::into);
         let within = hosts.clone();
         let policy = reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() > HOPS {
                 attempt.error(format!("more than {HOPS} redirects"))
-            } else if !allowed(within.as_deref(), attempt.url()) {
-                attempt.error(HOST_NOT_ALLOWED)
+            } else if let Some(why) = refusal(within.as_deref(), public_only, attempt.url()) {
+                attempt.error(why)
             } else {
                 attempt.follow()
             }
         });
-        let client = reqwest::Client::builder()
-            .timeout(TIMEOUT)
-            .user_agent(concat!("samu/", env!("CARGO_PKG_VERSION")))
-            .redirect(policy)
-            .build()?;
-        let manual = reqwest::Client::builder()
-            .timeout(TIMEOUT)
-            .user_agent(concat!("samu/", env!("CARGO_PKG_VERSION")))
+        let builder = || {
+            let builder = reqwest::Client::builder()
+                .timeout(TIMEOUT)
+                .user_agent(concat!("samu/", env!("CARGO_PKG_VERSION")));
+            if public_only {
+                // A name is judged by what it resolves to, when the
+                // connection is made.
+                builder.dns_resolver(Arc::new(PublicOnly::new(hosts.clone())))
+            } else {
+                builder
+            }
+        };
+        let client = builder().redirect(policy).build()?;
+        let manual = builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
         Ok(Self {
             client,
             manual,
             hosts,
+            public_only,
         })
     }
 
-    /// Whether the server may fetch from this address (ADR 0097 §3);
-    /// `webcal://` counts as `https://`.
-    pub(crate) fn allows(&self, address: &str) -> bool {
+    /// Why the server does not fetch from this address, if it does not
+    /// (ADR 0097 §3); `webcal://` counts as `https://`.
+    pub(crate) fn refuses(&self, address: &str) -> Option<&'static str> {
         let address = address.trim();
         let address = match address.strip_prefix("webcal://") {
             Some(rest) => format!("https://{rest}"),
             None => address.to_string(),
         };
-        reqwest::Url::parse(&address).is_ok_and(|url| self.allows_url(&url))
+        match reqwest::Url::parse(&address) {
+            Ok(url) => self.refuses_url(&url),
+            Err(_) => Some(HOST_NOT_ALLOWED),
+        }
     }
 
-    fn allows_url(&self, url: &reqwest::Url) -> bool {
-        allowed(self.hosts.as_deref(), url)
+    fn refuses_url(&self, url: &reqwest::Url) -> Option<&'static str> {
+        refusal(self.hosts.as_deref(), self.public_only, url)
     }
 
     /// One fetch of an iCalendar address, conditional on what came last.
     /// An error never names the address: it may carry the secret.
     async fn fetch(&self, stored: &StoredSource, zone: &TimeZone) -> Fetched {
-        if !self.allows(&stored.source.url) {
-            return Fetched::Failed(HOST_NOT_ALLOWED.into());
+        if let Some(why) = self.refuses(&stored.source.url) {
+            return Fetched::Failed(why.into());
         }
         let url = match stored.source.url.strip_prefix("webcal://") {
             Some(rest) => format!("https://{rest}"),
@@ -144,7 +192,7 @@ impl Fetcher {
         }
         let mut response = match request.send().await {
             Ok(response) => response,
-            Err(e) => return Fetched::Failed(e.without_url().to_string()),
+            Err(e) => return Fetched::Failed(reason(e)),
         };
         let status = response.status();
         if status == StatusCode::NOT_MODIFIED {
@@ -215,8 +263,8 @@ impl Fetcher {
         zone: &TimeZone,
     ) -> (Fetched, Option<bool>) {
         let url = stored.source.url.as_str();
-        if !self.allows(url) {
-            return (Fetched::Failed(HOST_NOT_ALLOWED.into()), None);
+        if let Some(why) = self.refuses(url) {
+            return (Fetched::Failed(why.into()), None);
         }
         let mut writable = None;
         let version = match self
@@ -224,7 +272,7 @@ impl Fetcher {
             .send()
             .await
         {
-            Err(e) => return (Fetched::Failed(e.without_url().to_string()), None),
+            Err(e) => return (Fetched::Failed(reason(e)), None),
             Ok(response) if response.status().as_u16() == 207 => {
                 let mut response = response;
                 match body_of(&mut response).await {
@@ -257,7 +305,7 @@ impl Fetcher {
         let query = caldav::calendar_query(first, last);
         let mut response = match self.dav("REPORT", url, "1", query, stored).send().await {
             Ok(response) => response,
-            Err(e) => return (Fetched::Failed(e.without_url().to_string()), writable),
+            Err(e) => return (Fetched::Failed(reason(e)), writable),
         };
         if response.status().as_u16() != 207 {
             return (Fetched::Failed(response.status().to_string()), writable);
@@ -306,8 +354,8 @@ impl Fetcher {
     ) -> Result<(reqwest::Url, String), String> {
         let mut url = start;
         for _ in 0..=HOPS {
-            if !self.allows_url(&url) {
-                return Err(HOST_NOT_ALLOWED.into());
+            if let Some(why) = self.refuses_url(&url) {
+                return Err(why.into());
             }
             let method =
                 reqwest::Method::from_bytes(b"PROPFIND").map_err(|e| format!("PROPFIND: {e}"))?;
@@ -323,10 +371,7 @@ impl Fetcher {
             if let Some(user) = &source.username {
                 request = request.basic_auth(user, source.password.as_deref());
             }
-            let mut response = request
-                .send()
-                .await
-                .map_err(|e| e.without_url().to_string())?;
+            let mut response = request.send().await.map_err(reason)?;
             let status = response.status();
             if status.is_redirection() {
                 let location = response
@@ -486,7 +531,7 @@ async fn body_of(response: &mut reqwest::Response) -> Result<String, String> {
                 body.extend_from_slice(&chunk);
             }
             Ok(None) => break,
-            Err(e) => return Err(e.without_url().to_string()),
+            Err(e) => return Err(reason(e)),
         }
     }
     Ok(String::from_utf8_lossy(&body).into_owned())
@@ -594,8 +639,8 @@ pub(crate) async fn put_source(
     Json(source): Json<CalendarSource>,
 ) -> Result<StatusCode, Failure> {
     let id = calendar_id(&raw)?;
-    if !state.fetcher().allows(&source.url) {
-        return Err(Failure::bad_request(HOST_NOT_ALLOWED));
+    if let Some(why) = state.fetcher().refuses(&source.url) {
+        return Err(Failure::bad_request(why));
     }
     let Some(key) = state.secret_key() else {
         return Err(Failure::status(
@@ -759,8 +804,8 @@ pub(crate) async fn discover_from_calendar(
     };
     let store = state.account(&session.account)?;
     let source = caldav_source(&*lock(&store)?, key, id)?;
-    if !state.fetcher().allows(&source.url) {
-        return Err(Failure::bad_request(HOST_NOT_ALLOWED));
+    if let Some(why) = state.fetcher().refuses(&source.url) {
+        return Err(Failure::bad_request(why));
     }
     let mut found = state
         .fetcher()
@@ -785,8 +830,8 @@ pub(crate) async fn discover(
     Extension(session): Extension<Session>,
     Json(source): Json<CalendarSource>,
 ) -> Result<Json<Vec<DiscoveredCalendar>>, Failure> {
-    if !state.fetcher().allows(&source.url) {
-        return Err(Failure::bad_request(HOST_NOT_ALLOWED));
+    if let Some(why) = state.fetcher().refuses(&source.url) {
+        return Err(Failure::bad_request(why));
     }
     let mut found = state.fetcher().discover(&source).await.map_err(|reason| {
         Failure::status(

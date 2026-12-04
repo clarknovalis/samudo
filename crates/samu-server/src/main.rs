@@ -16,6 +16,7 @@ mod grant;
 mod handover;
 mod hooks;
 mod import;
+mod public_net;
 mod register;
 mod replica;
 mod transcribe;
@@ -510,6 +511,14 @@ async fn serve(
         .map(|k| calendar::parse_key(&k))
         .transpose()?;
     let without_key = key.is_none();
+    // A profile is its user's own computer and fetches from wherever
+    // that reaches; a server from no private address, unless its
+    // operator names the host (ADR 0097 §3).
+    let fetcher = if loopback.is_some() {
+        calendar::Fetcher::anywhere()?
+    } else {
+        calendar::Fetcher::on_hosts(limits.calendar_hosts())?
+    };
     let state = Arc::new(
         app::AppState::new(&data)?
             .with_secret_key(key)
@@ -518,7 +527,7 @@ async fn serve(
             .with_draw_editor(services.draw_editor()?)
             .with_diagram_editor(services.diagram_editor()?)
             .with_blob_limits(limits.blobs())
-            .with_calendar_hosts(limits.calendar_hosts())?
+            .with_fetcher(fetcher)
             .with_handover(limits.handover()?)
             .with_unbraked(&limits.brake_exempt)
             .with_demo_reset(limits.demo_reset_minutes)

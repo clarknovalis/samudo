@@ -23,7 +23,7 @@ use samu_store::{KnownResource, StoredSource};
 use serde::Deserialize;
 
 use crate::app::{AppState, Failure, Session, lock};
-use crate::calendar::{HOST_NOT_ALLOWED, NO_KEY, caldav_source, calendar_id, refresh, say};
+use crate::calendar::{NO_KEY, caldav_source, calendar_id, refresh, say};
 use crate::writer::{address, new_href};
 
 /// The largest file taken: a calendar of many years fits.
@@ -74,8 +74,8 @@ pub(crate) async fn import(
         }
         (source, store.resources_by_uid(id)?)
     };
-    if !state.fetcher().allows(&source.url) {
-        return Err(Failure::bad_request(HOST_NOT_ALLOWED));
+    if let Some(why) = state.fetcher().refuses(&source.url) {
+        return Err(Failure::bad_request(why));
     }
     let split = split_by_uid(text)
         .map_err(|e| Failure::bad_request(format!("not an iCalendar file: {e}")))?;
@@ -171,7 +171,7 @@ async fn put(
         (false, _) => request.header(reqwest::header::IF_NONE_MATCH, "*"),
     };
     match request.send().await {
-        Err(e) => Put::Failed(e.without_url().to_string()),
+        Err(e) => Put::Failed(crate::calendar::reason(e)),
         Ok(r) if r.status().is_success() => {
             if replacing {
                 Put::Replaced
