@@ -226,10 +226,15 @@ struct Limits {
     /// Bytes of all files of an account together; no limit without it.
     #[arg(long, env = "SAMU_BLOB_QUOTA_BYTES")]
     blob_quota_bytes: Option<u64>,
-    /// The hosts calendars are fetched from, separated by commas (ADR 0097
-    /// §3); any without it.
+    /// The only hosts calendars are fetched from, separated by commas
+    /// (ADR 0097 §3); without it any host with a public address.
     #[arg(long, env = "SAMU_CALENDAR_HOSTS", value_delimiter = ',')]
     calendar_hosts: Vec<String>,
+    /// The hosts calendars are fetched from although their address is
+    /// private, separated by commas (ADR 0097 §3): a calendar server in
+    /// the server's own network.
+    #[arg(long, env = "SAMU_CALENDAR_PRIVATE_HOSTS", value_delimiter = ',')]
+    calendar_private_hosts: Vec<String>,
     /// The hosts a note may be handed over to, separated by commas
     /// (ADR 0153 §9); without it any host over https, and this computer
     /// itself over http. A host named here may be reached over http too.
@@ -260,6 +265,15 @@ struct Limits {
     registration_max: Option<u64>,
 }
 
+/// A list of hosts as given: trimmed, lower case, without the empty ones.
+fn hosts_of(given: &[String]) -> Vec<String> {
+    given
+        .iter()
+        .map(|h| h.trim().to_ascii_lowercase())
+        .filter(|h| !h.is_empty())
+        .collect()
+}
+
 impl Limits {
     fn blobs(&self) -> app::BlobLimits {
         app::BlobLimits {
@@ -269,13 +283,12 @@ impl Limits {
     }
 
     fn calendar_hosts(&self) -> Option<Vec<String>> {
-        let hosts: Vec<String> = self
-            .calendar_hosts
-            .iter()
-            .map(|h| h.trim().to_ascii_lowercase())
-            .filter(|h| !h.is_empty())
-            .collect();
+        let hosts = hosts_of(&self.calendar_hosts);
         (!hosts.is_empty()).then_some(hosts)
+    }
+
+    fn calendar_private_hosts(&self) -> Vec<String> {
+        hosts_of(&self.calendar_private_hosts)
     }
 
     fn handover(&self) -> Result<handover::Sender> {
@@ -513,11 +526,11 @@ async fn serve(
     let without_key = key.is_none();
     // A profile is its user's own computer and fetches from wherever
     // that reaches; a server from no private address, unless its
-    // operator names the host (ADR 0097 §3).
+    // operator vouches for the host (ADR 0097 §3).
     let fetcher = if loopback.is_some() {
         calendar::Fetcher::anywhere()?
     } else {
-        calendar::Fetcher::on_hosts(limits.calendar_hosts())?
+        calendar::Fetcher::on_hosts(limits.calendar_hosts(), limits.calendar_private_hosts())?
     };
     let state = Arc::new(
         app::AppState::new(&data)?

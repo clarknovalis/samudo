@@ -87,7 +87,8 @@ reached directly: then anyone could send these headers.
 | `--trust-proxy` | `SAMU_TRUST_PROXY` | off | believe `X-Forwarded-Host` and `X-Forwarded-Proto` for the address in a pairing code; only behind a reverse proxy that sets them |
 | `--blob-max-bytes` | `SAMU_BLOB_MAX_BYTES` | 50 MB | largest attachment; never more than 50 MB |
 | `--blob-quota-bytes` | `SAMU_BLOB_QUOTA_BYTES` | none | all attachments of one account together |
-| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | any with a public address | hosts calendars are fetched from, separated by commas; a host named here may have a private address too |
+| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | any with a public address | the only hosts calendars are fetched from, separated by commas |
+| `--calendar-private-hosts` | `SAMU_CALENDAR_PRIVATE_HOSTS` | none | hosts calendars are fetched from although their address is private, separated by commas |
 | `--handover-hosts` | `SAMU_HANDOVER_HOSTS` | any over https | hosts a note may be [handed over](handover.md) to, separated by commas; a host named here may be reached over http too |
 | `--handover-max-bytes` | `SAMU_HANDOVER_MAX_BYTES` | no limit | bytes of files one hand-over may carry |
 | `--brake-exempt` | `SAMU_BRAKE_EXEMPT` | none | accounts with a public password, separated by commas: their sign-ins are not braked |
@@ -281,10 +282,11 @@ A server anyone can reach should limit what a stranger can do with it:
 - **Calendars**: with `SAMU_SECRET_KEY` the server fetches the addresses
   its users give it as calendars, but none inside your own network: not
   this computer, not a private or link-local address, whatever name
-  points there. `SAMU_CALENDAR_HOSTS=cal.example.org` limits fetching to
-  the hosts you name, and redirects to other hosts are not followed. A
-  host you name may have a private address: that is how the server
-  reaches a calendar server in the same network.
+  points there. A calendar server in the same network is the exception
+  you name: `SAMU_CALENDAR_PRIVATE_HOSTS=cal.example.org`; every public
+  host stays allowed beside it. `SAMU_CALENDAR_HOSTS` is stricter and
+  for a server open to strangers: only the hosts named there are
+  fetched from at all, and redirects to other hosts are not followed.
 - **Registration**: leave it `off`, or use `demo`, whose accounts go by
   themselves. `open` on a public server collects strangers' data.
 

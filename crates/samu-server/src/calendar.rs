@@ -52,38 +52,47 @@ pub(crate) struct Fetcher {
     /// For finding calendars: follows no redirect by itself, because
     /// reqwest turns a redirected PROPFIND into a GET.
     manual: reqwest::Client,
-    /// The hosts it may fetch from; any without (ADR 0097 §3).
-    hosts: Option<Arc<[String]>>,
-    /// Whether a host that is not named must have a public address
-    /// (ADR 0097 §3).
-    public_only: bool,
+    /// What it keeps to (ADR 0097 §3).
+    limits: Limits,
 }
 
 /// A calendar address on a host the server does not fetch from.
 pub(crate) const HOST_NOT_ALLOWED: &str = "this server fetches no calendars from that host";
 
-/// Why `url` is not fetched from, if it is not. With a list only its
-/// hosts, and those wherever they are: the operator named them. Without
-/// one, and with `public_only`, no host written as a private address; a
-/// name is judged by the resolver, when it is known what it stands for.
-fn refusal(
-    hosts: Option<&[String]>,
+/// What a server keeps to (ADR 0097 §3); a profile has none of it.
+#[derive(Clone, Default)]
+struct Limits {
+    /// The only hosts fetched from; any without.
+    hosts: Option<Arc<[String]>>,
+    /// Whether a host must have a public address.
     public_only: bool,
-    url: &reqwest::Url,
-) -> Option<&'static str> {
-    match hosts {
-        Some(hosts) => {
-            let named = url
-                .host_str()
-                .is_some_and(|host| hosts.iter().any(|h| h.eq_ignore_ascii_case(host)));
-            (!named).then_some(HOST_NOT_ALLOWED)
+    /// The hosts that may have a private one all the same.
+    private_hosts: Arc<[String]>,
+}
+
+fn names(hosts: &[String], host: &str) -> bool {
+    hosts.iter().any(|h| h.eq_ignore_ascii_case(host))
+}
+
+impl Limits {
+    /// Why `url` is not fetched from, if it is not. With a list only its
+    /// hosts. With `public_only` no host written as a private address,
+    /// unless the operator named it as one that may be; a name is judged
+    /// by the resolver, when it is known what it stands for.
+    fn refusal(&self, url: &reqwest::Url) -> Option<&'static str> {
+        let host = url.host_str();
+        if let Some(hosts) = self.hosts.as_deref()
+            && !host.is_some_and(|host| names(hosts, host))
+        {
+            return Some(HOST_NOT_ALLOWED);
         }
-        None if public_only => url
-            .host_str()
-            .and_then(public_net::literal)
+        let host = host?;
+        if !self.public_only || names(&self.private_hosts, host) {
+            return None;
+        }
+        public_net::literal(host)
             .is_some_and(|ip| !public_net::is_public(ip))
-            .then_some(PRIVATE_NOT_ALLOWED),
-        None => None,
+            .then_some(PRIVATE_NOT_ALLOWED)
     }
 }
 
@@ -106,23 +115,29 @@ impl Fetcher {
     /// From any address, also a private one: for a profile on its user's
     /// own computer, who reaches what the profile reaches (ADR 0097 §3).
     pub(crate) fn anywhere() -> anyhow::Result<Self> {
-        Self::build(None, false)
+        Self::build(Limits::default())
     }
 
-    /// For a server (ADR 0097 §3): only from these hosts, when given,
-    /// and a redirect to another is not followed; without a list from
-    /// any host, but from no private address.
-    pub(crate) fn on_hosts(hosts: Option<Vec<String>>) -> anyhow::Result<Self> {
-        Self::build(hosts, true)
+    /// For a server (ADR 0097 §3): only from `hosts`, when given, and a
+    /// redirect to another is not followed; and from no private address,
+    /// except on the `private_hosts` its operator vouches for.
+    pub(crate) fn on_hosts(
+        hosts: Option<Vec<String>>,
+        private_hosts: Vec<String>,
+    ) -> anyhow::Result<Self> {
+        Self::build(Limits {
+            hosts: hosts.map(Into::into),
+            public_only: true,
+            private_hosts: private_hosts.into(),
+        })
     }
 
-    fn build(hosts: Option<Vec<String>>, public_only: bool) -> anyhow::Result<Self> {
-        let hosts: Option<Arc<[String]>> = hosts.map(Into::into);
-        let within = hosts.clone();
+    fn build(limits: Limits) -> anyhow::Result<Self> {
+        let within = limits.clone();
         let policy = reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() > HOPS {
                 attempt.error(format!("more than {HOPS} redirects"))
-            } else if let Some(why) = refusal(within.as_deref(), public_only, attempt.url()) {
+            } else if let Some(why) = within.refusal(attempt.url()) {
                 attempt.error(why)
             } else {
                 attempt.follow()
@@ -132,10 +147,10 @@ impl Fetcher {
             let builder = reqwest::Client::builder()
                 .timeout(TIMEOUT)
                 .user_agent(concat!("samu/", env!("CARGO_PKG_VERSION")));
-            if public_only {
+            if limits.public_only {
                 // A name is judged by what it resolves to, when the
                 // connection is made.
-                builder.dns_resolver(Arc::new(PublicOnly::new(hosts.clone())))
+                builder.dns_resolver(Arc::new(PublicOnly::new(limits.private_hosts.clone())))
             } else {
                 builder
             }
@@ -147,8 +162,7 @@ impl Fetcher {
         Ok(Self {
             client,
             manual,
-            hosts,
-            public_only,
+            limits,
         })
     }
 
@@ -167,7 +181,7 @@ impl Fetcher {
     }
 
     fn refuses_url(&self, url: &reqwest::Url) -> Option<&'static str> {
-        refusal(self.hosts.as_deref(), self.public_only, url)
+        self.limits.refusal(url)
     }
 
     /// One fetch of an iCalendar address, conditional on what came last.

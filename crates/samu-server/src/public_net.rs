@@ -15,7 +15,7 @@ use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 
 /// What a refused request says; never the address.
 pub(crate) const PRIVATE_NOT_ALLOWED: &str = "this server fetches nothing from private addresses; \
-    its operator can name a host as an exception";
+    its operator can vouch for a host";
 
 /// A name that resolves to private addresses only.
 #[derive(Debug, thiserror::Error)]
@@ -103,14 +103,14 @@ pub(crate) fn literal(host: &str) -> Option<IpAddr> {
 }
 
 /// Resolves names through the system and keeps the public addresses. A
-/// name the operator named resolves to whatever it has.
-#[derive(Debug, Clone, Default)]
+/// name the operator vouches for resolves to whatever it has.
+#[derive(Debug, Clone)]
 pub(crate) struct PublicOnly {
-    named: Option<Arc<[String]>>,
+    named: Arc<[String]>,
 }
 
 impl PublicOnly {
-    pub(crate) const fn new(named: Option<Arc<[String]>>) -> Self {
+    pub(crate) const fn new(named: Arc<[String]>) -> Self {
         Self { named }
     }
 
@@ -122,10 +122,7 @@ impl PublicOnly {
                 "the name has no address",
             )));
         }
-        let vouched = self
-            .named
-            .as_deref()
-            .is_some_and(|named| named.iter().any(|n| n.eq_ignore_ascii_case(host)));
+        let vouched = self.named.iter().any(|n| n.eq_ignore_ascii_case(host));
         if vouched {
             return Ok(found);
         }
@@ -243,16 +240,16 @@ mod tests {
     #[tokio::test]
     async fn a_name_of_this_computer_resolves_only_when_named() {
         // The probe that must find something: the name does resolve.
-        let named = PublicOnly::new(Some(vec!["LOCALHOST".to_string()].into()));
+        let named = PublicOnly::new(vec!["LOCALHOST".to_string()].into());
         let found = named.addresses("localhost").await.unwrap();
         assert!(found.iter().all(|a| a.ip().is_loopback()));
         assert!(!found.is_empty());
 
-        let strict = PublicOnly::new(None);
+        let strict = PublicOnly::new(Vec::new().into());
         let refused = strict.addresses("localhost").await.unwrap_err();
         assert!(refused.is::<Private>(), "{refused}");
 
-        let other = PublicOnly::new(Some(vec!["cal.example.org".to_string()].into()));
+        let other = PublicOnly::new(vec!["cal.example.org".to_string()].into());
         assert!(other.addresses("localhost").await.is_err());
     }
 }

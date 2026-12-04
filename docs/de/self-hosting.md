@@ -88,7 +88,8 @@ direkt erreicht wird: Dann könnte jeder diese Header mitschicken.
 | `--trust-proxy` | `SAMU_TRUST_PROXY` | aus | glaubt `X-Forwarded-Host` und `X-Forwarded-Proto` für die Adresse im Kopplungscode; nur hinter einem Reverse-Proxy, der sie setzt |
 | `--blob-max-bytes` | `SAMU_BLOB_MAX_BYTES` | 50 MB | größter Anhang; nie mehr als 50 MB |
 | `--blob-quota-bytes` | `SAMU_BLOB_QUOTA_BYTES` | keine | alle Anhänge eines Kontos zusammen |
-| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | alle mit öffentlicher Adresse | Hosts, von denen Kalender abgerufen werden, durch Kommas getrennt; ein hier genannter Host darf auch eine private Adresse haben |
+| `--calendar-hosts` | `SAMU_CALENDAR_HOSTS` | alle mit öffentlicher Adresse | die einzigen Hosts, von denen Kalender abgerufen werden, durch Kommas getrennt |
+| `--calendar-private-hosts` | `SAMU_CALENDAR_PRIVATE_HOSTS` | keine | Hosts, von denen Kalender abgerufen werden, obwohl ihre Adresse privat ist, durch Kommas getrennt |
 | `--brake-exempt` | `SAMU_BRAKE_EXEMPT` | keine | Konten mit öffentlichem Passwort, durch Kommas getrennt: ihre Anmeldungen werden nicht gebremst |
 | `--demo-reset-minutes` | `SAMU_DEMO_RESET_MINUTES` | keiner | alle N Minuten ab Mitternacht ein Reset der Demo: die Web-Oberfläche zeigt ein Banner dazu |
 | `--registration` | `SAMU_REGISTRATION` | `off` | wer über HTTP ein Konto anlegen darf: `off`, `demo` oder `open`; siehe [Registrierung](#registrierung) |
@@ -292,11 +293,12 @@ damit anstellen kann:
 - **Kalender**: Mit `SAMU_SECRET_KEY` ruft der Server die Adressen ab,
   die seine Benutzer ihm als Kalender geben, aber keine im eigenen Netz:
   nicht diesen Rechner, keine private und keine Link-Local-Adresse, egal
-  welcher Name dorthin zeigt. `SAMU_CALENDAR_HOSTS=cal.example.org`
-  begrenzt den Abruf auf die genannten Hosts, und Weiterleitungen auf
-  andere Hosts werden nicht verfolgt. Ein genannter Host darf eine
-  private Adresse haben: so erreicht der Server einen Kalenderserver im
-  selben Netz.
+  welcher Name dorthin zeigt. Ein Kalenderserver im selben Netz ist die
+  Ausnahme, die man nennt: `SAMU_CALENDAR_PRIVATE_HOSTS=cal.example.org`;
+  jeder öffentliche Host bleibt daneben erlaubt. `SAMU_CALENDAR_HOSTS`
+  ist strenger und für einen Server, der Fremden offensteht: nur von den
+  dort genannten Hosts wird überhaupt abgerufen, und Weiterleitungen auf
+  andere Hosts werden nicht verfolgt.
 - **Registrierung**: aus lassen, oder `demo`, dessen Konten von selbst
   gehen. `open` auf einem öffentlichen Server sammelt fremde Daten.
 

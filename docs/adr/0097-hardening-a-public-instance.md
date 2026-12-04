@@ -70,11 +70,14 @@ Server configuration; without it everything stays as before.
   to, in the resolver of the connection itself, so every redirect is
   covered and a name that changes its answer gains nothing; the fetch
   fails and the calendar says why. The reason never names the address.
+- `SAMU_CALENDAR_PRIVATE_HOSTS=host1,host2`: the hosts that may have a
+  private address all the same, because the operator vouches for them.
+  This is how a server reaches a calendar server in its own network.
+  Every public host stays allowed beside them.
 - `SAMU_CALENDAR_HOSTS=host1,host2`: when set, the server fetches only
   addresses on these hosts, and a redirect to another host is not
-  followed. A host named here may have a private address: the operator
-  vouches for it. This is how a server reaches a calendar in its own
-  network.
+  followed. It frees no private address: a host that is to be the only
+  one and is private stands in both lists.
 - A local profile fetches from any address. Its user runs it on their
   own computer and reaches whatever it reaches; there is nobody to
   protect that network from.
@@ -89,8 +92,8 @@ the maintainer's installation and not part of this repository.
 
 - Local profiles change only through the login brake. A private server
   whose calendars live in its own network names their hosts in
-  `SAMU_CALENDAR_HOSTS`; until then those calendars are not fetched and
-  say so.
+  `SAMU_CALENDAR_PRIVATE_HOSTS`; until then those calendars are not
+  fetched and say so.
 - Whoever mistypes five times waits up to 15 minutes; `samu-server
   account passwd` does not lift that, a restart does.
 - Someone can block the login of a known account for 15 minutes by
@@ -102,5 +105,8 @@ the maintainer's installation and not part of this repository.
 - 2026-12-04: §3 used to fetch from any host without the variable, also
   inside the server's own network, which left the protection to an
   operator who knew to ask for it. Now a server fetches from public
-  addresses only, judged after the name is resolved; a host the variable
-  names may be private, and a local profile stays open.
+  addresses only, judged after the name is resolved, and a local profile
+  stays open. The exceptions have their own variable,
+  `SAMU_CALENDAR_PRIVATE_HOSTS`, rather than the list of the only hosts:
+  an operator with a calendar server in the own network would otherwise
+  have had to name every public host the users fetch from.

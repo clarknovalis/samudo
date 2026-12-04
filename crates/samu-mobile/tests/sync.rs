@@ -57,9 +57,9 @@ fn serve(dir: &std::path::Path, listen: &str, env: &[(&str, &str)]) -> (Child, S
             "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
         )
         // The calendars of the tests are served on this computer, which a
-        // server fetches from only when its operator names the host
+        // server fetches from only when its operator vouches for the host
         // (ADR 0097 §3).
-        .env("SAMU_CALENDAR_HOSTS", "127.0.0.1")
+        .env("SAMU_CALENDAR_PRIVATE_HOSTS", "127.0.0.1")
         .envs(env.iter().copied())
         .stderr(Stdio::piped())
         .spawn()

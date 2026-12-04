@@ -1026,7 +1026,11 @@ async fn only_the_allowed_hosts_are_fetched_from() {
     });
     let (address, dir) = start_with(true, |state| {
         state.with_secret_key(Some(key())).with_fetcher(
-            crate::calendar::Fetcher::on_hosts(Some(vec!["127.0.0.1".into()])).unwrap(),
+            crate::calendar::Fetcher::on_hosts(
+                Some(vec!["127.0.0.1".into()]),
+                vec!["127.0.0.1".into()],
+            )
+            .unwrap(),
         )
     })
     .await;
@@ -1101,7 +1105,7 @@ async fn a_server_fetches_from_no_private_address() {
     let (address, dir) = start_with(true, |state| {
         state
             .with_secret_key(Some(key()))
-            .with_fetcher(crate::calendar::Fetcher::on_hosts(None).unwrap())
+            .with_fetcher(crate::calendar::Fetcher::on_hosts(None, Vec::new()).unwrap())
     })
     .await;
     let token = sign_in(address).await;
@@ -1166,4 +1170,65 @@ async fn a_server_fetches_from_no_private_address() {
     )
     .await;
     assert!(answer.body.contains("private addresses"), "{}", answer.body);
+}
+
+/// ADR 0097 §3: a host the operator vouches for may have a private
+/// address, by number or by name, and no other host gains from it; the
+/// list of the only hosts frees none.
+#[tokio::test]
+async fn a_private_address_is_fetched_from_where_the_operator_vouches() {
+    let (ics, served) = ics_server().await;
+    let port = ics.port();
+    let by_number = json!({"url": format!("http://127.0.0.1:{port}/cal.ics")});
+    let by_name = json!({"url": format!("http://localhost:{port}/cal.ics")});
+    let server = |hosts: Option<Vec<String>>, private: Vec<String>| async move {
+        let (address, dir) = start_with(true, |state| {
+            state
+                .with_secret_key(Some(key()))
+                .with_fetcher(crate::calendar::Fetcher::on_hosts(hosts, private).unwrap())
+        })
+        .await;
+        let token = sign_in(address).await;
+        let calendar = add_calendar(address, &token).await;
+        (address, dir, token, calendar)
+    };
+
+    // Vouched for by number: fetched; the name beside it is not.
+    let (address, dir, token, calendar) = server(None, vec!["127.0.0.1".into()]).await;
+    let path = format!("/calendars/{calendar}/source");
+    let refresh = format!("/calendars/{calendar}/refresh");
+    let answer = call(address, "PUT", &path, Some(&token), Some(&by_number)).await;
+    assert_eq!(answer.status, 204, "{}", answer.body);
+    let answer = call(address, "POST", &refresh, Some(&token), None).await;
+    assert!(answer.json().get("error").is_none(), "{}", answer.body);
+    assert_eq!(ask(&dir, LIVE), 3);
+    let fetched = served.load(Ordering::SeqCst);
+    assert!(fetched > 0);
+    call(address, "PUT", &path, Some(&token), Some(&by_name)).await;
+    let answer = call(address, "POST", &refresh, Some(&token), None).await;
+    assert!(answer.body.contains("private addresses"), "{}", answer.body);
+    assert_eq!(served.load(Ordering::SeqCst), fetched);
+
+    // Vouched for by name: fetched; the number beside it is refused.
+    let (address, dir, token, calendar) = server(None, vec!["localhost".into()]).await;
+    let path = format!("/calendars/{calendar}/source");
+    let refresh = format!("/calendars/{calendar}/refresh");
+    let answer = call(address, "PUT", &path, Some(&token), Some(&by_number)).await;
+    assert_eq!(answer.status, 400, "{}", answer.body);
+    let answer = call(address, "PUT", &path, Some(&token), Some(&by_name)).await;
+    assert_eq!(answer.status, 204, "{}", answer.body);
+    let answer = call(address, "POST", &refresh, Some(&token), None).await;
+    assert!(answer.json().get("error").is_none(), "{}", answer.body);
+    assert_eq!(ask(&dir, LIVE), 3);
+    assert!(served.load(Ordering::SeqCst) > fetched);
+
+    // Named as one of the only hosts, but not vouched for: still private.
+    let fetched = served.load(Ordering::SeqCst);
+    let (address, dir, token, calendar) = server(Some(vec!["127.0.0.1".into()]), Vec::new()).await;
+    let path = format!("/calendars/{calendar}/source");
+    let answer = call(address, "PUT", &path, Some(&token), Some(&by_number)).await;
+    assert_eq!(answer.status, 400, "{}", answer.body);
+    assert!(answer.body.contains("private addresses"), "{}", answer.body);
+    assert_eq!(ask(&dir, "SELECT count(*) FROM calendar_source"), 0);
+    assert_eq!(served.load(Ordering::SeqCst), fetched);
 }
