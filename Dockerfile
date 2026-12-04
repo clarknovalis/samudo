@@ -13,7 +13,7 @@
 # `FROM ${BINARIES}` does not resolve.
 ARG BINARIES=compiled
 
-FROM rust:1.93-slim-trixie AS compiled
+FROM rust:1.100-slim-trixie AS compiled
 # libsqlite3-sys compiles SQLite's C source; nothing else needs a compiler.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
