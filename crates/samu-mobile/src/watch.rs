@@ -300,7 +300,7 @@ impl Samu {
     /// package: an action's id is unique within it. `request` and the
     /// answer are JSON texts.
     pub fn watch_apply(&self, adapter: String, request: String) -> String {
-        match self.apply_all(&adapter, &request) {
+        match self.apply_all(&adapter, &request, Timestamp::now()) {
             Ok(response) => text(serde_json::to_string(&response)),
             Err(error) => failure(error),
         }
@@ -527,11 +527,16 @@ impl Samu {
             .collect())
     }
 
-    fn apply_all(&self, adapter: &str, request: &str) -> Result<WatchApplyResponse, Failure> {
+    /// `now` is the phone's time, given so that a test can set it.
+    fn apply_all(
+        &self,
+        adapter: &str,
+        request: &str,
+        now: Timestamp,
+    ) -> Result<WatchApplyResponse, Failure> {
         let request: WatchApplyRequest =
             serde_json::from_str(request).map_err(|e| ("bad_request", e.to_string()))?;
         versioned(request.version)?;
-        let now = Timestamp::now();
         let mut applied = self.applied(now).map_err(failed)?;
         let mut outcomes = Vec::with_capacity(request.actions.len());
         for action in request.actions {
@@ -1312,16 +1317,33 @@ mod tests {
         let today: WatchView =
             serde_json::from_str(&samu.watch_view(read("watch_view_request/first.json"))).unwrap();
         assert_eq!(today.id, "today");
-        let answer = samu.watch_apply("adapter".into(), read("watch_apply_request/each.json"));
-        let response: WatchApplyResponse = serde_json::from_str(&answer).unwrap();
-        // Its times are long past and its tasks are not here.
-        assert_eq!(response.outcomes.len(), 7);
-        assert!(
-            response
-                .outcomes
-                .iter()
-                .all(|o| o.status == WatchStatus::Refused)
+        // The fixture's times are fixed, so the phone's time is too: by
+        // the clock its actions are ahead before that day, within the
+        // seven days for a week and too old ever after.
+        let each = read("watch_apply_request/each.json");
+        let at = |now: &str| {
+            let response = samu
+                .apply_all("adapter", &each, now.parse().unwrap())
+                .unwrap_or_else(|(code, reason)| panic!("{code}: {reason}"));
+            statuses(&response.outcomes)
+        };
+        use WatchStatus::{Applied, Duplicate, Refused};
+        assert_eq!(at("2026-12-03T08:00:00Z"), [Refused; 7], "ahead");
+        // Its tasks, habits and template are not here and no clock runs:
+        // only the capture of a text needs nothing.
+        assert_eq!(
+            at("2026-12-03T11:00:00Z"),
+            [
+                Refused, Refused, Refused, Refused, Refused, Applied, Refused
+            ]
         );
+        assert_eq!(
+            at("2026-12-04T11:00:00Z"),
+            [
+                Refused, Refused, Refused, Refused, Refused, Duplicate, Refused
+            ]
+        );
+        assert_eq!(at("2026-12-20T11:00:00Z"), [Refused; 7], "too old");
         let none = samu.watch_apply("adapter".into(), read("watch_apply_request/none.json"));
         let response: WatchApplyResponse = serde_json::from_str(&none).unwrap();
         assert!(response.outcomes.is_empty());
