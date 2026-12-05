@@ -109,9 +109,10 @@ pub use status::{
 pub use time::{Repeat, RepeatMode, When};
 pub use watch::{
     WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest, WatchApplyResponse, WatchClock,
-    WatchError, WatchFailure, WatchHabit, WatchHabitButton, WatchIndex, WatchMark, WatchOutcome,
-    WatchRow, WatchStatus, WatchStep, WatchStepKind, WatchSteps, WatchTask, WatchTaskRequest,
-    WatchTemplate, WatchView, WatchViewInfo, WatchViewKind, WatchViewRequest,
+    WatchComment, WatchError, WatchFailure, WatchHabit, WatchHabitButton, WatchIndex, WatchMark,
+    WatchNote, WatchNotes, WatchOutcome, WatchRow, WatchStatus, WatchStep, WatchStepKind,
+    WatchSteps, WatchTask, WatchTaskRequest, WatchTemplate, WatchView, WatchViewInfo,
+    WatchViewKind, WatchViewRequest,
 };
 
 /// The version of this crate, which is the version of the wire format.

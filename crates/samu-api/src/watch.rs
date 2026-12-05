@@ -121,6 +121,30 @@ pub struct WatchRow {
     /// neither. `task` answers them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<WatchSteps>,
+    /// Whether it has a note and how many comments; absent when it has
+    /// neither, and for an adapter that may not read them (ADR 0154
+    /// §14). `task` answers them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<WatchNotes>,
+}
+
+/// What there is to read on a task besides its steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchNotes {
+    /// It has a note.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub note: bool,
+    /// How many comments it has, all of them: `task` answers the newest.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub comments: u32,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if"
+)]
+const fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 /// How many of a task's steps are done: the items of its checklist and
@@ -154,6 +178,38 @@ pub struct WatchTask {
     /// right below it in theirs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<WatchStep>,
+    /// Its note; absent when it has none, and for an adapter that may
+    /// not read notes (ADR 0154 §14).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<WatchNote>,
+    /// Its newest comments, the newest first; under the same condition
+    /// as the note.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<WatchComment>,
+}
+
+/// The note of a task, as far as a watch gets it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchNote {
+    /// The note as it was written, its markup and all, cut where it is
+    /// long.
+    pub text: String,
+    /// The text was cut; the rest is read on the phone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub more: bool,
+}
+
+/// One comment on a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchComment {
+    pub id: Id,
+    /// Who wrote it and when, ready to draw, in the app's language.
+    pub line: String,
+    /// The comment as it was written, cut where it is long.
+    pub text: String,
+    /// The text was cut.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub more: bool,
 }
 
 /// One step of a task: an item of its checklist, or a subtask.

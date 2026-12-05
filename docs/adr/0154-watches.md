@@ -182,8 +182,9 @@ Considered and not taken:
     its signature, to allow or dismiss. A dismissed caller stays
     listed, so that one that keeps calling does not ask again. An
     allowed adapter reads what §8 shows and writes what §5 lists,
-    nothing else. Allowing is kept per phone and ends when the
-    adapter's signature changes.
+    nothing else; notes and comments it reads only when that is
+    turned on for it as well (§14). Allowing is kept per phone and
+    ends when the adapter's signature changes.
 11. **A change that an adapter of version 1 could misread is a new
     version.** An adapter ignores fields it does not know. The app
     answers every version it still supports and says in `index` which
@@ -224,6 +225,36 @@ Considered and not taken:
       `steps` ignores it, and an app from before answers no `steps`,
       `null` to the method `task`, and refuses a `check` as an action
       it does not know.
+14. **`task` answers the note and the comments of a task, to an
+    adapter that may read them.**
+
+    ```json
+    {"version": 1, "id": "0192…", "title": "Shop for the weekend",
+     "note": {"text": "The market closes at **14:00**. …", "more": true},
+     "comments": [
+       {"id": "0192…", "line": "phone · 3 Dec 09:41",
+        "text": "They were out of oat milk, try the other shop."}
+     ]}
+    ```
+
+    - Reading notes is a permission of its own, per adapter, and off
+      until the user turns it on (§10). A list of titles on the wrist
+      is one thing; a note can hold what its title only hints at, and
+      it leaves the phone for a device with a weaker lock.
+    - `note.text` is the note as it was written, its markup and all, at
+      most 2000 characters; `more` says that it was cut. A watch draws
+      it as plain text.
+    - `comments` are the newest ten, the newest first, each cut at 500
+      characters. `line` says who wrote it and when, ready to draw
+      (§4).
+    - A row of `view` carries `notes`, `{"note", "comments"}`, when its
+      task has a note or comments: whether, and how many of all.
+    - To an adapter without the permission, `note`, `comments` and
+      `notes` are absent, as for a task that has none and as from an
+      app from before. There is no error for it: an adapter cannot
+      tell which of the three it is, and need not.
+    - Read only. Files on a task and a comment written on the watch
+      are not part of it.
 
 ## Consequences
 
@@ -260,6 +291,11 @@ Considered and not taken:
   second watch exists.
 
 ## Changes
+
+- 2026-12-05: §14 added, and §10 names its permission. Next to a
+  checklist, the note is what one looks up on the wrist: the door
+  code, the name to ask for. It is a permission of its own because an
+  adapter that was allowed before did not ask for it.
 
 - 2026-12-05: §13 added. A watch showed a task with a checklist as one
   line to tick; the checklist is what one wants on the wrist while

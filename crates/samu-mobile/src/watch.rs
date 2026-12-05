@@ -197,6 +197,7 @@ fn habit_row(id: &str, title: &str, habit: &HabitRow, lang: Lang) -> Result<Watc
         mark: WatchMark::None,
         habit: Some(watch_habit(habit)),
         steps: None,
+        notes: None,
     })
 }
 
@@ -275,6 +276,7 @@ fn task_row(
         mark,
         habit: None,
         steps: count(&steps_of(objects, id)),
+        notes: None,
     })
 }
 
@@ -583,6 +585,8 @@ impl Samu {
             line,
             mark,
             steps: steps_of(&objects, task.id),
+            note: None,
+            comments: Vec::new(),
         })
     }
 

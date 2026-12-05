@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "01920000-0000-7000-8000-000000000002",
+  "title": "Shop for the weekend",
+  "steps": [
+    {
+      "id": "01920000-0000-7000-8000-000000000021",
+      "kind": "item",
+      "title": "Milk",
+      "done": true
+    }
+  ],
+  "note": {
+    "text": "The market closes at **14:00**.\n\n- the stall at the back has the good bread",
+    "more": true
+  },
+  "comments": [
+    {
+      "id": "01920000-0000-7000-8000-000000000032",
+      "line": "phone · 3 Dec 09:41",
+      "text": "They were out of oat milk, try the other shop."
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000031",
+      "line": "laptop · 2 Dec 18:05",
+      "text": "A long comment that was cut where",
+      "more": true
+    }
+  ]
+}

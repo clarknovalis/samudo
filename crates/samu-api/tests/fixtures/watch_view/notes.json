@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "inbox",
+  "rows": [
+    {
+      "id": "01920000-0000-7000-8000-000000000002",
+      "title": "Shop for the weekend",
+      "notes": {
+        "note": true,
+        "comments": 2
+      }
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000003",
+      "title": "Call the plumber",
+      "notes": {
+        "comments": 1
+      }
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000004",
+      "title": "Read the contract",
+      "notes": {
+        "note": true
+      }
+    }
+  ]
+}
