@@ -37,7 +37,7 @@ class WatchProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val context = context ?: return null
-        if (method != INDEX && method != VIEW && method != APPLY) return null
+        if (method != INDEX && method != VIEW && method != TASK && method != APPLY) return null
         val samu = Store.get(context)
         val caller = callingPackage?.let { Adapters.identify(context, it) }
         if (caller == null || !Adapters.allowed(context, caller)) {
@@ -48,6 +48,7 @@ class WatchProvider : ContentProvider() {
         val text = when (method) {
             INDEX -> samu.watchIndex()
             VIEW -> samu.watchView(arg.orEmpty())
+            TASK -> samu.watchTask(arg.orEmpty())
             else -> samu.watchApply(caller.name, arg.orEmpty()).also { applied(context) }
         }
         return answer(text)
@@ -76,6 +77,7 @@ class WatchProvider : ContentProvider() {
     companion object {
         const val INDEX = "index"
         const val VIEW = "view"
+        const val TASK = "task"
         const val APPLY = "apply"
         const val JSON = "json"
     }

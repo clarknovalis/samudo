@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! What the app answers to a watch adapter (ADR 0154): `index`, `view`
-//! and `apply`, each one JSON text in and one out, in the types of
-//! `samu_api`'s module `watch`.
+//! What the app answers to a watch adapter (ADR 0154): `index`, `view`,
+//! `task` and `apply`, each one JSON text in and one out, in the types
+//! of `samu_api`'s module `watch`.
 //!
 //! Nothing is computed here that the app's lists do not compute already:
 //! a view is a list of the app, flattened, and an action goes the way a
@@ -16,11 +16,13 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use samu_api::{
-    HabitEntryStatus, WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest,
+    HabitEntryStatus, Id, WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest,
     WatchApplyResponse, WatchClock, WatchError, WatchFailure, WatchHabit, WatchHabitButton,
-    WatchIndex, WatchMark, WatchOutcome, WatchRow, WatchStatus, WatchTemplate, WatchView,
-    WatchViewInfo, WatchViewKind, WatchViewRequest,
+    WatchIndex, WatchMark, WatchOutcome, WatchRow, WatchStatus, WatchStep, WatchStepKind,
+    WatchSteps, WatchTask, WatchTaskRequest, WatchTemplate, WatchView, WatchViewInfo,
+    WatchViewKind, WatchViewRequest,
 };
+use samu_core::overlay::Objects;
 use samu_core::query::Lang;
 use serde_json::{Map, Value, json};
 
@@ -194,10 +196,63 @@ fn habit_row(id: &str, title: &str, habit: &HabitRow, lang: Lang) -> Result<Watc
         line: habit_line(habit, lang),
         mark: WatchMark::None,
         habit: Some(watch_habit(habit)),
+        steps: None,
     })
 }
 
-fn task_row(row: &TaskRow, today: Date, lang: Lang) -> Result<WatchRow, MobileError> {
+/// The steps of `task` (ADR 0154 §13): the items of its checklist in
+/// their order, then the subtasks right below it in theirs. A dropped
+/// subtask is no step.
+fn steps_of(objects: &Objects, task: Id) -> Vec<WatchStep> {
+    let mut items: Vec<_> = objects
+        .checklist_items
+        .iter()
+        .filter(|i| i.owner == task)
+        .collect();
+    items.sort_by_key(|i| (i.position, i.id));
+    let mut children: Vec<_> = objects
+        .tasks
+        .iter()
+        .filter(|t| t.parent == Some(task) && t.dropped_at.is_none())
+        .collect();
+    children.sort_by_key(|t| (t.position, t.id));
+    items
+        .into_iter()
+        .map(|i| WatchStep {
+            id: i.id,
+            kind: WatchStepKind::Item,
+            title: i.text.clone(),
+            done: i.checked,
+            steps: None,
+        })
+        .chain(children.into_iter().map(|t| WatchStep {
+            id: t.id,
+            kind: WatchStepKind::Task,
+            title: t.title.clone(),
+            done: t.completed_at.is_some(),
+            steps: count(&steps_of(objects, t.id)),
+        }))
+        .collect()
+}
+
+/// How many of the steps are done; none when there are no steps.
+fn count(steps: &[WatchStep]) -> Option<WatchSteps> {
+    if steps.is_empty() {
+        return None;
+    }
+    let done = steps.iter().filter(|s| s.done).count();
+    Some(WatchSteps {
+        done: u32::try_from(done).unwrap_or(u32::MAX),
+        total: u32::try_from(steps.len()).unwrap_or(u32::MAX),
+    })
+}
+
+fn task_row(
+    row: &TaskRow,
+    objects: &Objects,
+    today: Date,
+    lang: Lang,
+) -> Result<WatchRow, MobileError> {
     if let Some(habit) = &row.habit {
         return habit_row(&row.id, &row.title, habit, lang);
     }
@@ -212,12 +267,14 @@ fn task_row(row: &TaskRow, today: Date, lang: Lang) -> Result<WatchRow, MobileEr
         .as_deref()
         .and_then(|due| due_line(due, today, lang))
         .or_else(|| row.project.clone());
+    let id = parse_id(&row.id)?;
     Ok(WatchRow {
-        id: parse_id(&row.id)?,
+        id,
         title: row.title.clone(),
         line,
         mark,
         habit: None,
+        steps: count(&steps_of(objects, id)),
     })
 }
 
@@ -291,6 +348,16 @@ impl Samu {
     pub fn watch_view(&self, request: String) -> String {
         match self.view_page(&request) {
             Ok(view) => text(serde_json::to_string(&view)),
+            Err(error) => failure(error),
+        }
+    }
+
+    /// `task` of the watch contract (ADR 0154 §13): one task of a chosen
+    /// view, or one below such a task, with its steps. `request` and the
+    /// answer are JSON texts.
+    pub fn watch_task(&self, request: String) -> String {
+        match self.task_page(&request) {
+            Ok(task) => text(serde_json::to_string(&task)),
             Err(error) => failure(error),
         }
     }
@@ -442,12 +509,81 @@ impl Samu {
             _ => flat(self.perspective(id.to_owned(), None)?),
         };
         let today = self.watch_today()?;
+        let objects = {
+            let cache = self.cache()?;
+            Self::view(&cache)?.0
+        };
         rows.iter()
             // A group shown only as the frame of its child is no row to
             // tick (ADR 0021 §2).
             .filter(|r| !r.context)
-            .map(|r| task_row(r, today, lang))
+            .map(|r| task_row(r, &objects, today, lang))
             .collect()
+    }
+
+    fn task_page(&self, request: &str) -> Result<WatchTask, Failure> {
+        let request: WatchTaskRequest =
+            serde_json::from_str(request).map_err(|e| ("bad_request", e.to_string()))?;
+        versioned(request.version)?;
+        let unknown = || {
+            (
+                "unknown_task",
+                format!("no task {} in a view of the watches", request.id),
+            )
+        };
+        let objects = {
+            let cache = self.cache().map_err(failed)?;
+            Self::view(&cache).map_err(failed)?.0
+        };
+        let task = objects
+            .tasks
+            .iter()
+            .find(|t| t.id == request.id)
+            .ok_or_else(unknown)?;
+        // The task and the groups above it, the nearest first. A watch
+        // reads what the chosen views show (§10): a task of theirs, and
+        // what is below one. The length bounds a chain that loops.
+        let mut chain = vec![task.id];
+        let mut above = task.parent;
+        while let Some(id) = above
+            && !chain.contains(&id)
+            && chain.len() <= objects.tasks.len()
+        {
+            chain.push(id);
+            above = objects
+                .tasks
+                .iter()
+                .find(|t| t.id == id)
+                .and_then(|t| t.parent);
+        }
+        let mut shown = None;
+        let mut reachable = false;
+        for (id, kind, _) in self.chosen_views().map_err(failed)? {
+            if kind == WatchViewKind::Habits {
+                continue;
+            }
+            for row in self.watch_rows(&id, kind).map_err(failed)? {
+                reachable = reachable || chain.contains(&row.id);
+                if row.id == task.id {
+                    shown = Some(row);
+                }
+            }
+        }
+        if !reachable {
+            return Err(unknown());
+        }
+        let (line, mark) = match shown {
+            Some(row) => (row.line, row.mark),
+            None => (None, WatchMark::None),
+        };
+        Ok(WatchTask {
+            version: WATCH_VERSION,
+            id: task.id,
+            title: task.title.clone(),
+            line,
+            mark,
+            steps: steps_of(&objects, task.id),
+        })
     }
 
     fn index(&self) -> Result<WatchIndex, MobileError> {
@@ -647,6 +783,9 @@ impl Samu {
                 };
                 self.make_at(&line, None, None, None, *template, at)?;
             }
+            WatchActionKind::Check { item, checked } => {
+                self.checklist_check(item.to_string(), *checked)?;
+            }
             WatchActionKind::Unknown => {
                 return Err(input("this app does not know this kind of action"));
             }
@@ -790,7 +929,7 @@ mod tests {
         outcomes.iter().map(|o| o.status).collect()
     }
 
-    fn objects(samu: &Samu) -> samu_core::overlay::Objects {
+    fn objects(samu: &Samu) -> Objects {
         let cache = samu.cache().unwrap();
         Samu::view(&cache).unwrap().0
     }
@@ -1306,6 +1445,119 @@ mod tests {
         assert!(index(&samu).views.is_empty());
     }
 
+    fn task(samu: &Samu, id: &str) -> WatchTask {
+        let answer = samu.watch_task(json!({"version": 1, "id": id}).to_string());
+        serde_json::from_str(&answer).unwrap_or_else(|e| panic!("{answer}: {e}"))
+    }
+
+    fn steps(task: &WatchTask) -> Vec<(&str, WatchStepKind, bool)> {
+        task.steps
+            .iter()
+            .map(|s| (s.title.as_str(), s.kind, s.done))
+            .collect()
+    }
+
+    #[test]
+    fn a_task_answers_its_checklist_and_then_its_subtasks() {
+        let samu = phone();
+        let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
+        let plain = samu.capture("Call the plumber".into(), None).unwrap();
+        let items = samu
+            .checklist_add(shop.clone(), "Milk\nBread".into())
+            .unwrap();
+        samu.checklist_check(items[0].clone(), true).unwrap();
+        let drinks = samu
+            .capture_under("Fetch the drinks".into(), shop.clone())
+            .unwrap();
+        let bottles = samu
+            .capture_under("Return the bottles".into(), shop.clone())
+            .unwrap();
+        samu.checklist_add(drinks.clone(), "Water\nJuice".into())
+            .unwrap();
+        samu.close_task_at(&bottles, "completed_at", Timestamp::now())
+            .unwrap();
+
+        let page = task(&samu, &shop);
+        assert_eq!(page.title, "Shop for the weekend");
+        use WatchStepKind::{Item, Task};
+        assert_eq!(
+            steps(&page),
+            [
+                ("Milk", Item, true),
+                ("Bread", Item, false),
+                ("Fetch the drinks", Task, false),
+                ("Return the bottles", Task, true),
+            ]
+        );
+        assert_eq!(page.steps[2].steps, Some(WatchSteps { done: 0, total: 2 }));
+        assert_eq!(page.steps[3].steps, None);
+
+        // Its row counts them, and a task without steps says nothing.
+        let inbox = view(&samu, json!({"version": 1, "id": "inbox"}));
+        let row = |id: &str| inbox.rows.iter().find(|r| r.id.to_string() == id).unwrap();
+        assert_eq!(row(&shop).steps, Some(WatchSteps { done: 2, total: 4 }));
+        assert_eq!(row(&plain).steps, None);
+        assert!(task(&samu, &plain).steps.is_empty());
+
+        // A subtask is a task to ask for, though no view shows it alone.
+        let below = task(&samu, &drinks);
+        assert_eq!(
+            steps(&below),
+            [("Water", Item, false), ("Juice", Item, false)]
+        );
+    }
+
+    #[test]
+    fn a_task_no_chosen_view_shows_is_unknown() {
+        let samu = phone();
+        let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
+        let ask = |id: &str| samu.watch_task(json!({"version": 1, "id": id}).to_string());
+        assert_eq!(task(&samu, &shop).id.to_string(), shop);
+        assert_eq!(error(&ask(&Id::new().to_string())), "unknown_task");
+        // The inbox is no view of the watches any more: its tasks are
+        // not read, by their id either.
+        samu.set_watch_views(vec![TODAY.into()]).unwrap();
+        assert_eq!(error(&ask(&shop)), "unknown_task");
+        assert_eq!(error(&samu.watch_task("{}".into())), "bad_request");
+        assert_eq!(
+            error(&samu.watch_task(json!({"version": 2, "id": shop}).to_string())),
+            "unsupported_version"
+        );
+    }
+
+    #[test]
+    fn check_ticks_an_item_and_unticks_it() {
+        let samu = phone();
+        let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
+        let items = samu
+            .checklist_add(shop.clone(), "Milk\nBread".into())
+            .unwrap();
+        let now = Timestamp::now();
+        let check = |id: &str, item: &str, checked: bool| {
+            json!({"id": id, "at": ago(now, 5).to_string(), "kind": "check",
+                   "item": item, "checked": checked})
+        };
+        let outcomes = apply(
+            &samu,
+            "adapter",
+            json!([
+                check("c1", &items[1], true),
+                check("c2", &items[0], true),
+                check("c3", &items[0], false),
+                check("c4", &Id::new().to_string(), true),
+            ]),
+        );
+        use WatchStatus::{Applied, Refused};
+        assert_eq!(statuses(&outcomes), [Applied, Applied, Applied, Refused]);
+        assert_eq!(
+            steps(&task(&samu, &shop)),
+            [
+                ("Milk", WatchStepKind::Item, false),
+                ("Bread", WatchStepKind::Item, true)
+            ]
+        );
+    }
+
     /// The fixtures of `samu-api` are what an adapter sends: each request
     /// is read, whatever it asks for.
     #[test]
@@ -1344,6 +1596,19 @@ mod tests {
             ]
         );
         assert_eq!(at("2026-12-20T11:00:00Z"), [Refused; 7], "too old");
+        // Its task and its items are not here either.
+        assert_eq!(
+            error(&samu.watch_task(read("watch_task_request/one.json"))),
+            "unknown_task"
+        );
+        let check = samu
+            .apply_all(
+                "adapter",
+                &read("watch_apply_request/check.json"),
+                "2026-12-05T11:00:00Z".parse().unwrap(),
+            )
+            .unwrap_or_else(|(code, reason)| panic!("{code}: {reason}"));
+        assert_eq!(statuses(&check.outcomes), [Refused, Refused]);
         let none = samu.watch_apply("adapter".into(), read("watch_apply_request/none.json"));
         let response: WatchApplyResponse = serde_json::from_str(&none).unwrap();
         assert!(response.outcomes.is_empty());

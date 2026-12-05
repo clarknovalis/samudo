@@ -1,7 +1,7 @@
 # Watches
 
 samudo runs on no watch, and it contains no vendor's library. Instead the
-Android app answers a small contract to other apps on the same phone: two
+Android app answers a small contract to other apps on the same phone: three
 reads and one write, each one JSON text in and one out. A watch is served
 by an **adapter**: an app of its own that speaks this contract on one side
 and its vendor's channel (Connect IQ, the Wear OS Data Layer, Pebble's
@@ -35,13 +35,14 @@ below, nothing else.
 ## The channel
 
 The app exports a content provider at `content://<app id>.watch`, so
-`content://de.samudo.app.watch` for the released app. `index`, `view` and
-`apply` are its `call` methods:
+`content://de.samudo.app.watch` for the released app. `index`, `view`,
+`task` and `apply` are its `call` methods:
 
 - the request is the call's `arg`, a JSON text; `index` takes none;
 - the answer is the text under the key `json` of the bundle that comes
   back;
-- any other method answers `null`.
+- any other method answers `null`. So does `task` in an app from before
+  it existed; such an app sends no `steps` either (see below).
 
 ```kotlin
 val samudo = Uri.parse("content://de.samudo.app.watch")
@@ -136,9 +137,51 @@ The answer:
   from `presets`, in `unit`) or `relapse` (a habit to avoid). `met` says
   whether the period's goal is reached, `amount` and `target` how far it
   is.
+- `steps` is there for a task with a checklist or with subtasks:
+  `{"done": 2, "total": 4}` counts the items of its checklist and the
+  subtasks right below it together. `task` answers them.
 - `next` is absent on the last page. When the row an `after` names has
   left the view in the meantime, the answer is the error `unknown_after`,
   and the watch loads the view from its start.
+
+## `task`: the steps of one task
+
+The request names a row of a view, or a step that is a subtask:
+
+```json
+{"version": 1, "id": "01920000-0000-7000-8000-000000000002"}
+```
+
+The answer:
+
+```json
+{
+  "version": 1,
+  "id": "01920000-0000-7000-8000-000000000002",
+  "title": "Shop for the weekend",
+  "line": "due 14:00",
+  "mark": "soon",
+  "steps": [
+    {"id": "01920000-0000-7000-8000-000000000021", "kind": "item", "title": "Milk", "done": true},
+    {"id": "01920000-0000-7000-8000-000000000022", "kind": "item", "title": "Bread"},
+    {"id": "01920000-0000-7000-8000-000000000023", "kind": "task", "title": "Fetch the drinks",
+     "steps": {"done": 1, "total": 3}},
+    {"id": "01920000-0000-7000-8000-000000000024", "kind": "task", "title": "Return the bottles",
+     "done": true}
+  ]
+}
+```
+
+- `steps` are the items of the task's checklist in their order, then the
+  subtasks right below it in theirs; absent when it has neither. `done`
+  is absent for a step that is open.
+- A step of the `kind` `item` is ticked and unticked with the action
+  `check`. One of the `kind` `task` is completed with `complete`, and it
+  is a task to ask `task` for: its own `steps` say how far it is.
+- `title`, `line` and `mark` are those of its row. A subtask no view
+  shows on its own has no `line` and no `mark`.
+- A task that is in no chosen view and below none of their tasks is
+  answered with the error `unknown_task`.
 
 ## `apply`: actions
 
@@ -166,6 +209,7 @@ The request carries any number of actions:
 | `clock_in` | `task` | starts a clock on a task or project; one running elsewhere ends |
 | `clock_out` | | stops the running clock |
 | `habit` | `task`, `entry`, optional `amount` and `day` | an entry of a habit: `entry` is `done`, `fail` (for a habit to avoid, a relapse) or `pause`; `amount` only with `done`, 1 when absent; `day` is the day it counts for, the day of `at` when absent |
+| `check` | `item`, `checked` | ticks an item of a checklist, or unticks it |
 | `capture` | `text` or `template`, or both | a new task: `text` goes through [quick capture](quick-capture.md) as typed text does; a `template` without text files the template's line with the time of `at` in it, to be completed on the phone |
 
 - `id` is any text the watch makes up, unique per adapter. The app
@@ -212,6 +256,7 @@ A call that cannot be answered as asked gets this instead:
 | `not_allowed` | the adapter is not allowed in the app's settings; tell the user to allow it under *Settings → Watches* |
 | `unknown_view` | no view of this `id` is chosen for the watch; read `index` again |
 | `unknown_after` | the row `after` names has left the view; load the view from its start |
+| `unknown_task` | no chosen view shows this task or one above it; load the view again |
 | `unsupported_version` | the app does not answer this `version` |
 | `bad_request` | the request is not JSON of the expected shape |
 | `failed` | the app could not answer; try again later |
@@ -225,7 +270,7 @@ cannot be applied is `refused` in its outcome.
 - Ignore fields you do not know.
 - Draw a value you do not know as the plainest one: an unknown `mark` as
   none, an unknown `kind` of view without an icon, an unknown `button`
-  as no button. An unknown `status` is final like the others.
+  as no button, an unknown `kind` of step as a line that ticks nothing. An unknown `status` is final like the others.
 - A change an adapter of version 1 could misread will come as version 2.
   The app keeps answering every version named in `versions`.
 

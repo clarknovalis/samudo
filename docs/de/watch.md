@@ -2,7 +2,7 @@
 
 samudo läuft auf keiner Uhr und enthält keine Bibliothek eines
 Herstellers. Stattdessen beantwortet die Android-App anderen Apps auf
-demselben Handy einen kleinen Vertrag: zwei Lesezugriffe und einen
+demselben Handy einen kleinen Vertrag: drei Lesezugriffe und einen
 Schreibzugriff, je ein JSON-Text hinein und einer heraus. Eine Uhr wird
 von einem **Adapter** bedient: einer eigenen App, die auf der einen Seite
 diesen Vertrag spricht und auf der anderen den Kanal ihres Herstellers
@@ -39,14 +39,16 @@ unten genannten Aktionen, sonst nichts.
 
 Die App exportiert einen Content-Provider unter
 `content://<App-ID>.watch`, für die veröffentlichte App also
-`content://de.samudo.app.watch`. `index`, `view` und `apply` sind seine
-`call`-Methoden:
+`content://de.samudo.app.watch`. `index`, `view`, `task` und `apply`
+sind seine `call`-Methoden:
 
 - die Anfrage ist das `arg` des Aufrufs, ein JSON-Text; `index` nimmt
   keins;
 - die Antwort ist der Text unter dem Schlüssel `json` im Bundle, das
   zurückkommt;
-- jede andere Methode antwortet `null`.
+- jede andere Methode antwortet `null`. Das tut auch `task` in einer
+  App aus der Zeit davor; eine solche App schickt auch keine `steps`
+  (siehe unten).
 
 ```kotlin
 val samudo = Uri.parse("content://de.samudo.app.watch")
@@ -143,9 +145,53 @@ Die Antwort:
   Menge aus `presets`, in `unit`) oder `relapse` (ein Habit zum
   Vermeiden). `met` sagt, ob das Ziel der Periode erreicht ist, `amount`
   und `target`, wie weit es ist.
+- `steps` steht bei einer Aufgabe mit Checkliste oder Unteraufgaben:
+  `{"done": 2, "total": 4}` zählt die Punkte ihrer Checkliste und die
+  Unteraufgaben direkt unter ihr zusammen. `task` beantwortet sie.
 - `next` fehlt auf der letzten Seite. Hat die Zeile, die ein `after`
   nennt, die Ansicht inzwischen verlassen, ist die Antwort der Fehler
   `unknown_after`, und die Uhr lädt die Ansicht von vorn.
+
+## `task`: die Schritte einer Aufgabe
+
+Die Anfrage nennt eine Zeile einer Ansicht oder einen Schritt, der eine
+Unteraufgabe ist:
+
+```json
+{"version": 1, "id": "01920000-0000-7000-8000-000000000002"}
+```
+
+Die Antwort:
+
+```json
+{
+  "version": 1,
+  "id": "01920000-0000-7000-8000-000000000002",
+  "title": "Shop for the weekend",
+  "line": "due 14:00",
+  "mark": "soon",
+  "steps": [
+    {"id": "01920000-0000-7000-8000-000000000021", "kind": "item", "title": "Milk", "done": true},
+    {"id": "01920000-0000-7000-8000-000000000022", "kind": "item", "title": "Bread"},
+    {"id": "01920000-0000-7000-8000-000000000023", "kind": "task", "title": "Fetch the drinks",
+     "steps": {"done": 1, "total": 3}},
+    {"id": "01920000-0000-7000-8000-000000000024", "kind": "task", "title": "Return the bottles",
+     "done": true}
+  ]
+}
+```
+
+- `steps` sind die Punkte der Checkliste in ihrer Reihenfolge, dann die
+  Unteraufgaben direkt unter der Aufgabe in ihrer; es fehlt, wenn sie
+  keines von beiden hat. `done` fehlt bei einem offenen Schritt.
+- Ein Schritt der Art `item` wird mit der Aktion `check` abgehakt und
+  wieder geöffnet. Einer der Art `task` wird mit `complete` erledigt, und
+  er ist eine Aufgabe, nach der `task` gefragt werden kann: seine eigenen
+  `steps` sagen, wie weit er ist.
+- `title`, `line` und `mark` sind die ihrer Zeile. Eine Unteraufgabe,
+  die keine Ansicht für sich zeigt, hat weder `line` noch `mark`.
+- Eine Aufgabe, die in keiner gewählten Ansicht steht und unter keiner
+  ihrer Aufgaben, wird mit dem Fehler `unknown_task` beantwortet.
 
 ## `apply`: Aktionen
 
@@ -173,6 +219,7 @@ Die Anfrage trägt beliebig viele Aktionen:
 | `clock_in` | `task` | startet eine Uhr auf einer Aufgabe oder einem Projekt; eine, die woanders läuft, endet |
 | `clock_out` | | hält die laufende Uhr an |
 | `habit` | `task`, `entry`, wahlweise `amount` und `day` | ein Eintrag eines Habits: `entry` ist `done`, `fail` (bei einem Habit zum Vermeiden ein Rückfall) oder `pause`; `amount` nur bei `done`, 1, wenn es fehlt; `day` ist der Tag, für den er zählt, ohne Angabe der Tag von `at` |
+| `check` | `item`, `checked` | hakt einen Punkt einer Checkliste ab oder öffnet ihn wieder |
 | `capture` | `text` oder `template`, oder beides | eine neue Aufgabe: `text` geht durch die [Schnellerfassung](quick-capture.md) wie getippter Text; ein `template` ohne Text legt die Zeile der Vorlage mit der Uhrzeit von `at` ab, zum Vervollständigen am Handy |
 
 - `id` ist ein beliebiger Text, den die Uhr sich ausdenkt, eindeutig je
@@ -222,6 +269,7 @@ stattdessen dies:
 | `not_allowed` | der Adapter ist in den Einstellungen der App nicht erlaubt; dem Nutzer sagen, dass er ihn unter *Einstellungen → Uhren* erlaubt |
 | `unknown_view` | keine Ansicht mit dieser `id` ist für die Uhr gewählt; `index` neu lesen |
 | `unknown_after` | die Zeile, die `after` nennt, hat die Ansicht verlassen; die Ansicht von vorn laden |
+| `unknown_task` | keine gewählte Ansicht zeigt diese Aufgabe oder eine über ihr; die Ansicht neu laden |
 | `unsupported_version` | die App beantwortet diese `version` nicht |
 | `bad_request` | die Anfrage ist kein JSON der erwarteten Form |
 | `failed` | die App konnte nicht antworten; später noch einmal versuchen |
@@ -236,7 +284,8 @@ Ergebnis `refused`.
 - Felder, die du nicht kennst, ignorieren.
 - Einen Wert, den du nicht kennst, als den schlichtesten zeichnen: ein
   unbekanntes `mark` wie keines, ein unbekanntes `kind` einer Ansicht ohne
-  Symbol, einen unbekannten `button` als keinen Knopf. Ein unbekannter
+  Symbol, einen unbekannten `button` als keinen Knopf, ein unbekanntes
+  `kind` eines Schritts als Zeile, die nichts abhakt. Ein unbekannter
   `status` ist endgültig wie die anderen.
 - Eine Änderung, die ein Adapter der Version 1 falsch lesen könnte, kommt
   als Version 2. Die App beantwortet weiter jede Version, die in
