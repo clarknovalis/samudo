@@ -21,8 +21,8 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /**
- * The channel of the watch contract (ADR 0154 §9): `index`, `view` and
- * `apply` as the `call` methods of `content://<app id>.watch`. The request
+ * The channel of the watch contract (ADR 0154 §9): `index`, `view`, `task`
+ * and `apply` as the `call` methods of `content://<app id>.watch`. The request
  * is the call's `arg`, a JSON text; the answer is the text under [JSON] in
  * the bundle. What the texts say is `samu-mobile`'s (§12); this class only
  * asks who calls and passes them through.
@@ -40,15 +40,16 @@ class WatchProvider : ContentProvider() {
         if (method != INDEX && method != VIEW && method != TASK && method != APPLY) return null
         val samu = Store.get(context)
         val caller = callingPackage?.let { Adapters.identify(context, it) }
-        if (caller == null || !Adapters.allowed(context, caller)) {
+        val kept = caller?.let { Adapters.allowed(context, it) }
+        if (caller == null || kept == null) {
             Log.i("samu", "watch: $method refused for ${caller?.name ?: "an unnamed caller"}")
             if (caller != null && Adapters.asks(context, caller)) redrawApp()
             return answer(samu.watchNotAllowed())
         }
         val text = when (method) {
             INDEX -> samu.watchIndex()
-            VIEW -> samu.watchView(arg.orEmpty())
-            TASK -> samu.watchTask(arg.orEmpty())
+            VIEW -> samu.watchView(arg.orEmpty(), kept.notes)
+            TASK -> samu.watchTask(arg.orEmpty(), kept.notes)
             else -> samu.watchApply(caller.name, arg.orEmpty()).also { applied(context) }
         }
         return answer(text)
@@ -97,8 +98,18 @@ object Watch {
     }
 }
 
-/** An app that called the provider: its package and its signature's SHA-256. */
-data class Adapter(val name: String, val fingerprint: String, val state: String = Adapters.ASKING, val seen: Long = 0)
+/**
+ * An app that called the provider: its package and its signature's SHA-256.
+ * [notes] says that it may read notes and comments as well (ADR 0154 §14),
+ * which only an allowed one can be given.
+ */
+data class Adapter(
+    val name: String,
+    val fingerprint: String,
+    val state: String = Adapters.ASKING,
+    val seen: Long = 0,
+    val notes: Boolean = false,
+)
 
 /**
  * The adapters of this phone (ADR 0154 §10): who asked, who is allowed, who
@@ -138,12 +149,13 @@ object Adapters {
         val kept = JSONArray(prefs(context).getString(KEY, null) ?: "[]")
         (0 until kept.length()).map { i ->
             val o = kept.getJSONObject(i)
-            Adapter(o.getString("name"), o.getString("fingerprint"), o.getString("state"), o.optLong("seen"))
+            Adapter(o.getString("name"), o.getString("fingerprint"), o.getString("state"), o.optLong("seen"), o.optBoolean("notes"))
         }
     }.getOrDefault(emptyList())
 
-    fun allowed(context: Context, caller: Adapter): Boolean =
-        list(context).any { it.same(caller) && it.state == ALLOWED }
+    /** [caller] as it is kept, with what it may read, if it is allowed; else null. */
+    fun allowed(context: Context, caller: Adapter): Adapter? =
+        list(context).firstOrNull { it.same(caller) && it.state == ALLOWED }
 
     /** Notes a caller that is not allowed; true when it was not listed before. */
     @Synchronized
@@ -154,13 +166,20 @@ object Adapters {
         val dropped = asking.take((asking.size + 1 - MOST_ASKING).coerceAtLeast(0))
         // A new signature of a package leaves no older one behind (§10).
         val rest = kept.filter { it.name != caller.name && it !in dropped }
-        write(context, rest + caller.copy(state = ASKING, seen = System.currentTimeMillis()))
+        write(context, rest + caller.copy(state = ASKING, seen = System.currentTimeMillis(), notes = false))
         return true
     }
 
+    /** A new state ends the reading of notes: who is allowed again is asked again. */
     @Synchronized
     fun set(context: Context, adapter: Adapter, state: String) {
-        write(context, list(context).map { if (it.same(adapter)) it.copy(state = state) else it })
+        write(context, list(context).map { if (it.same(adapter)) it.copy(state = state, notes = false) else it })
+    }
+
+    /** Whether an allowed adapter reads notes and comments (ADR 0154 §14). */
+    @Synchronized
+    fun setNotes(context: Context, adapter: Adapter, notes: Boolean) {
+        write(context, list(context).map { if (it.same(adapter) && it.state == ALLOWED) it.copy(notes = notes) else it })
     }
 
     @Synchronized
@@ -179,7 +198,10 @@ object Adapters {
     private fun write(context: Context, adapters: List<Adapter>) {
         val kept = JSONArray()
         adapters.forEach {
-            kept.put(JSONObject().put("name", it.name).put("fingerprint", it.fingerprint).put("state", it.state).put("seen", it.seen))
+            kept.put(
+                JSONObject().put("name", it.name).put("fingerprint", it.fingerprint).put("state", it.state)
+                    .put("seen", it.seen).put("notes", it.notes),
+            )
         }
         prefs(context).edit().putString(KEY, kept.toString()).commit()
     }

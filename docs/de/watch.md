@@ -31,9 +31,15 @@ seine eigene. Eine Uhr ist kein Gerät des Kontos und hält kein Token.
   bleibt in der Liste, damit er nicht erneut anfragt; **Vergessen**
   entfernt ihn. Die Erlaubnis liegt auf dem Handy und endet, wenn der
   Adapter mit einem anderen Schlüssel signiert ist.
+- **Notizen zeigen**, an einem erlaubten Adapter: Er darf dann auch die
+  Notiz und die Kommentare einer Aufgabe lesen. Der Schalter ist aus, bis
+  du ihn einschaltest, und wieder aus, nachdem dem Adapter die Erlaubnis
+  entzogen wurde. In einer Notiz kann stehen, was der Titel nur andeutet,
+  und damit verlässt sie das Handy in Richtung Uhr.
 
 Ein erlaubter Adapter liest die gewählten Ansichten und schreibt die
-unten genannten Aktionen, sonst nichts.
+unten genannten Aktionen, sonst nichts; Notizen und Kommentare nur mit
+*Notizen zeigen*.
 
 ## Der Kanal
 
@@ -192,6 +198,41 @@ Die Antwort:
   die keine Ansicht für sich zeigt, hat weder `line` noch `mark`.
 - Eine Aufgabe, die in keiner gewählten Ansicht steht und unter keiner
   ihrer Aufgaben, wird mit dem Fehler `unknown_task` beantwortet.
+
+Einem Adapter mit eingeschaltetem *Notizen zeigen* nennt die Antwort
+auch die Notiz der Aufgabe und ihre Kommentare:
+
+```json
+{
+  "version": 1,
+  "id": "01920000-0000-7000-8000-000000000002",
+  "title": "Shop for the weekend",
+  "note": {"text": "The market closes at **14:00**. …", "more": true},
+  "comments": [
+    {"id": "01920000-0000-7000-8000-000000000032", "line": "phone · 3 Dec 09:41",
+     "text": "They were out of oat milk, try the other shop."},
+    {"id": "01920000-0000-7000-8000-000000000031", "line": "laptop · 2 Dec 18:05",
+     "text": "A long comment that was cut where", "more": true}
+  ]
+}
+```
+
+- `note.text` ist die Notiz, wie sie geschrieben wurde, samt ihrer
+  Auszeichnung, höchstens 2000 Zeichen. `more` steht da, wenn gekürzt
+  wurde; der Rest wird auf dem Handy gelesen. `note` fehlt, wenn die
+  Aufgabe keine hat.
+- `comments` sind die neuesten zehn, der neueste zuerst, jeder bei 500
+  Zeichen gekürzt, ebenfalls mit `more`. `line` sagt, wer ihn wann
+  geschrieben hat, fertig zum Zeichnen: der Name des Geräts, der Tag,
+  wenn es nicht heute ist, die Uhrzeit in der Zone des Kontos. Ein
+  Kommentar, der noch auf dem Handy wartet, nennt kein Gerät.
+- Eine Zeile von `view` trägt `notes`, wenn ihre Aufgabe eine Notiz oder
+  Kommentare hat: `{"note": true, "comments": 3}`; `note` fehlt, wenn es
+  keine gibt, `comments` bei null. Gezählt werden alle Kommentare, nicht
+  nur die zehn, die `task` nennt.
+- Ohne *Notizen zeigen* fehlen `note`, `comments` und `notes`, wie bei
+  einer Aufgabe, die nichts davon hat. Einen Fehler gibt es dafür nicht.
+- Nur lesend: keine Aktion schreibt eine Notiz oder einen Kommentar.
 
 ## `apply`: Aktionen
 

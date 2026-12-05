@@ -180,7 +180,7 @@ fun WatchSection(tick: Int, changed: () -> Unit, back: () -> Unit) {
         val allowed = group(Adapters.ALLOWED)
         if (allowed.isNotEmpty()) item { Text(tr("Erlaubt"), color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
         items(allowed, key = { "adapter:" + it.first.name }) { (adapter, label) ->
-            AdapterCard(adapter, label, dim = false) {
+            AdapterCard(adapter, label, dim = false, notes = { on -> decide { Adapters.setNotes(context, adapter, on) } }) {
                 TextButton(onClick = { decide { Adapters.set(context, adapter, Adapters.DISMISSED) } }) { Text(tr("Entziehen"), color = t.overdue) }
             }
         }
@@ -196,9 +196,19 @@ fun WatchSection(tick: Int, changed: () -> Unit, back: () -> Unit) {
     }
 }
 
-/** One adapter: the app's name, its package, the fingerprint in groups of four. */
+/**
+ * One adapter: the app's name, its package, the fingerprint in groups of
+ * four. With [notes], an allowed one: the switch that lets it read notes
+ * and comments too (ADR 0154 §14).
+ */
 @Composable
-private fun AdapterCard(adapter: Adapter, label: String, dim: Boolean, buttons: @Composable () -> Unit) {
+private fun AdapterCard(
+    adapter: Adapter,
+    label: String,
+    dim: Boolean,
+    notes: ((Boolean) -> Unit)? = null,
+    buttons: @Composable () -> Unit,
+) {
     val t = LocalTokens.current
     Column(Modifier.fillMaxWidth().background(t.side, RoundedCornerShape(8.dp)).padding(14.dp, 10.dp, 6.dp, 2.dp)) {
         Text(label, color = if (dim) t.muted else t.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -207,6 +217,15 @@ private fun AdapterCard(adapter: Adapter, label: String, dim: Boolean, buttons: 
             tr("Signatur (SHA-256)") + "\n" + adapter.fingerprint.chunked(4).joinToString(" "),
             color = t.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 4.dp, end = 8.dp),
         )
+        if (notes != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Notizen zeigen"), color = t.fg, fontSize = 14.sp)
+                    Text(tr("Notiz und Kommentare einer Aufgabe, gekürzt. Sie verlassen damit das Handy."), color = t.muted, fontSize = 12.sp)
+                }
+                Switch(checked = adapter.notes, onCheckedChange = notes)
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
     }
 }

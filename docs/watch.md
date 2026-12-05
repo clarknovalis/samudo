@@ -28,9 +28,13 @@ a device of the account and holds no token.
   stays listed, so that it does not ask again; **forget** removes it.
   Allowing is kept on the phone and ends when the adapter is signed with
   another key.
+- **Show notes**, on an allowed adapter: lets it read the note and the
+  comments of a task as well. It is off until you turn it on, and off
+  again after the adapter was revoked. A note can hold what its title
+  only hints at, and with this it leaves the phone for the watch.
 
 An allowed adapter reads the chosen views and writes the actions listed
-below, nothing else.
+below, nothing else; notes and comments only with *Show notes*.
 
 ## The channel
 
@@ -182,6 +186,40 @@ The answer:
   shows on its own has no `line` and no `mark`.
 - A task that is in no chosen view and below none of their tasks is
   answered with the error `unknown_task`.
+
+To an adapter with *Show notes* turned on, the answer also has the
+task's note and its comments:
+
+```json
+{
+  "version": 1,
+  "id": "01920000-0000-7000-8000-000000000002",
+  "title": "Shop for the weekend",
+  "note": {"text": "The market closes at **14:00**. …", "more": true},
+  "comments": [
+    {"id": "01920000-0000-7000-8000-000000000032", "line": "phone · 3 Dec 09:41",
+     "text": "They were out of oat milk, try the other shop."},
+    {"id": "01920000-0000-7000-8000-000000000031", "line": "laptop · 2 Dec 18:05",
+     "text": "A long comment that was cut where", "more": true}
+  ]
+}
+```
+
+- `note.text` is the note as it was written, its markup and all, at most
+  2000 characters. `more` is there when it was cut; the rest is read on
+  the phone. `note` is absent when the task has none.
+- `comments` are the newest ten, the newest first, each cut at 500
+  characters, with `more` likewise. `line` says who wrote it and when,
+  ready to draw: the device's name, the day unless it is today, the time
+  in the account's zone. A comment still waiting on the phone names no
+  device.
+- A row of `view` carries `notes` when its task has a note or comments:
+  `{"note": true, "comments": 3}`, with `note` absent when there is none
+  and `comments` absent at zero. It counts all comments, not only the
+  ten that `task` answers.
+- Without *Show notes*, `note`, `comments` and `notes` are absent, as
+  for a task that has none. There is no error for it.
+- Reading only: no action writes a note or a comment.
 
 ## `apply`: actions
 

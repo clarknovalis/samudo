@@ -678,6 +678,9 @@ val EN: Map<String, String> = mapOf(
     "Erlauben" to "Allow",
     "Erlaubt" to "Allowed",
     "Entziehen" to "Revoke",
+    "Notizen zeigen" to "Show notes",
+    "Notiz und Kommentare einer Aufgabe, gekürzt. Sie verlassen damit das Handy." to
+        "A task's note and comments, shortened. They leave the phone with it.",
     "Abgewiesen" to "Dismissed",
     "Vergessen" to "Forget",
     "Signatur (SHA-256)" to "Signature (SHA-256)",

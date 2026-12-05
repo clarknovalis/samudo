@@ -15,12 +15,13 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use samu_api::{
-    HabitEntryStatus, Id, WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest,
-    WatchApplyResponse, WatchClock, WatchError, WatchFailure, WatchHabit, WatchHabitButton,
-    WatchIndex, WatchMark, WatchOutcome, WatchRow, WatchStatus, WatchStep, WatchStepKind,
-    WatchSteps, WatchTask, WatchTaskRequest, WatchTemplate, WatchView, WatchViewInfo,
-    WatchViewKind, WatchViewRequest,
+    Comment, HabitEntryStatus, Id, WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest,
+    WatchApplyResponse, WatchClock, WatchComment, WatchError, WatchFailure, WatchHabit,
+    WatchHabitButton, WatchIndex, WatchMark, WatchNote, WatchNotes, WatchOutcome, WatchRow,
+    WatchStatus, WatchStep, WatchStepKind, WatchSteps, WatchTask, WatchTaskRequest, WatchTemplate,
+    WatchView, WatchViewInfo, WatchViewKind, WatchViewRequest,
 };
 use samu_core::overlay::Objects;
 use samu_core::query::Lang;
@@ -46,6 +47,12 @@ const MOST: usize = 50;
 /// action and its id are kept (ADR 0154 §5).
 const AHEAD_SECONDS: i64 = 120;
 const KEPT_SECONDS: i64 = 7 * 24 * 60 * 60;
+
+/// How much of a note and of a comment a watch gets, in characters, and
+/// how many comments (ADR 0154 §14).
+const NOTE_CHARS: usize = 2000;
+const COMMENT_CHARS: usize = 500;
+const COMMENTS: usize = 10;
 
 /// A view to choose for the watches, in the app's settings (ADR 0154 §8).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -236,6 +243,69 @@ fn steps_of(objects: &Objects, task: Id) -> Vec<WatchStep> {
         .collect()
 }
 
+/// `text` without the blank around it, cut after `most` characters, and
+/// whether it was cut.
+fn cut(text: &str, most: usize) -> (String, bool) {
+    let text = text.trim();
+    match text.char_indices().nth(most) {
+        Some((end, _)) => (text[..end].trim_end().to_owned(), true),
+        None => (text.to_owned(), false),
+    }
+}
+
+/// The note of `task`, if it says something.
+fn note_of(objects: &Objects, task: Id) -> Option<&str> {
+    objects
+        .tasks
+        .iter()
+        .find(|t| t.id == task)
+        .and_then(|t| t.note.as_deref())
+        .filter(|note| !note.trim().is_empty())
+}
+
+/// The comments on `task`, the newest first.
+fn comments_of(objects: &Objects, task: Id) -> Vec<&Comment> {
+    let mut found: Vec<&Comment> = objects
+        .comments
+        .iter()
+        .filter(|c| c.owner == task)
+        .collect();
+    found.sort_by_key(|c| std::cmp::Reverse((c.created, c.id)));
+    found
+}
+
+/// What a row says there is to read on its task (ADR 0154 §14); none
+/// when there is neither a note nor a comment.
+fn notes_of(objects: &Objects, task: Id) -> Option<WatchNotes> {
+    let note = note_of(objects, task).is_some();
+    let comments = objects.comments.iter().filter(|c| c.owner == task).count();
+    (note || comments > 0).then(|| WatchNotes {
+        note,
+        comments: u32::try_from(comments).unwrap_or(u32::MAX),
+    })
+}
+
+/// `laptop · 14:02`, `laptop · 3 Dec 14:02`: who wrote a comment and
+/// when, the day only when it is not today. A comment that names no
+/// author, as one still in the outbox, says the time alone.
+fn comment_line(comment: &Comment, zone: &TimeZone, today: Date, lang: Lang) -> String {
+    let at = comment.created.to_zoned(zone.clone());
+    let time = format!("{:02}:{:02}", at.hour(), at.minute());
+    let day = at.date();
+    let when = if day == today {
+        time
+    } else {
+        match lang {
+            Lang::De => format!("{}.{}. {time}", day.day(), day.month()),
+            Lang::En => format!("{} {} {time}", day.day(), month(day.month())),
+        }
+    };
+    match &comment.created_by {
+        Some(author) => format!("{} · {when}", author.device),
+        None => when,
+    }
+}
+
 /// How many of the steps are done; none when there are no steps.
 fn count(steps: &[WatchStep]) -> Option<WatchSteps> {
     if steps.is_empty() {
@@ -253,6 +323,7 @@ fn task_row(
     objects: &Objects,
     today: Date,
     lang: Lang,
+    notes: bool,
 ) -> Result<WatchRow, MobileError> {
     if let Some(habit) = &row.habit {
         return habit_row(&row.id, &row.title, habit, lang);
@@ -276,7 +347,7 @@ fn task_row(
         mark,
         habit: None,
         steps: count(&steps_of(objects, id)),
-        notes: None,
+        notes: notes.then(|| notes_of(objects, id)).flatten(),
     })
 }
 
@@ -346,9 +417,11 @@ impl Samu {
     }
 
     /// `view` of the watch contract (ADR 0154 §4): one page of one chosen
-    /// view. `request` and the answer are JSON texts.
-    pub fn watch_view(&self, request: String) -> String {
-        match self.view_page(&request) {
+    /// view. `request` and the answer are JSON texts. `notes` says that
+    /// the calling adapter may read notes and comments (§14): only then
+    /// a row says whether its task has any.
+    pub fn watch_view(&self, request: String, notes: bool) -> String {
+        match self.view_page(&request, notes) {
             Ok(view) => text(serde_json::to_string(&view)),
             Err(error) => failure(error),
         }
@@ -356,9 +429,11 @@ impl Samu {
 
     /// `task` of the watch contract (ADR 0154 §13): one task of a chosen
     /// view, or one below such a task, with its steps. `request` and the
-    /// answer are JSON texts.
-    pub fn watch_task(&self, request: String) -> String {
-        match self.task_page(&request) {
+    /// answer are JSON texts. `notes` says that the calling adapter may
+    /// read notes and comments (§14): only then the answer has the
+    /// task's note and its newest comments.
+    pub fn watch_task(&self, request: String, notes: bool) -> String {
+        match self.task_page(&request, notes) {
             Ok(task) => text(serde_json::to_string(&task)),
             Err(error) => failure(error),
         }
@@ -495,8 +570,14 @@ impl Samu {
         Ok(Timestamp::now().to_zoned(settings.zone.clone()).date())
     }
 
-    /// Every row of a view, as the app's own list has it.
-    fn watch_rows(&self, id: &str, kind: WatchViewKind) -> Result<Vec<WatchRow>, MobileError> {
+    /// Every row of a view, as the app's own list has it; with `notes`,
+    /// each says what there is to read on its task.
+    fn watch_rows(
+        &self,
+        id: &str,
+        kind: WatchViewKind,
+        notes: bool,
+    ) -> Result<Vec<WatchRow>, MobileError> {
         let lang = self.ui_lang();
         if kind == WatchViewKind::Habits {
             return self
@@ -519,11 +600,11 @@ impl Samu {
             // A group shown only as the frame of its child is no row to
             // tick (ADR 0021 §2).
             .filter(|r| !r.context)
-            .map(|r| task_row(r, &objects, today, lang))
+            .map(|r| task_row(r, &objects, today, lang, notes))
             .collect()
     }
 
-    fn task_page(&self, request: &str) -> Result<WatchTask, Failure> {
+    fn task_page(&self, request: &str, notes: bool) -> Result<WatchTask, Failure> {
         let request: WatchTaskRequest =
             serde_json::from_str(request).map_err(|e| ("bad_request", e.to_string()))?;
         versioned(request.version)?;
@@ -564,7 +645,7 @@ impl Samu {
             if kind == WatchViewKind::Habits {
                 continue;
             }
-            for row in self.watch_rows(&id, kind).map_err(failed)? {
+            for row in self.watch_rows(&id, kind, false).map_err(failed)? {
                 reachable = reachable || chain.contains(&row.id);
                 if row.id == task.id {
                     shown = Some(row);
@@ -578,6 +659,11 @@ impl Samu {
             Some(row) => (row.line, row.mark),
             None => (None, WatchMark::None),
         };
+        let (note, comments) = if notes {
+            self.read_notes(&objects, task.id).map_err(failed)?
+        } else {
+            (None, Vec::new())
+        };
         Ok(WatchTask {
             version: WATCH_VERSION,
             id: task.id,
@@ -585,15 +671,49 @@ impl Samu {
             line,
             mark,
             steps: steps_of(&objects, task.id),
-            note: None,
-            comments: Vec::new(),
+            note,
+            comments,
         })
+    }
+
+    /// The note of `task` and its newest comments as a watch gets them
+    /// (ADR 0154 §14): cut where they are long, the newest comment
+    /// first.
+    fn read_notes(
+        &self,
+        objects: &Objects,
+        task: Id,
+    ) -> Result<(Option<WatchNote>, Vec<WatchComment>), MobileError> {
+        let lang = self.ui_lang();
+        let zone = {
+            let cache = self.cache()?;
+            Self::settings(&cache)?.0.zone
+        };
+        let today = Timestamp::now().to_zoned(zone.clone()).date();
+        let note = note_of(objects, task).map(|note| {
+            let (text, more) = cut(note, NOTE_CHARS);
+            WatchNote { text, more }
+        });
+        let comments = comments_of(objects, task)
+            .into_iter()
+            .take(COMMENTS)
+            .map(|comment| {
+                let (text, more) = cut(&comment.body, COMMENT_CHARS);
+                WatchComment {
+                    id: comment.id,
+                    line: comment_line(comment, &zone, today, lang),
+                    text,
+                    more,
+                }
+            })
+            .collect();
+        Ok((note, comments))
     }
 
     fn index(&self) -> Result<WatchIndex, MobileError> {
         let mut views = Vec::new();
         for (id, kind, title) in self.chosen_views()? {
-            let count = self.watch_rows(&id, kind)?.len();
+            let count = self.watch_rows(&id, kind, false)?.len();
             views.push(WatchViewInfo {
                 id,
                 kind,
@@ -629,7 +749,7 @@ impl Samu {
         })
     }
 
-    fn view_page(&self, request: &str) -> Result<WatchView, Failure> {
+    fn view_page(&self, request: &str, notes: bool) -> Result<WatchView, Failure> {
         let request: WatchViewRequest =
             serde_json::from_str(request).map_err(|e| ("bad_request", e.to_string()))?;
         versioned(request.version)?;
@@ -639,7 +759,7 @@ impl Samu {
             .into_iter()
             .find(|(id, ..)| *id == request.id)
             .ok_or_else(|| ("unknown_view", format!("no view {}", request.id)))?;
-        let rows = self.watch_rows(&id, kind).map_err(failed)?;
+        let rows = self.watch_rows(&id, kind, notes).map_err(failed)?;
         let (rows, next) = page(rows, request.limit, request.after.as_deref())?;
         Ok(WatchView {
             version: WATCH_VERSION,
@@ -909,7 +1029,7 @@ mod tests {
     }
 
     fn view(samu: &Samu, request: Value) -> WatchView {
-        let answer = samu.watch_view(request.to_string());
+        let answer = samu.watch_view(request.to_string(), false);
         serde_json::from_str(&answer).unwrap_or_else(|e| panic!("{answer}: {e}"))
     }
 
@@ -1031,7 +1151,7 @@ mod tests {
     fn what_cannot_be_answered_is_an_error_with_a_code() {
         let samu = phone();
         samu.capture("Buy milk".into(), None).unwrap();
-        let ask = |request: Value| error(&samu.watch_view(request.to_string()));
+        let ask = |request: Value| error(&samu.watch_view(request.to_string(), false));
         assert_eq!(ask(json!({"version": 1, "id": "nowhere"})), "unknown_view");
         assert_eq!(
             ask(json!({"version": 1, "id": "inbox", "after": Id::new().to_string()})),
@@ -1041,7 +1161,7 @@ mod tests {
             ask(json!({"version": 2, "id": "inbox"})),
             "unsupported_version"
         );
-        assert_eq!(error(&samu.watch_view("{".into())), "bad_request");
+        assert_eq!(error(&samu.watch_view("{".into(), false)), "bad_request");
         assert_eq!(
             error(&samu.watch_apply("a".into(), "[]".into())),
             "bad_request"
@@ -1421,7 +1541,7 @@ mod tests {
         );
         assert!(samu.set_watch_views(vec![morning.clone()]).is_err());
         assert_eq!(
-            error(&samu.watch_view(json!({"version": 1, "id": waiting}).to_string())),
+            error(&samu.watch_view(json!({"version": 1, "id": waiting}).to_string(), false)),
             "unknown_view",
             "a view that is not chosen is not answered"
         );
@@ -1433,7 +1553,7 @@ mod tests {
         let rows = view(&samu, json!({"version": 1, "id": waiting}));
         assert_eq!(titles(&rows), ["Buy milk"]);
         assert_eq!(
-            error(&samu.watch_view(json!({"version": 1, "id": "today"}).to_string())),
+            error(&samu.watch_view(json!({"version": 1, "id": "today"}).to_string(), false)),
             "unknown_view"
         );
         let first: Vec<bool> = samu
@@ -1450,7 +1570,7 @@ mod tests {
     }
 
     fn task(samu: &Samu, id: &str) -> WatchTask {
-        let answer = samu.watch_task(json!({"version": 1, "id": id}).to_string());
+        let answer = samu.watch_task(json!({"version": 1, "id": id}).to_string(), false);
         serde_json::from_str(&answer).unwrap_or_else(|e| panic!("{answer}: {e}"))
     }
 
@@ -1515,16 +1635,16 @@ mod tests {
     fn a_task_no_chosen_view_shows_is_unknown() {
         let samu = phone();
         let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
-        let ask = |id: &str| samu.watch_task(json!({"version": 1, "id": id}).to_string());
+        let ask = |id: &str| samu.watch_task(json!({"version": 1, "id": id}).to_string(), false);
         assert_eq!(task(&samu, &shop).id.to_string(), shop);
         assert_eq!(error(&ask(&Id::new().to_string())), "unknown_task");
         // The inbox is no view of the watches any more: its tasks are
         // not read, by their id either.
         samu.set_watch_views(vec![TODAY.into()]).unwrap();
         assert_eq!(error(&ask(&shop)), "unknown_task");
-        assert_eq!(error(&samu.watch_task("{}".into())), "bad_request");
+        assert_eq!(error(&samu.watch_task("{}".into(), false)), "bad_request");
         assert_eq!(
-            error(&samu.watch_task(json!({"version": 2, "id": shop}).to_string())),
+            error(&samu.watch_task(json!({"version": 2, "id": shop}).to_string(), false)),
             "unsupported_version"
         );
     }
@@ -1562,6 +1682,185 @@ mod tests {
         );
     }
 
+    fn comment(samu: &Samu, owner: &str, created: &str, device: Option<&str>, body: &str) -> Id {
+        let mut value = json!({"id": Id::new().to_string(), "created": created,
+                               "modified": created, "owner": owner, "body": body});
+        if let Some(device) = device {
+            value["created_by"] = json!({"device": device, "kind": "human"});
+        }
+        create(samu, ObjectKind::Comment, value)
+    }
+
+    fn set_note(samu: &Samu, task: &str, note: &str) {
+        let task = parse_id(task).unwrap();
+        samu.queue(|_, stamp| {
+            Ok(vec![Change::Set {
+                object: task,
+                field: "note".into(),
+                value: json!(note),
+                note: None,
+                hlc: stamp(),
+            }])
+        })
+        .unwrap();
+    }
+
+    fn read(samu: &Samu, id: &str) -> WatchTask {
+        let answer = samu.watch_task(json!({"version": 1, "id": id}).to_string(), true);
+        serde_json::from_str(&answer).unwrap_or_else(|e| panic!("{answer}: {e}"))
+    }
+
+    #[test]
+    fn an_adapter_that_may_read_notes_gets_the_note_and_the_comments() {
+        let samu = phone();
+        let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
+        let plain = samu.capture("Call the plumber".into(), None).unwrap();
+        set_note(&samu, &shop, "  The market closes at **14:00**.\n");
+        let old = comment(
+            &samu,
+            &shop,
+            "2026-11-08T08:05:00Z",
+            Some("laptop"),
+            "Bring a bag.",
+        );
+        let new = comment(
+            &samu,
+            &shop,
+            "2026-11-09T12:30:00Z",
+            None,
+            "Out of oat milk.",
+        );
+
+        let page = read(&samu, &shop);
+        assert_eq!(
+            page.note,
+            Some(WatchNote {
+                text: "The market closes at **14:00**.".into(),
+                more: false
+            })
+        );
+        // The newest first; one that names no author says the time alone.
+        // The times are those of the account's zone, whichever it is here.
+        let time = |at: &str| samu.time_of(at.parse().unwrap()).unwrap();
+        let (new_time, old_time) = (time("2026-11-09T12:30:00Z"), time("2026-11-08T08:05:00Z"));
+        let lines: Vec<_> = page
+            .comments
+            .iter()
+            .map(|c| (c.id, c.line.as_str(), c.text.as_str(), c.more))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                (
+                    new,
+                    format!("9 Nov {new_time}").as_str(),
+                    "Out of oat milk.",
+                    false
+                ),
+                (
+                    old,
+                    format!("laptop · 8 Nov {old_time}").as_str(),
+                    "Bring a bag.",
+                    false
+                ),
+            ]
+        );
+        let ask = |notes| {
+            let request = json!({"version": 1, "id": "inbox"}).to_string();
+            let inbox: WatchView = serde_json::from_str(&samu.watch_view(request, notes)).unwrap();
+            let of = |id: &str| inbox.rows.iter().find(|r| r.id.to_string() == id).cloned();
+            (of(&shop).unwrap().notes, of(&plain).unwrap().notes)
+        };
+        assert_eq!(
+            ask(true),
+            (
+                Some(WatchNotes {
+                    note: true,
+                    comments: 2
+                }),
+                None
+            )
+        );
+        let nothing = read(&samu, &plain);
+        assert_eq!((nothing.note, nothing.comments.len()), (None, 0));
+
+        // Without the permission the same task answers neither, and its
+        // row says nothing: as if there were none.
+        let closed = task(&samu, &shop);
+        assert_eq!(closed.title, "Shop for the weekend");
+        assert_eq!((closed.note, closed.comments.len()), (None, 0));
+        assert_eq!(ask(false), (None, None));
+        let text = samu.watch_task(json!({"version": 1, "id": shop}).to_string(), false);
+        assert!(!text.contains("market") && !text.contains("oat"), "{text}");
+
+        samu.set_lang("de".into());
+        assert_eq!(
+            read(&samu, &shop).comments[1].line,
+            format!("laptop · 8.11. {old_time}")
+        );
+    }
+
+    #[test]
+    fn a_comment_of_today_says_its_time_alone() {
+        let samu = phone();
+        let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
+        samu.add_comment(shop.clone(), "On my way.".into()).unwrap();
+        let line = read(&samu, &shop).comments[0].line.clone();
+        assert_eq!(line.len(), 5, "{line}");
+        assert_eq!(line.as_bytes()[2], b':', "{line}");
+    }
+
+    #[test]
+    fn a_long_note_is_cut_and_only_the_newest_comments_come() {
+        let samu = phone();
+        let shop = samu.capture("Shop for the weekend".into(), None).unwrap();
+        // Cut by characters, not bytes: an umlaut is one.
+        set_note(&samu, &shop, &"ä".repeat(NOTE_CHARS + 1));
+        for minute in 0..12 {
+            let body = if minute == 11 {
+                "x".repeat(COMMENT_CHARS + 20)
+            } else {
+                format!("comment {minute}")
+            };
+            comment(
+                &samu,
+                &shop,
+                &format!("2026-11-08T08:{minute:02}:00Z"),
+                Some("laptop"),
+                &body,
+            );
+        }
+        let page = read(&samu, &shop);
+        let note = page.note.unwrap();
+        assert_eq!((note.text.chars().count(), note.more), (NOTE_CHARS, true));
+        assert_eq!(page.comments.len(), COMMENTS);
+        let first = &page.comments[0];
+        assert_eq!(
+            (first.text.chars().count(), first.more),
+            (COMMENT_CHARS, true)
+        );
+        assert_eq!(page.comments[1].text, "comment 10");
+        assert_eq!(page.comments[9].text, "comment 2");
+        // The row counts them all, not only those that come.
+        let inbox: WatchView = serde_json::from_str(
+            &samu.watch_view(json!({"version": 1, "id": "inbox"}).to_string(), true),
+        )
+        .unwrap();
+        assert_eq!(
+            inbox.rows[0].notes,
+            Some(WatchNotes {
+                note: true,
+                comments: 12
+            })
+        );
+        // Exactly as long as allowed is not cut.
+        set_note(&samu, &shop, &"ä".repeat(NOTE_CHARS));
+        assert!(!read(&samu, &shop).note.unwrap().more);
+        // A note of blanks is no note.
+        set_note(&samu, &shop, " \n ");
+        assert_eq!(read(&samu, &shop).note, None);
+    }
+
     /// The fixtures of `samu-api` are what an adapter sends: each request
     /// is read, whatever it asks for.
     #[test]
@@ -1571,7 +1870,8 @@ mod tests {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../samu-api/tests/fixtures");
         let read = |name: &str| std::fs::read_to_string(fixtures.join(name)).unwrap();
         let today: WatchView =
-            serde_json::from_str(&samu.watch_view(read("watch_view_request/first.json"))).unwrap();
+            serde_json::from_str(&samu.watch_view(read("watch_view_request/first.json"), false))
+                .unwrap();
         assert_eq!(today.id, "today");
         // The fixture's times are fixed, so the phone's time is too: by
         // the clock its actions are ahead before that day, within the
@@ -1602,7 +1902,7 @@ mod tests {
         assert_eq!(at("2026-12-20T11:00:00Z"), [Refused; 7], "too old");
         // Its task and its items are not here either.
         assert_eq!(
-            error(&samu.watch_task(read("watch_task_request/one.json"))),
+            error(&samu.watch_task(read("watch_task_request/one.json"), true)),
             "unknown_task"
         );
         let check = samu
