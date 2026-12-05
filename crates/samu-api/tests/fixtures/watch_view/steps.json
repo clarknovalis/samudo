@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "inbox",
+  "rows": [
+    {
+      "id": "01920000-0000-7000-8000-000000000002",
+      "title": "Shop for the weekend",
+      "line": "due 14:00",
+      "mark": "soon",
+      "steps": {
+        "done": 2,
+        "total": 4
+      }
+    }
+  ]
+}

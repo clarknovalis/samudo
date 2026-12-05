@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "01920000-0000-7000-8000-000000000002",
+  "title": "Shop for the weekend",
+  "line": "due 14:00",
+  "mark": "soon",
+  "steps": [
+    {
+      "id": "01920000-0000-7000-8000-000000000021",
+      "kind": "item",
+      "title": "Milk",
+      "done": true
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000022",
+      "kind": "item",
+      "title": "Bread"
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000023",
+      "kind": "task",
+      "title": "Fetch the drinks",
+      "steps": {
+        "done": 1,
+        "total": 3
+      }
+    },
+    {
+      "id": "01920000-0000-7000-8000-000000000024",
+      "kind": "task",
+      "title": "Return the bottles",
+      "done": true
+    }
+  ]
+}

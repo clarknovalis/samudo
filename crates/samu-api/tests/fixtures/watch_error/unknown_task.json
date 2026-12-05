@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "error": {
+    "code": "unknown_task",
+    "reason": "no task 01920000-0000-7000-8000-000000000099 in a view of the watches"
+  }
+}

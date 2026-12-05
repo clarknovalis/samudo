@@ -3,7 +3,7 @@ number: 0154
 title: Watches – the Android app answers a small contract of lists and actions to other apps on the phone; each kind of watch is an adapter app of its own
 status: accepted
 date: 2026-12-03
-adds_to: ["0004", "0028", "0046", "0091", "0092"]
+adds_to: ["0004", "0028", "0046", "0091", "0092", "0141"]
 ---
 
 # 0154 – Watches
@@ -193,6 +193,37 @@ Considered and not taken:
     there without a watch: the fixtures, each action, the remembered
     ids. It is a contract of the app, not a route of the server, so
     the server, the replica on a computer and the CLI do not speak it.
+13. **A third read, `task`, answers the steps of one task**: the items
+    of its checklist (0141) in their order, then the subtasks right
+    below it in theirs.
+
+    ```json
+    {"version": 1, "id": "0192…", "title": "Shop for the weekend",
+     "line": "due 14:00", "mark": "soon",
+     "steps": [
+       {"id": "0192…", "kind": "item", "title": "Milk", "done": true},
+       {"id": "0192…", "kind": "item", "title": "Bread"},
+       {"id": "0192…", "kind": "task", "title": "Fetch the drinks",
+        "steps": {"done": 1, "total": 3}}
+     ]}
+    ```
+
+    - A row of `view` carries `steps`, `{"done", "total"}`, when its
+      task has any: items and subtasks counted together. A watch shows
+      one level at a time; a step that is a task is asked for with
+      `task` in turn.
+    - An item is ticked and unticked with a new action of `apply`,
+      `check` with `item` and `checked`. A subtask is completed with
+      `complete`. The `at` of a `check` is no content: an item has no
+      time of its ticking.
+    - `task` answers a task of a chosen view and any task below one,
+      nothing else (§10); another one is the error `unknown_task`. A
+      dropped subtask is no step, a completed one is a step that is
+      done.
+    - This adds to version 1 (§11): an adapter that does not know
+      `steps` ignores it, and an app from before answers no `steps`,
+      `null` to the method `task`, and refuses a `check` as an action
+      it does not know.
 
 ## Consequences
 
@@ -229,6 +260,11 @@ Considered and not taken:
   second watch exists.
 
 ## Changes
+
+- 2026-12-05: §13 added. A watch showed a task with a checklist as one
+  line to tick; the checklist is what one wants on the wrist while
+  shopping. The task's note, comments and attachments are not part of
+  it yet.
 
 - 2026-12-03: §4 showed no `versions` in `index`, though §11 asks for
   it, and said neither what a read answers that cannot be answered nor

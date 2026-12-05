@@ -29,7 +29,7 @@ use samu_api::{
     RegistrationInfo, Reminder, RenderRequest, RenderResponse, Report, ReportRow, ResetNotice,
     ScheduledScope, Scope, SessionInfo, SessionSummary, Tag, Task, TaskStatus, Template,
     ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse, WatchError,
-    WatchIndex, WatchView, WatchViewRequest,
+    WatchIndex, WatchTask, WatchTaskRequest, WatchView, WatchViewRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -129,6 +129,8 @@ const TYPES: &[(&str, RoundTrip)] = &[
     ("watch_index", round_trip::<WatchIndex>),
     ("watch_view_request", round_trip::<WatchViewRequest>),
     ("watch_view", round_trip::<WatchView>),
+    ("watch_task_request", round_trip::<WatchTaskRequest>),
+    ("watch_task", round_trip::<WatchTask>),
     ("watch_apply_request", round_trip::<WatchApplyRequest>),
     ("watch_apply_response", round_trip::<WatchApplyResponse>),
     ("watch_error", round_trip::<WatchError>),
@@ -292,6 +294,7 @@ fn unknown_enum_values_read_as_unknown() {
         ("watch_view/today.json", &["rows", "0", "mark"]),
         ("watch_view/today.json", &["rows", "3", "habit", "button"]),
         ("watch_apply_request/each.json", &["actions", "0", "kind"]),
+        ("watch_task/steps.json", &["steps", "0", "kind"]),
         ("watch_apply_request/each.json", &["actions", "3", "entry"]),
         (
             "watch_apply_response/each.json",

@@ -110,8 +110,8 @@ pub use time::{Repeat, RepeatMode, When};
 pub use watch::{
     WATCH_VERSION, WatchAction, WatchActionKind, WatchApplyRequest, WatchApplyResponse, WatchClock,
     WatchError, WatchFailure, WatchHabit, WatchHabitButton, WatchIndex, WatchMark, WatchOutcome,
-    WatchRow, WatchStatus, WatchTemplate, WatchView, WatchViewInfo, WatchViewKind,
-    WatchViewRequest,
+    WatchRow, WatchStatus, WatchStep, WatchStepKind, WatchSteps, WatchTask, WatchTaskRequest,
+    WatchTemplate, WatchView, WatchViewInfo, WatchViewKind, WatchViewRequest,
 };
 
 /// The version of this crate, which is the version of the wire format.

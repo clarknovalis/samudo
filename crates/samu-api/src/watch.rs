@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR MIT OR Apache-2.0
 
 //! The contract the Android app answers to watch adapters on the phone
-//! (ADR 0154), version [`WATCH_VERSION`]: two reads, `index` and `view`,
-//! and one write, `apply`. Each takes and answers one JSON text.
+//! (ADR 0154), version [`WATCH_VERSION`]: three reads, `index`, `view`
+//! and `task`, and one write, `apply`. Each takes and answers one JSON
+//! text.
 //!
 //! It is a contract of the app, not a route of the server. An adapter
 //! ignores fields it does not know and draws a value it does not know as
@@ -116,6 +117,73 @@ pub struct WatchRow {
     /// A habit: its button instead of the circle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub habit: Option<WatchHabit>,
+    /// How far its checklist and its subtasks are; absent when it has
+    /// neither. `task` answers them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<WatchSteps>,
+}
+
+/// How many of a task's steps are done: the items of its checklist and
+/// the subtasks right below it, counted together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchSteps {
+    pub done: u32,
+    pub total: u32,
+}
+
+/// What `task` is asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchTaskRequest {
+    pub version: u32,
+    /// A [`WatchRow::id`], or the id of a [`WatchStep`] that is a task.
+    pub id: Id,
+}
+
+/// What `task` answers: one task and its steps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchTask {
+    pub version: u32,
+    pub id: Id,
+    pub title: String,
+    /// As in its row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    #[serde(default, skip_serializing_if = "WatchMark::is_none")]
+    pub mark: WatchMark,
+    /// The items of its checklist in their order, then the subtasks
+    /// right below it in theirs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<WatchStep>,
+}
+
+/// One step of a task: an item of its checklist, or a subtask.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchStep {
+    pub id: Id,
+    pub kind: WatchStepKind,
+    pub title: String,
+    /// Ticked, or completed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub done: bool,
+    /// A subtask's own steps; `task` answers them under its id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<WatchSteps>,
+}
+
+/// What a step is, which says how it is ticked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WatchStepKind {
+    /// An item of the checklist: ticked and unticked by the action
+    /// `check`.
+    Item,
+    /// A subtask: completed by the action `complete`, and a task to ask
+    /// `task` for.
+    Task,
+    /// A kind from a newer samudo; a watch draws it and ticks nothing
+    /// (ADR 0015).
+    #[serde(other)]
+    Unknown,
 }
 
 /// What stands out about a row.
@@ -225,6 +293,8 @@ pub enum WatchActionKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         template: Option<Id>,
     },
+    /// Tick an item of a checklist, or untick it.
+    Check { item: Id, checked: bool },
     /// An action from a newer adapter; the app refuses it.
     #[serde(other)]
     Unknown,
@@ -272,9 +342,9 @@ pub struct WatchError {
 /// Why a call failed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WatchFailure {
-    /// `unknown_view`, `unknown_after`, `unsupported_version`,
-    /// `bad_request`, `not_allowed` or `failed`; text, so that a newer
-    /// code reads.
+    /// `unknown_view`, `unknown_after`, `unknown_task`,
+    /// `unsupported_version`, `bad_request`, `not_allowed` or `failed`;
+    /// text, so that a newer code reads.
     pub code: String,
     /// English text for a log, not for the watch's face.
     pub reason: String,
