@@ -1,7 +1,7 @@
 ---
 number: 0157
 title: Timeboxes – fixed rooms in the day for what a search names; a band in the calendar, a switch that hides their tasks outside, and a clock that says when the room is over
-status: draft
+status: accepted
 date: 2026-12-07
 adds_to: ["0035", "0043", "0046", "0047", "0080", "0101", "0143", "0152"]
 ---
@@ -165,3 +165,5 @@ asked to (visibility), and say when the room is used up (the clock).
   sections.
 
 ## Changes
+
+- 2026-12-07: accepted as drafted.
