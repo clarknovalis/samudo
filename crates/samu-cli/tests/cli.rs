@@ -6895,6 +6895,12 @@ fn handover_sends_a_task_to_the_note_service() {
     assert!(session[0]["handover"].is_null(), "{session}");
 }
 
+/// Noon of tomorrow, as `samu alarms --to` reads it.
+fn tomorrow_noon() -> String {
+    let tomorrow = jiff::Zoned::now().date().tomorrow().unwrap();
+    format!("{tomorrow}T12:00:00Z")
+}
+
 /// ADR 0157 §7: `samu timebox` makes, lists, changes and deletes a
 /// timebox; a window or a search that does not hold is refused.
 #[test]
@@ -6996,7 +7002,8 @@ fn timeboxes_are_made_listed_changed_and_deleted() {
 
     // ADR 0157 §4: a box without windows is never open; with --hide its
     // tasks leave the list, but its own list and a search find them.
-    ok(server.samu(&["add", "Prototyp @vibecoding"], None));
+    let made = json_out(&server.samu(&["add", "Prototyp @vibecoding", "--format", "json"], None));
+    let prototyp = made[0]["id"].as_str().unwrap().to_string();
     ok(server.samu(&["add", "Steuer"], None));
     ok(server.samu(&["timebox", "add", "Nie", "--hide", "@vibecoding"], None));
     let titles = |args: &[&str]| -> Vec<String> {
@@ -7019,6 +7026,62 @@ fn timeboxes_are_made_listed_changed_and_deleted() {
     ok(server.samu(&["timebox", "set", "Nie", "--hide", "off"], None));
     assert_eq!(titles(&[]), vec!["Prototyp", "Steuer"]);
     ok(server.samu(&["timebox", "delete", "Nie"], None));
+
+    // ADR 0157 §5: open only in the first minute of every day. Clocking
+    // into its task says when it opens; while the clock runs its end is
+    // an alarm.
+    ok(server.samu(
+        &[
+            "timebox",
+            "add",
+            "Kurz",
+            "--window",
+            "mo-so 00:00-00:01",
+            "@vibecoding",
+        ],
+        None,
+    ));
+    let clocked = ok(server.samu(&["clock", "in", &prototyp], None));
+    let said = String::from_utf8_lossy(&clocked.stderr).to_string();
+    let minute = jiff::Zoned::now().strftime("%H:%M").to_string();
+    if minute != "00:00" {
+        assert!(said.contains("Kurz is from"), "{said}");
+    }
+    let alarms = json_out(&server.samu(
+        &["alarms", "--to", &tomorrow_noon(), "--format", "json"],
+        None,
+    ));
+    assert!(
+        alarms
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["kind"] == "timebox"
+                && a["title"] == "Kurz"
+                && a["id"] == prototyp.as_str()),
+        "{alarms}"
+    );
+    let none = json_out(&server.samu(
+        &[
+            "alarms",
+            "--to",
+            &tomorrow_noon(),
+            "--no-timeboxes",
+            "--format",
+            "json",
+        ],
+        None,
+    ));
+    assert!(
+        !none
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["kind"] == "timebox"),
+        "{none}"
+    );
+    ok(server.samu(&["clock", "out"], None));
+    ok(server.samu(&["timebox", "delete", "Kurz"], None));
 
     ok(server.samu(&["timebox", "delete", "Abends"], None));
     assert!(

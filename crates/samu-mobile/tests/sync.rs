@@ -1591,6 +1591,70 @@ fn a_closed_timebox_hides_its_tasks_on_the_phone() {
     assert!(forecast.contains(&"Prototyp".to_string()), "{forecast:?}");
 }
 
+/// ADR 0157 §5 on the phone: while a clock runs on a task of a box, the
+/// box's end is the next alarm, and it fires as a notice of the box; the
+/// switch on this phone takes it away.
+#[test]
+fn the_end_of_a_timebox_is_an_alarm_while_a_clock_runs_in_it() {
+    let server = Server::start();
+    let other = server.other_client();
+    let vibe = make_tag(&other, "vibecoding", None);
+    let task = make_task(
+        &other,
+        "Prototyp",
+        json!({"tags": [{"tag": vibe, "position": 0}]}),
+    );
+    let post = |change: Value| {
+        let outcomes = other
+            .call("POST", "/changes?stamp=server", Some(&change))
+            .unwrap()
+            .json()
+            .unwrap();
+        assert_eq!(outcomes[0]["outcome"], "applied", "{outcomes}");
+    };
+    // Open on every day round the clock: it ends at each midnight.
+    let id = samu_api::Id::new().to_string();
+    post(json!([{"op": "create", "object": id, "kind": "timebox",
+        "value": {"id": id, "created": "2026-12-07T08:00:00Z",
+                  "modified": "2026-12-07T08:00:00Z", "title": "Immer",
+                  "windows": [{"days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                               "from": "00:00:00", "to": "00:00:00"}],
+                  "chips": [{"kind": "tag", "value": vibe}], "position": 0},
+        "hlc": {"wall": 0, "counter": 0, "device": "x"}}]));
+    let now = jiff::Timestamp::now();
+    let started = now.checked_sub(jiff::SignedDuration::from_mins(1)).unwrap();
+    let clock = samu_api::Id::new().to_string();
+    post(json!([{"op": "create", "object": clock, "kind": "clock",
+        "value": {"id": clock, "created": started, "modified": started,
+                  "owner": task, "start": started},
+        "hlc": {"wall": 0, "counter": 0, "device": "x"}}]));
+    let samu = phone(&server);
+    samu.sync().unwrap();
+    let now_ms = now.as_millisecond();
+    let alarm = samu
+        .next_alarm(now_ms)
+        .unwrap()
+        .expect("the end of the box");
+    assert!(
+        alarm > now_ms && alarm <= now_ms + 25 * 3_600_000,
+        "{alarm}"
+    );
+    let notices = samu.fire(alarm + 1).unwrap();
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert_eq!(notices[0].key, id);
+    assert!(!notices[0].is_task);
+    assert!(
+        notices[0].title.starts_with("Immer · "),
+        "{}",
+        notices[0].title
+    );
+
+    assert!(samu.timebox_reminders().unwrap());
+    samu.set_timebox_reminders(false).unwrap();
+    assert!(!samu.timebox_reminders().unwrap());
+    assert_eq!(samu.next_alarm(alarm + 1).unwrap(), None);
+}
+
 /// ADR 0035 on the phone: a scope made offline narrows every list, the
 /// projects and the widget at once; what is due outside is counted; the
 /// choice stays on the phone; the scope reaches the server on the next

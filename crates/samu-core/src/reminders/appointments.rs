@@ -63,6 +63,7 @@ pub fn due(
                 start: Some(start.clone()),
                 end: end.cloned(),
                 location: a.location.clone(),
+                timebox: None,
             });
         }
     };

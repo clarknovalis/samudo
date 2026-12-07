@@ -99,6 +99,72 @@ pub(crate) fn named(client: &Client, name: &str) -> Result<Id> {
     Ok(find(&snapshot(client)?.timeboxes, name)?.id)
 }
 
+/// A word on stderr when a clock starts on a task of a timebox that is
+/// closed (ADR 0157 §5): when the box opens next, within a week. It does
+/// not block; a failure to ask says nothing.
+pub(crate) fn note_on_clock_in(client: &Client, task: Id) {
+    let Ok(snapshot) = snapshot(client) else {
+        return;
+    };
+    if snapshot.timeboxes.is_empty() {
+        return;
+    }
+    let now = jiff::Timestamp::now();
+    let zone = jiff::tz::TimeZone::system();
+    let today = now.to_zoned(zone.clone()).date();
+    let Ok(last) = today.checked_add(jiff::Span::new().days(7)) else {
+        return;
+    };
+    let Ok(answer) = client.call(
+        "GET",
+        &format!(
+            "/timeboxes/occurrences?from={}&to={last}",
+            today.yesterday().unwrap_or(today)
+        ),
+        None,
+    ) else {
+        return;
+    };
+    let Some(found) = answer
+        .json()
+        .ok()
+        .and_then(|v| serde_json::from_value::<Vec<TimeboxOccurrence>>(v).ok())
+    else {
+        return;
+    };
+    let mut next: Option<(&Timebox, jiff::Timestamp)> = None;
+    for timebox in &snapshot.timeboxes {
+        let path = format!("/available?bare=true&timebox={}", timebox.id);
+        let holds = client
+            .call("GET", &path, None)
+            .and_then(|a| a.json())
+            .ok()
+            .and_then(|v| v.as_array().cloned())
+            .is_some_and(|rows| rows.iter().any(|r| r["id"] == json!(task)));
+        if !holds {
+            continue;
+        }
+        let mine = found.iter().filter(|o| o.timebox == timebox.id);
+        if mine.clone().any(|o| o.start <= now && now < o.end) {
+            return;
+        }
+        if let Some(start) = mine.map(|o| o.start).filter(|s| *s > now).min()
+            && next.is_none_or(|(_, n)| start < n)
+        {
+            next = Some((timebox, start));
+        }
+    }
+    if let Some((timebox, start)) = next {
+        let at = start.to_zoned(zone);
+        let when = if at.date() == today {
+            at.strftime("%H:%M").to_string()
+        } else {
+            at.strftime("%a %H:%M").to_string()
+        };
+        eprintln!("{} is from {when}", timebox.title);
+    }
+}
+
 /// Its search as the words that make it, `oder` between groups.
 fn search_words(snapshot: &Snapshot, timebox: &Timebox) -> String {
     let mut words = vec![query::words(&timebox.chips, &snapshot.core())];

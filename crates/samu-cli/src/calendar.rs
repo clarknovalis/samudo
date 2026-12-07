@@ -635,13 +635,13 @@ pub(crate) fn alarms(
     config: &Config,
     format: Format,
     (from, to): (Option<&str>, Option<&str>),
-    tasks: bool,
-    appointments: bool,
+    (tasks, appointments, timeboxes): (bool, bool, bool),
 ) -> Result<()> {
     let client = signed_in(config)?;
     let mut query = vec![
         format!("tasks={tasks}"),
         format!("appointments={appointments}"),
+        format!("timeboxes={timeboxes}"),
     ];
     for (name, value) in [("from", from), ("to", to)] {
         if let Some(value) = value {
@@ -665,8 +665,15 @@ pub(crate) fn alarms(
         .map(|a| {
             json!({
                 "at": a.at.to_zoned(zone.clone()).strftime("%Y-%m-%d %H:%M").to_string(),
-                "kind": if a.appointment.is_some() { "appointment" } else { "task" },
+                "kind": if a.appointment.is_some() {
+                    "appointment"
+                } else if a.timebox.is_some() {
+                    "timebox"
+                } else {
+                    "task"
+                },
                 "id": a.appointment.or(a.owner),
+                "timebox": a.timebox,
                 "title": a.title,
                 "start": when(a.start.as_ref(), &zone),
                 "calendar": a.calendar.and_then(|c| titles.get(&c)),

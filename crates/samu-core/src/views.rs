@@ -685,6 +685,7 @@ pub fn alerts(
         &objects.habit_entries,
         appointments,
         &objects.calendars,
+        &objects.timeboxes,
         settings,
         (from, to),
         query.wanted,

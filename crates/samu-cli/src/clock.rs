@@ -232,6 +232,8 @@ pub(crate) fn run(config: &Config, format: Format, command: ClockCommand) -> Res
                 .unwrap_or(&clock);
             if mine.end.is_some() {
                 eprintln!("a newer clock runs: this one ended where that one began");
+            } else {
+                crate::timeboxes::note_on_clock_in(&client, owner);
             }
             emit(
                 format,

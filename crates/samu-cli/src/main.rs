@@ -683,6 +683,10 @@ enum Command {
         /// Without the reminders of appointments.
         #[arg(long)]
         no_appointments: bool,
+        /// Without the ends of timeboxes while a clock runs in one
+        /// (ADR 0157 §5).
+        #[arg(long)]
+        no_timeboxes: bool,
     },
     /// Forecast as the server computes it (GET /forecast, ADR 0045): overdue,
     /// today, flagged, the next days, later; each row with why it is there.
@@ -2450,12 +2454,12 @@ fn run(args: Args) -> Result<()> {
             to,
             no_tasks,
             no_appointments,
+            no_timeboxes,
         } => calendar::alarms(
             &config,
             args.format,
             (from.as_deref(), to.as_deref()),
-            !no_tasks,
-            !no_appointments,
+            (!no_tasks, !no_appointments, !no_timeboxes),
         )?,
         Command::Forecast {
             scope,

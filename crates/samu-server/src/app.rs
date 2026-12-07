@@ -1836,6 +1836,9 @@ pub(crate) struct AlertsQuery {
     tasks: bool,
     #[serde(default = "yes")]
     appointments: bool,
+    /// The end of a timebox while a clock runs in it (ADR 0157 §5).
+    #[serde(default = "yes")]
+    timeboxes: bool,
 }
 
 impl AlertsQuery {
@@ -1846,6 +1849,7 @@ impl AlertsQuery {
             wanted: samu_store::core::reminders::Wanted {
                 tasks: self.tasks,
                 appointments: self.appointments,
+                timeboxes: self.timeboxes,
             },
         }
     }

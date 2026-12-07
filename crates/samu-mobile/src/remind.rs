@@ -35,6 +35,9 @@ const AHEAD_DAYS: i64 = 60;
 const SHOWN: &str = "reminded_until";
 /// Whether this phone reminds of appointments (ADR 0101 §6); off unless set.
 const APPOINTMENTS: &str = "appointment_reminders";
+/// Whether this phone says when a timebox is over while a clock runs in it
+/// (ADR 0157 §5); on unless switched off.
+const TIMEBOXES: &str = "timebox_reminders";
 
 /// A reminder to show.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -165,12 +168,28 @@ impl Samu {
         } else {
             None
         };
+        let timebox = if timeboxes_on(&cache)? {
+            let until = after
+                .checked_add((AHEAD_DAYS * 24).hours())
+                .unwrap_or(Timestamp::MAX);
+            reminders::timeboxes::due(
+                &objects.timeboxes,
+                &objects.snapshot(),
+                &settings,
+                after,
+                until,
+            )
+            .first()
+            .map(|a| a.at)
+        } else {
+            None
+        };
         let snoozed = cache
             .snoozes()?
             .into_iter()
             .filter_map(|(_, until)| until.parse::<Timestamp>().ok())
             .min();
-        Ok([next, appointment, snoozed]
+        Ok([next, appointment, timebox, snoozed]
             .into_iter()
             .flatten()
             .min()
@@ -206,6 +225,34 @@ impl Samu {
                 if let Some(notice) = appointment_notice(&objects, &settings, &alert) {
                     later.push(notice);
                 }
+            }
+        }
+        // The end of a timebox: a notice of the box, not of the task, so
+        // it offers no "Done" (ADR 0157 §5).
+        if timeboxes_on(&cache)? {
+            let lang = self.ui_lang();
+            for alert in reminders::timeboxes::due(
+                &objects.timeboxes,
+                &objects.snapshot(),
+                &settings,
+                after,
+                now,
+            ) {
+                let Some(id) = alert.timebox else {
+                    continue;
+                };
+                later.push(Notice {
+                    key: id.to_string(),
+                    owner_id: id.to_string(),
+                    title: format!(
+                        "{} · {}",
+                        alert.title,
+                        crate::say(lang, "Zeit ist um", "time is up")
+                    ),
+                    at_ms: alert.at.as_millisecond(),
+                    is_task: false,
+                    appointment: None,
+                });
             }
         }
         // A snooze shows its owner again, if it is still open; that is
@@ -279,6 +326,17 @@ impl Samu {
         notices.extend(later);
         notices.sort_by(|x, y| x.at_ms.cmp(&y.at_ms).then_with(|| x.key.cmp(&y.key)));
         Ok(notices)
+    }
+
+    /// Whether this phone says when a timebox is over (ADR 0157 §5).
+    pub fn timebox_reminders(&self) -> Result<bool, MobileError> {
+        timeboxes_on(&*self.cache()?)
+    }
+
+    /// Switches the end of timeboxes on or off, on this phone only.
+    pub fn set_timebox_reminders(&self, on: bool) -> Result<(), MobileError> {
+        self.cache()?.set_meta(TIMEBOXES, (!on).then_some("0"))?;
+        Ok(())
     }
 
     /// Whether this phone reminds of appointments (ADR 0101 §6).
@@ -499,6 +557,10 @@ impl Samu {
             }])
         })
     }
+}
+
+fn timeboxes_on(cache: &Cache) -> Result<bool, MobileError> {
+    Ok(cache.meta(TIMEBOXES)?.as_deref() != Some("0"))
 }
 
 fn appointments_on(cache: &Cache) -> Result<bool, MobileError> {

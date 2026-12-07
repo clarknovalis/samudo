@@ -180,3 +180,11 @@ asked to (visibility), and say when the room is used up (the clock).
   `--query` or `--timebox` is given. In the app the lists, today and the
   widget leave it out; its forecast and calendar keep it on every day,
   today too, for now.
+- 2026-12-07: settled in the build, §5: the alarm is the end of the
+  first occurrence of the box that ends after the clock started, so a
+  clock started before the box opened is told when the box closes too.
+  `GET /alarms` reads `timeboxes` as true when it is missing, as it reads
+  `tasks` and `appointments`; an alert of a box carries `timebox`, the
+  box's title, the clocked task as `owner`, and the occurrence as `start`
+  and `end`. On the phone the notice is the box's, without "Done". The
+  note on clocking in outside the box is printed by `samu clock in`.

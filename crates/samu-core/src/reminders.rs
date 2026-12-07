@@ -13,6 +13,7 @@
 //! to show when it goes off.
 
 pub mod appointments;
+pub mod timeboxes;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -99,6 +100,9 @@ pub fn due(
 pub struct Wanted {
     pub tasks: bool,
     pub appointments: bool,
+    /// The end of a timebox while a clock runs on one of its tasks
+    /// (ADR 0157 §5).
+    pub timeboxes: bool,
 }
 
 /// The one list of reminders that go off after `after` and up to `until`
@@ -113,6 +117,7 @@ pub fn alerts(
     entries: &[HabitEntry],
     appointments: &[Appointment],
     calendars: &[Calendar],
+    timeboxes: &[samu_api::Timebox],
     settings: &Settings,
     (after, until): (Timestamp, Timestamp),
     wanted: Wanted,
@@ -131,6 +136,7 @@ pub fn alerts(
                     start: None,
                     end: None,
                     location: None,
+                    timebox: None,
                 }),
         );
     }
@@ -142,6 +148,9 @@ pub fn alerts(
             after,
             until,
         ));
+    }
+    if wanted.timeboxes {
+        out.extend(timeboxes::due(timeboxes, snapshot, settings, after, until));
     }
     out.sort_by(|x, y| x.at.cmp(&y.at).then_with(|| x.title.cmp(&y.title)));
     out

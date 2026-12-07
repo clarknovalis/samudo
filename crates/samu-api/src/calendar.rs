@@ -255,6 +255,11 @@ pub struct Alert {
     pub end: Option<When>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
+    /// Since samu-api 0.1.79: the timebox whose end this is, while a clock
+    /// runs on `owner`, one of its tasks (ADR 0157 §5); `title` is the
+    /// box's, `end` its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timebox: Option<Id>,
 }
 
 /// The fields of an appointment a client may change (ADR 0068 §3).
