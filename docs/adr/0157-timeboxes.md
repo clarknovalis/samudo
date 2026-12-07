@@ -193,3 +193,13 @@ asked to (visibility), and say when the room is used up (the clock).
   account has a box. A box's time counts the clocks on the tasks its
   search matches now, completed ones too, as far as the scope and the
   report's filter keep them.
+- 2026-12-07: settled in the build, §3, §4, §6 in the web: only the
+  band's title takes a click (it makes the box the strip's source); the
+  rest of the band lets clicks and drops through to the grid, so an
+  appointment is still made and a task still dropped inside a box's
+  times. Which tasks a box holds for the strip and the settings' preview
+  is judged in the browser by the same matcher as a perspective's
+  search; what is hidden is still the server's `hidden_by`. The month
+  and list views and the calendar's blocks show hidden tasks. The
+  browser's switch for the end of a box is on by default, and like the
+  other two only acts once the browser allows notifications.

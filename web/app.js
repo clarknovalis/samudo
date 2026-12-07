@@ -287,6 +287,7 @@ function derive({ bare, projectAt, projectStatuses, shownFolders, forecast, habi
     scopes: of("scope"),
     templates: of("template"),
     perspectives: of("perspective"),
+    timeboxes: of("timebox"),
     calendars: of("calendar"),
     appointments: of("appointment"),
     accountSettings: of("settings")[0] ?? null,
@@ -295,7 +296,10 @@ function derive({ bare, projectAt, projectStatuses, shownFolders, forecast, habi
     // (ADR 0035 §6).
     // What another own scope alone shows: only for the search's hint and
     // the project choice (ADR 0124 §3, §4).
-    statuses: all.filter((s) => !s.outside && !s.elsewhere),
+    // What a closed timebox hides: found by a search, never in a list
+    // (ADR 0157 §4).
+    statuses: all.filter((s) => !s.outside && !s.elsewhere && !s.hidden_by?.length),
+    hidden: all.filter((s) => !s.outside && !s.elsewhere && s.hidden_by?.length),
     outside: all.filter((s) => s.outside),
     elsewhere: all.filter((s) => s.elsewhere),
     projectStatuses: projectStatuses.filter((p) => !p.elsewhere),

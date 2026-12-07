@@ -28,13 +28,20 @@ export function renderScope() {
   $("scope-button").classList.toggle("on", Boolean(scope));
   $("scope-button").setAttribute("aria-expanded", String(state.scopeMenu));
 
-  const outside = state.outside.length;
+  // Due and hidden by a closed timebox counts too (ADR 0157 §4).
+  const boxed = state.hidden.filter((s) => s.due === "overdue" || s.due === "soon").length;
+  const outside = state.outside.length + boxed;
   const hint = $("scope-outside");
   // Without a scope, what only its own scope shows is hidden; when due it
   // still counts here (ADR 0069 §7).
   hint.hidden = outside === 0;
   replace(hint, scope ? tr("{n} fällig außerhalb", { n: outside }) : tr("{n} fällig verborgen", { n: outside }));
-  hint.title = scope ? tr("Scope ablegen, um es zu sehen") : tr("In Scopes, die es nennen; Scope wählen");
+  hint.title = [
+    state.outside.length ? (scope ? tr("Scope ablegen, um es zu sehen") : tr("In Scopes, die es nennen; Scope wählen")) : null,
+    boxed ? tr("{n} in einer Timebox, die gerade zu ist; die Suche findet sie", { n: boxed }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const menu = $("scope-menu");
   menu.hidden = !state.scopeMenu;

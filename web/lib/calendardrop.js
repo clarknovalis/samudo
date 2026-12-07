@@ -146,22 +146,34 @@ export function stripShows(status) {
 }
 
 // The sources the strip offers, as views: Today and the inbox, then the
-// plain perspectives in their order. Block perspectives are not among
-// them (§2).
-export function sources(perspectives) {
+// plain perspectives in their order, then the timeboxes (ADR 0157 §3).
+// Block perspectives are not among them (§2).
+const byPosition = (a, b) => a.position - b.position || a.title.localeCompare(b.title);
+export function sources(perspectives, timeboxes = []) {
   const plain = perspectives
     .filter((p) => !isBlocks(p))
-    .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
+    .sort(byPosition)
     .map((p) => ({ kind: "perspective", perspective: p.id }));
-  return [{ kind: "today" }, { kind: "inbox" }, ...plain];
+  const boxes = [...timeboxes].sort(byPosition).map((t) => ({ kind: "timebox", timebox: t.id }));
+  return [{ kind: "today" }, { kind: "inbox" }, ...plain, ...boxes];
 }
 
-export const sourceKey = (view) => (view.kind === "perspective" ? view.perspective : view.kind);
+export const sourceKey = (view) => (view.kind === "perspective" ? view.perspective : view.kind === "timebox" ? `timebox:${view.timebox}` : view.kind);
 
 // The source a browser kept, or Today when it is gone.
-export function sourceOf(kept, perspectives) {
-  const all = sources(perspectives);
+export function sourceOf(kept, perspectives, timeboxes = []) {
+  const all = sources(perspectives, timeboxes);
   return all.find((view) => sourceKey(view) === kept) ?? all[0];
+}
+
+// The occurrences of the timeboxes (`GET /timeboxes/occurrences`) as
+// blocks of the grid, behind everything else (ADR 0157 §3): the box, and
+// start and end as Dates. One whose box is gone is left out.
+export function timeboxBlocks(occurrences, timeboxes) {
+  return occurrences.flatMap((o) => {
+    const timebox = timeboxes.find((t) => t.id === o.timebox);
+    return timebox ? [{ kind: "timebox", timebox, start: new Date(o.start), end: new Date(o.end) }] : [];
+  });
 }
 
 // --- Appointments (ADR 0068 §11, ADR 0152 §4) ---------------------------------

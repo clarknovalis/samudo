@@ -15,6 +15,7 @@
 
 import { api } from "./api.js";
 import { periodText, shortDay } from "./words.js";
+import { info } from "./message.js";
 import { shown, update } from "./state.js";
 import { locale, tr } from "./i18n.js";
 
@@ -41,8 +42,10 @@ function keep(key, value) {
   }
 }
 
-// The switches of this browser: { appointments, tasks }, both off at first.
-let choice = { appointments: false, tasks: false, ...read(CHOICE, {}) };
+// The switches of this browser: { appointments, tasks, timeboxes }; the
+// first two off at first, the end of a timebox on (ADR 0157 §5), which
+// still needs the browser's permission, asked when a switch is used.
+let choice = { appointments: false, tasks: false, timeboxes: true, ...read(CHOICE, {}) };
 export const alarmChoice = () => ({ ...choice });
 
 const supported = () => typeof window !== "undefined" && "Notification" in window;
@@ -54,7 +57,7 @@ export const permission = () => (supported() ? Notification.permission : "unsupp
 export async function setAlarmChoice(patch) {
   choice = { ...choice, ...patch };
   keep(CHOICE, choice);
-  if ((choice.appointments || choice.tasks) && permission() === "default") {
+  if ((choice.appointments || choice.tasks || choice.timeboxes) && permission() === "default") {
     try {
       await Notification.requestPermission();
     } catch {
@@ -84,7 +87,7 @@ export function stopAlarms() {
 }
 
 // A reminder's key: what it is about and when it goes off.
-const keyOf = (alert) => [alert.at, alert.appointment ?? alert.owner, alert.start?.date ?? alert.start?.at ?? ""].join("|");
+const keyOf = (alert) => [alert.at, alert.appointment ?? alert.timebox ?? alert.owner, alert.start?.date ?? alert.start?.at ?? ""].join("|");
 
 // The keys shown, with when; those over two days old are forgotten.
 function shownKeys() {
@@ -105,14 +108,14 @@ function markShown(key) {
 
 export async function refreshAlarms() {
   clearTimers();
-  if (!choice.appointments && !choice.tasks) return;
+  if (!choice.appointments && !choice.tasks && !choice.timeboxes) return;
   if (permission() !== "granted") return;
   if (!hourly) hourly = setInterval(refreshAlarms, HOUR);
   const asked = ++asking;
   const now = Date.now();
   let alerts;
   try {
-    alerts = await api.alarms(new Date(now - CATCH_UP).toISOString(), new Date(now + AHEAD).toISOString(), choice.tasks, choice.appointments);
+    alerts = await api.alarms(new Date(now - CATCH_UP).toISOString(), new Date(now + AHEAD).toISOString(), choice.tasks, choice.appointments, choice.timeboxes);
   } catch {
     // Offline or signed out: the next change or the next hour asks again.
     return;
@@ -132,6 +135,7 @@ const clockOf = (at) => new Date(at.replace(/\[[^\]]*\]$/, "")).toLocaleTimeStri
 
 // The second line of a notification: when and where, or that it is a task.
 function body(alert) {
+  if (alert.timebox) return tr("Zeit ist um");
   if (!alert.appointment) return tr("Erinnerung an eine Aufgabe");
   const when = alert.start?.date
     ? `${shortDay(alert.start)}, ${tr("ganztägig")}`
@@ -149,6 +153,8 @@ function localDate(at) {
 
 function notify(alert, key) {
   if (!markShown(key) || permission() !== "granted") return;
+  // The end of a timebox also stands in the message line (ADR 0157 §5).
+  if (alert.timebox) update({ message: info(tr("{box}: Zeit ist um", { box: alert.title })) });
   let notification;
   try {
     // The same tag in another tab replaces instead of adding one.

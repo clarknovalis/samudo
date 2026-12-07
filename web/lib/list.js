@@ -33,6 +33,7 @@ import { forecastDay, inView, reviewItems, startPerspectiveDraft, stuckProjects,
 import { folderProjects } from "./review.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
+import { boxTasks } from "./timeboxes.js";
 import { addDays, dueText, pathOf, shortDay, tagPath, today } from "./words.js";
 import { fieldParts } from "./rowfields.js";
 import { closeRowMenu, renderRowMenu, rowLayout, rowMenuOpen, toggleRowMenu } from "./rowmenu.js";
@@ -1192,7 +1193,9 @@ function drawList() {
     drawBlocks(blocks);
     return;
   }
-  const statuses = state.statuses.filter((s) => inView(s));
+  // A search finds what a closed timebox hides (ADR 0157 §4).
+  const pool = shown().kind === "search" ? [...state.statuses, ...state.hidden] : state.statuses;
+  const statuses = pool.filter((s) => inView(s));
   const chosen = chosenOrder();
   const compare = comparer(chosen);
   place = chosen.group === "project" || shown().kind === "project" ? "none" : chosen.group === "folder" ? "project" : "full";
@@ -1448,13 +1451,21 @@ function matrixContext() {
 function calendarContext() {
   place = "full";
   const perspectiveIn = (view) => (view.kind === "perspective" ? perspectiveOf(view.perspective) : null);
+  const boxIn = (view) => (view.kind === "timebox" ? byId(state.timeboxes, view.timebox) : null);
   return {
-    statuses: (view) => flat(state.statuses.filter((s) => inView(s, view))),
+    // A timebox's strip holds its tasks, also while it hides them, so a
+    // room can be planned before it opens (ADR 0157 §4).
+    statuses: (view) => {
+      const box = boxIn(view);
+      return box ? flat(boxTasks(box)) : flat(state.statuses.filter((s) => inView(s, view)));
+    },
     compare: (view) => {
       const p = perspectiveIn(view);
-      return comparer({ ...arrangedBy(), ...(p ? orderOf(p) : state.listOrder[view.kind]) });
+      return comparer({ ...arrangedBy(), ...(p ? orderOf(p) : (state.listOrder[view.kind] ?? {})) });
     },
     sourceTitle: (view) => {
+      const box = boxIn(view);
+      if (box) return `◫ ${box.title}`;
       const p = perspectiveIn(view);
       return p ? [p.icon, p.title].filter(Boolean).join(" ") : (VIEWS.find((v) => v.kind === view.kind)?.title ?? view.kind);
     },

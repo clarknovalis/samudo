@@ -29,10 +29,11 @@
 
 import { api, change, together } from "./api.js";
 import { RANGES, clock, dayOfDate, inSeries, instant, movable as canMove, moveAppointment, startNew, tinted, writableCalendars } from "./appointment.js";
-import { appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
+import { appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows, timeboxBlocks } from "./calendardrop.js";
 import { el, replace } from "./dom.js";
 import { isOpen, state, statusOf, update } from "./state.js";
 import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
+import { boxOccurrences } from "./timeboxes.js";
 import { addDays, shortDay, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
 
@@ -613,9 +614,37 @@ function place(node, part) {
   return node;
 }
 
-function column(day, blocks) {
+// The band of a timebox (ADR 0157 §3): tinted in its colour behind the
+// blocks, its title at the top. It takes no lane and lets clicks and drops
+// through to the column; only its title is a button, which makes the box
+// the source of the strip.
+function timeboxBand(part) {
+  const box = part.timebox;
+  const node = el("div", { class: "tbox", "data-color": box.color ?? null }, [
+    part.continued
+      ? null
+      : el("button", {
+          type: "button",
+          class: "tbox-title",
+          title: tr("Als Quelle des Streifens"),
+          text: box.title,
+          onclick: (event) => {
+            event.stopPropagation();
+            choose({ strip: true, source: sourceKey({ kind: "timebox", timebox: box.id }) });
+          },
+        }),
+  ]);
+  node.style.top = `${(part.top / 60) * HOUR}px`;
+  node.style.height = `${((part.bottom - part.top) / 60) * HOUR}px`;
+  return node;
+}
+
+function column(day, blocks, bands = []) {
   const parts = lanes(blocks.map((b) => onDay(b, day)).filter(Boolean));
-  const children = parts.map((part) => place(part.kind === "task" ? taskBlock(part) : appointmentBlock(part), part));
+  const children = [
+    ...bands.map((b) => onDay(b, day)).filter(Boolean).map(timeboxBand),
+    ...parts.map((part) => place(part.kind === "task" ? taskBlock(part) : appointmentBlock(part), part)),
+  ];
   if (day === today()) {
     const now = new Date();
     const line = el("div", { class: "now", "aria-hidden": "true" });
@@ -965,7 +994,7 @@ function stripRow(status) {
 }
 
 function side() {
-  const view = sourceOf(choice.source, state.perspectives);
+  const view = sourceOf(choice.source, state.perspectives, state.timeboxes);
   const statuses = hands.statuses(view).filter(stripShows).sort(hands.compare(view));
   stripIds = statuses.map((s) => s.task.id);
   const source = el(
@@ -978,7 +1007,7 @@ function side() {
       // The keys of the page are not meant here.
       onkeydown: (event) => event.stopPropagation(),
     },
-    sources(state.perspectives).map((v) => el("option", { value: sourceKey(v), text: hands.sourceTitle(v), selected: sourceKey(v) === sourceKey(view) || null })),
+    sources(state.perspectives, state.timeboxes).map((v) => el("option", { value: sourceKey(v), text: hands.sourceTitle(v), selected: sourceKey(v) === sourceKey(view) || null })),
   );
   return strip(
     {
@@ -1119,17 +1148,23 @@ function calendarView() {
   const days = shownDays();
   const { data, error } = occurrences(days[0], days[days.length - 1]);
   const list = data ?? [];
+  // The calendar shows times, not now: what a closed timebox hides is
+  // here too (ADR 0157 §4).
+  const statuses = [...state.statuses, ...state.hidden];
   if (choice.mode === "month" || choice.mode === "list") {
-    const lines = linesByDay(list, state.statuses, days, choice.due);
+    const lines = linesByDay(list, statuses, days, choice.due);
     return el("div", { class: `cal cal-${choice.mode}` }, [
       toolbar(days, !data && !error),
       error ? el("p", { class: "empty", text: `${tr("Termine nicht geladen:")} ${error}` }) : null,
       choice.mode === "month" ? monthView(days, lines) : listView(days, lines, !data && !error),
     ]);
   }
-  const blocks = [...timedAppointments(list), ...taskBlocks(state.statuses, choice.due)];
+  const blocks = [...timedAppointments(list), ...taskBlocks(statuses, choice.due)];
   const bars = bandBars(list, days);
-  const tasks = choice.due ? taskBars(state.statuses, days) : [];
+  const tasks = choice.due ? taskBars(statuses, days) : [];
+  // The account's days may differ from this browser's by one.
+  const boxes = boxOccurrences(addDays(days[0], -1), addDays(days[days.length - 1], 1));
+  const bands = timeboxBlocks(boxes.data ?? [], state.timeboxes);
   const columns = `--days: ${days.length}`;
 
   const head = el(
@@ -1196,7 +1231,7 @@ function calendarView() {
   const body = el(
     "div",
     { class: "cal-body", onscroll: (event) => (scrolled = event.target.scrollTop) },
-    el("div", { class: "cal-grid", style: `${columns}; --hour: ${HOUR}px` }, [hours, ...days.map((day) => column(day, blocks))]),
+    el("div", { class: "cal-grid", style: `${columns}; --hour: ${HOUR}px` }, [hours, ...days.map((day) => column(day, blocks, bands))]),
   );
   // Drawn into the page by the caller; then the hours go back where they were.
   queueMicrotask(() => {

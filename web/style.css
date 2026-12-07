@@ -1046,6 +1046,21 @@ table.report tr.openable:hover { background: var(--select); }
    title only; the time stands at the grid and in the tooltip. A tall one
    drops it when not even the time fits. Not while it is dragged. */
 .cal .block { container-type: inline-size; }
+/* A timebox's band (ADR 0157 §3): tinted behind the blocks, the whole
+   width of the day; clicks and drops go through to the column, only its
+   title takes one. */
+.cal .tbox { --box: var(--faint); position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; background: color-mix(in srgb, var(--box) 13%, transparent); border-top: 2px solid color-mix(in srgb, var(--box) 55%, transparent); }
+.cal .tbox .tbox-title { pointer-events: auto; display: block; max-width: 100%; margin: 0; padding: 0 5px; border: 0; background: none; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: color-mix(in srgb, var(--box) 70%, var(--fg)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cal .tbox .tbox-title:hover { text-decoration: underline; }
+.cal-grid .col > .block, .cal-grid .col > .now { z-index: 1; }
+.cal .tbox[data-color="violet"] { --box: var(--violet-dot); }
+.cal .tbox[data-color="blue"] { --box: var(--blue-dot); }
+.cal .tbox[data-color="teal"] { --box: var(--teal-dot); }
+.cal .tbox[data-color="green"] { --box: var(--green-dot); }
+.cal .tbox[data-color="yellow"] { --box: var(--yellow-dot); }
+.cal .tbox[data-color="orange"] { --box: var(--orange-dot); }
+.cal .tbox[data-color="red"] { --box: var(--red-dot); }
+.cal .tbox[data-color="pink"] { --box: var(--pink-dot); }
 @container (max-width: 110px) {
   .cal .block.short:not(.resizing, .ghost) .when { display: none; }
 }

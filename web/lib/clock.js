@@ -19,6 +19,7 @@ import { byId, isOpen, state, update } from "./state.js";
 import { addDays, captureWarningText, estimateText, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
 import { clockEdits, overlapping } from "./clockedit.js";
+import { noteOnClockIn } from "./timeboxes.js";
 
 // The local day of an instant as `YYYY-MM-DD`.
 function dayOf(date) {
@@ -74,11 +75,13 @@ async function write(changes) {
   }
 }
 
-export function clockIn(owner, start = new Date()) {
+export async function clockIn(owner, start = new Date()) {
   const now = new Date().toISOString();
-  return write([
+  await write([
     change.create("clock", { id: uuidv7(), created: now, modified: now, owner, start: start.toISOString() }),
   ]);
+  // Outside its timebox: when the box opens (ADR 0157 §5).
+  if (!state.message) noteOnClockIn(owner);
 }
 
 export function clockOut(clock = running()) {

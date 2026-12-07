@@ -30,6 +30,7 @@ import { accountPane } from "./register.js";
 import { forgetLogbook, logbookPane } from "./logbook.js";
 import { alarmChoice, permission, setAlarmChoice } from "./alarms.js";
 import { drawChoiceOffered, drawPane } from "./draw.js";
+import { timeboxesPane } from "./timeboxes.js";
 import { byId, chooseScope, onlyIn, state, update } from "./state.js";
 import { tr } from "./i18n.js";
 
@@ -44,6 +45,7 @@ export function openSettings(scope = null, section = "scopes") {
 
 const SECTIONS = [
   ["scopes", "Scopes"],
+  ["timeboxes", "Timeboxes"],
   ["places", tr("Projekte und Ordner")],
   ["tags", "Tags"],
   ["forecast", "Forecast"],
@@ -78,7 +80,7 @@ function alarmsPane() {
   const why = {
     unsupported: tr("Dieser Browser kann keine Meldungen zeigen."),
     denied: tr("Der Browser hat Meldungen für diese Seite verboten; erlauben lässt es sich in seinen Website-Einstellungen."),
-    default: choice.appointments || choice.tasks ? tr("Der Browser fragt noch nach der Erlaubnis.") : null,
+    default: choice.appointments || choice.tasks || choice.timeboxes ? tr("Der Browser fragt noch nach der Erlaubnis.") : null,
     granted: null,
   }[allowed];
   return el("div", { class: "alarm-settings" }, [
@@ -88,6 +90,7 @@ function alarmsPane() {
     }),
     toggle("appointments", tr("Erinnerungen an Termine"), tr("die Erinnerungen, die im Termin stehen (VALARM)")),
     toggle("tasks", tr("Erinnerungen an Aufgaben"), tr("Fälligkeit und gesetzte Erinnerungen")),
+    toggle("timeboxes", tr("Ende einer Timebox"), tr("wenn die Uhr auf einer Aufgabe einer Timebox läuft und deren Zeit um ist")),
     why ? el("p", { class: "error", role: "status", text: why }) : null,
   ]);
 }
@@ -603,6 +606,8 @@ export function renderSettings() {
   const main =
     section === "scopes"
       ? el("div", { class: "panes scopes" }, [scopeList(), editor(scope)])
+      : section === "timeboxes"
+        ? timeboxesPane()
       : section === "forecast"
         ? forecastPane()
         : section === "matrix"

@@ -173,8 +173,10 @@ export const api = {
   // scope only its calendars (ADR 0047 §12).
   appointments: (from, to, scope) => get(scoped(`/appointments?from=${from}&to=${to}`, scope, false)),
   // ADR 0101 §5: reminders that go off from `from` to `to` (instants).
-  alarms: (from, to, tasks, appointments) =>
-    get(`/alarms?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&tasks=${tasks}&appointments=${appointments}`),
+  alarms: (from, to, tasks, appointments, timeboxes = false) =>
+    get(`/alarms?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&tasks=${tasks}&appointments=${appointments}&timeboxes=${timeboxes}`),
+  // ADR 0157 §2: when the timeboxes are open, days in the account's zone.
+  timeboxOccurrences: (from, to) => get(`/timeboxes/occurrences?from=${from}&to=${to}`),
   // An edit or a delete of an appointment or of occurrences of its
   // repetition (ADR 0068 §5); samu-core makes the changes.
   async editAppointment(id, edit) {

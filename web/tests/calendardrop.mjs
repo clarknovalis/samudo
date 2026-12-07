@@ -11,7 +11,7 @@
 process.env.TZ = "Europe/Berlin";
 
 const root = new URL("../../", import.meta.url);
-const { STEP, appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, period, resized, snap, sourceKey, sourceOf, sources, seriesTimes, spanOf, stripShows } = await import(
+const { STEP, appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, period, resized, snap, sourceKey, sourceOf, sources, seriesTimes, spanOf, stripShows, timeboxBlocks } = await import(
   new URL("web/lib/calendardrop.js", root)
 );
 const { atInstant } = await import(new URL("web/lib/zoned.js", root));
@@ -179,6 +179,29 @@ check("the inbox kept", sourceOf("inbox", perspectives), { kind: "inbox" });
 check("nothing kept is today", sourceOf(undefined, perspectives), { kind: "today" });
 check("a perspective that is gone is today", sourceOf("p9", perspectives), { kind: "today" });
 check("a block perspective is no source", sourceOf("pb", perspectives), { kind: "today" });
+
+// Timeboxes after the perspectives, in their order (ADR 0157 §3); a box's
+// key cannot be taken for a perspective's.
+const boxes = [
+  { id: "b2", title: "Lesen", position: 1 },
+  { id: "b1", title: "Vibecoding", position: 0 },
+];
+check("the boxes after the perspectives", sources(perspectives, boxes).map(sourceKey), ["today", "inbox", "p1", "p2", "timebox:b1", "timebox:b2"]);
+check("a box kept", sourceOf("timebox:b2", perspectives, boxes), { kind: "timebox", timebox: "b2" });
+check("a box that is gone is today", sourceOf("timebox:b9", perspectives, boxes), { kind: "today" });
+check("a box's id is no perspective's key", sourceOf("b1", perspectives, boxes), { kind: "today" });
+{
+  const bands = timeboxBlocks(
+    [
+      { timebox: "b1", start: "2026-12-07T16:00:00Z", end: "2026-12-07T18:00:00Z" },
+      { timebox: "gone", start: "2026-12-07T16:00:00Z", end: "2026-12-07T18:00:00Z" },
+    ],
+    boxes,
+  );
+  check("one band per occurrence of a box there is", bands.map((b) => [b.kind, b.timebox.id]), [["timebox", "b1"]]);
+  // 16:00 UTC is 17:00 in Berlin, where the grid is drawn.
+  check("its start as a Date", [bands[0].start.getHours(), bands[0].end.getHours()], [17, 19]);
+}
 
 // --- Appointments moved and stretched (ADR 0068 §11, ADR 0152 §4) ----------
 

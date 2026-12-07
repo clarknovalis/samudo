@@ -79,6 +79,11 @@ export const state = {
   // search's hint and the project choice, never listed.
   elsewhere: [],
   elsewhereProjects: [],
+  // Tasks a closed timebox leaves out of the lists (ADR 0157 §4): found by
+  // a search and in the box's own strip, due ones counted in the header.
+  hidden: [],
+  // The timeboxes (ADR 0157).
+  timeboxes: [],
   // The scope menu in the header is open.
   scopeMenu: false,
   // The settings window (ADR 0035 §8): { scope } is the one being edited.
@@ -277,7 +282,7 @@ export function noteSource(id) {
   return task ? { title: task.title, icon: null, note: task.note ?? "" } : null;
 }
 
-export const statusOf = (id) => state.statuses.find((s) => s.task.id === id);
+export const statusOf = (id) => state.statuses.find((s) => s.task.id === id) ?? state.hidden.find((s) => s.task.id === id);
 export const tagTitle = (id) => byId(state.tags, id)?.title ?? "?";
 // ADR 0094: the mark of a folder, project or tag with an own scope —
 // „nur in AOD“, or „Scope fehlt“ when it does not exist (§5); null for
