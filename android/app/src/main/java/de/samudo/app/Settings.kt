@@ -229,7 +229,7 @@ fun SettingsScreen(tick: Int, changed: () -> Unit, start: String? = null, back: 
                     Triple("forecast", "Forecast", tr("Tage, Markiert, Zurückgestelltes, Forecast-Tag")),
                     Triple("matrix", "Matrix", tr("Was wichtig und was dringend ist")),
                     Triple("lists", tr("Listen"), tr("Unteraufgaben einer Gruppe, die ein Treffer ist")),
-                    Triple("calendars", tr("Kalender"), tr("Ein/aus, Name, Farbe, jetzt abrufen")),
+                    Triple("calendars", tr("Kalender"), tr("Ein/aus, Name, Farbe, jetzt abrufen, Ort für den Sonnenstand")),
                     Triple("reminders", tr("Erinnerungen"), tr("Termine und Ende einer Timebox, nur auf diesem Gerät")),
                     Triple("watch", tr("Uhren"), tr("Was eine Smartwatch zeigt und welche Adapter-App fragen darf")),
                     Triple("properties", "Properties", tr("Wohin ein Wert führt, je Schlüssel")),
@@ -482,7 +482,8 @@ private fun swatch(hex: String?): Color? =
  * Calendars (ADR 0047 §8, §13): on/off, name and colour through the
  * outbox, offline too; fetching now needs the server. Adding a calendar,
  * finding them and its source stay in the web settings and the CLI: the
- * password never comes to the phone.
+ * password never comes to the phone. Above them the account's location,
+ * for night, twilight and day in the calendar (ADR 0158 §1, §5).
  */
 @Composable
 private fun CalendarsSection(tick: Int, changed: () -> Unit, back: () -> Unit) {
@@ -494,12 +495,35 @@ private fun CalendarsSection(tick: Int, changed: () -> Unit, back: () -> Unit) {
     var calendars by remember { mutableStateOf<List<CalendarRow>>(emptyList()) }
     var open by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
+    var location by remember { mutableStateOf<String?>(null) }
+    var place by remember { mutableStateOf("") }
     LaunchedEffect(tick) {
-        calendars = withContext(Dispatchers.IO) { runCatching { Store.get(context).calendars() }.getOrNull() } ?: emptyList()
+        withContext(Dispatchers.IO) {
+            val samu = Store.get(context)
+            calendars = runCatching { samu.calendars() }.getOrNull() ?: emptyList()
+            location = runCatching { samu.location() }.getOrNull()
+        }
+        place = location?.replace(",", ", ") ?: ""
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { TextButton(onClick = back) { Text(tr("‹ Einstellungen")) } }
         error?.let { item { Text(it, color = t.overdue, fontSize = 13.sp) } }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    place, { place = it }, singleLine = true,
+                    label = { Text(tr("Ort (Breite, Länge)")) }, placeholder = { Text("52.52, 13.40") },
+                    modifier = Modifier.weight(1f),
+                )
+                if (place.replace(" ", "") != (location ?: "")) {
+                    TextButton(onClick = { error = null; act { setLocation(place) } }) { Text(tr("Sichern")) }
+                }
+            }
+            Text(
+                tr("Für Nacht, Dämmerung und Tag im Kalender, gleich auf allen Geräten. Zwei Nachkommastellen genügen; leer = keiner."),
+                color = t.muted, fontSize = 12.sp,
+            )
+        }
         if (calendars.isEmpty()) {
             item {
                 Text(

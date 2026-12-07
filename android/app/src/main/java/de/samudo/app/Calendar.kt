@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +71,7 @@ import de.samudo.app.mobile.Band
 import de.samudo.app.mobile.Block
 import de.samudo.app.mobile.CalendarDay
 import de.samudo.app.mobile.CalendarPage
+import de.samudo.app.mobile.SunPart
 import de.samudo.app.mobile.TaskRow
 import java.time.LocalDate
 import java.time.ZoneId
@@ -283,7 +285,9 @@ private const val SLOT = 30
  * sheet, on a task the task; a long press on free time starts a new
  * appointment there in the calendar app, an hour long. A timebox's
  * occurrence is a tinted band behind them (ADR 0157 §3); a tap on its
- * title lists the box's tasks.
+ * title lists the box's tasks. With the account's location the hour
+ * scale shows night, twilight and day of the first day shown, and each
+ * column a fine line at sunrise and sunset (ADR 0158 §5).
  */
 @Composable
 fun CalendarView(tick: Int, week: Boolean, onDay: () -> Unit, open: (String) -> Unit) {
@@ -339,13 +343,16 @@ fun CalendarView(tick: Int, week: Boolean, onDay: () -> Unit, open: (String) -> 
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(t.line))
         Row(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = 4.dp)) {
-            Column(Modifier.width(GUTTER)) {
-                (0 until 24).forEach { h ->
-                    Text(
-                        if (h == 0) "" else "%02d:00".format(h),
-                        color = t.muted, fontSize = 10.sp,
-                        modifier = Modifier.height(HOUR).padding(end = 4.dp).offset(y = (-6).dp),
-                    )
+            Box(Modifier.width(GUTTER)) {
+                p.days.firstOrNull()?.sun?.forEach { part -> SunBox(part) }
+                Column {
+                    (0 until 24).forEach { h ->
+                        Text(
+                            if (h == 0) "" else "%02d:00".format(h),
+                            color = t.muted, fontSize = 10.sp,
+                            modifier = Modifier.height(HOUR).padding(end = 4.dp).offset(y = (-6).dp),
+                        )
+                    }
                 }
             }
             p.days.forEach { d ->
@@ -392,6 +399,10 @@ private fun DayColumn(
         (1 until 24).forEach { h ->
             Box(Modifier.offset(y = HOUR * h).fillMaxWidth().height(0.5.dp).background(t.rowline))
         }
+        // Sunrise and sunset, behind everything (ADR 0158 §3, §5).
+        listOfNotNull(d.sunrise, d.sunset).forEach { minute ->
+            Box(Modifier.offset(y = HOUR * (minute.toFloat() / 60f)).fillMaxWidth().height(1.dp).background(sunLine()))
+        }
         d.bands.forEach { b -> BandBox(b) }
         d.blocks.forEach { b -> BlockBox(b, width, show, open) }
         // The titles above the blocks, so that one at the band's start
@@ -402,6 +413,29 @@ private fun DayColumn(
         }
     }
 }
+
+/**
+ * A stretch of night, twilight or day behind the hour scale (ADR 0158 §3,
+ * §5), in the web's tones: in the dark the night stays near the page and
+ * the day is the lighter tone.
+ */
+@Composable
+private fun SunBox(part: SunPart) {
+    val t = LocalTokens.current
+    val dark = t == Dark
+    val (hue, share) = when (part.phase) {
+        "night" -> Color(if (dark) 0xFF8DB8E8 else 0xFF7FA9D4) to if (dark) 0.07f else 0.24f
+        "twilight" -> Color(if (dark) 0xFFF0A468 else 0xFFDD8A45) to if (dark) 0.20f else 0.24f
+        else -> Color(if (dark) 0xFFE3C65C else 0xFFC9A93A) to if (dark) 0.22f else 0.10f
+    }
+    val height = HOUR * ((part.bottom - part.top).toFloat() / 60f)
+    Box(Modifier.offset(y = HOUR * (part.top.toFloat() / 60f)).fillMaxWidth().height(height).background(lerp(t.bg, hue, share)))
+}
+
+/** The line at sunrise and sunset: the twilight's colour, half through. */
+@Composable
+private fun sunLine(): Color =
+    Color(if (LocalTokens.current == Dark) 0xFFF0A468 else 0xFFDD8A45).copy(alpha = 0.5f)
 
 /**
  * A timebox's occurrence (ADR 0157 §3, §9): a band over the column's
