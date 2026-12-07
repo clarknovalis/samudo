@@ -17,10 +17,10 @@ import { api, change } from "./api.js";
 import { $, el, replace, uuidv7 } from "./dom.js";
 import { byPosition, movePlace, subtree } from "./placeops.js";
 import { info } from "./message.js";
-import { byId, chooseScope, elsewhereOf, isOpen, state, statusOf, update } from "./state.js";
+import { byId, chooseFocus, chooseScope, elsewhereOf, isOpen, state, statusOf, update } from "./state.js";
 import { placeOf } from "./words.js";
 import { tr } from "./i18n.js";
-import { jumpTargets, rank } from "./jump.js";
+import { focusTargets, jumpTargets, rank } from "./jump.js";
 import { openObject } from "./address.js";
 import { reportTab } from "./report.js";
 import { openSettings } from "./settings.js";
@@ -287,7 +287,9 @@ function matches() {
   const all =
     p.mode === "go"
       ? goTargets()
-      : p.mode === "place"
+      : p.mode === "focus"
+        ? focusTargets(state)
+        : p.mode === "place"
         ? placeTargets(p.id, p.kind)
         : p.mode === "block"
           ? blockTargets(p.tasks[0])
@@ -334,6 +336,14 @@ export function openGoPalette() {
   input.focus();
 }
 
+// For the focus (ADR 0155 §7): a folder, project or tag to narrow to.
+export function openFocusPalette() {
+  update({ palette: { mode: "focus", query: "", index: 0 } });
+  const input = $("palette-input");
+  input.value = "";
+  input.focus();
+}
+
 // For a project or folder of the sidebar (ADR 0041 §5).
 export function openPlacePalette(id, kind) {
   update({ palette: { mode: "place", id, kind, query: "", index: 0 } });
@@ -361,6 +371,11 @@ function choose(asChild) {
   if (p.mode === "go") {
     close();
     if (target) jump(target);
+    return;
+  }
+  if (p.mode === "focus") {
+    close();
+    if (target) chooseFocus(target.id);
     return;
   }
   if (p.mode === "place") {
@@ -440,20 +455,28 @@ export function renderPalette() {
   $("palette").hidden = !p;
   if (!p) return;
   const go = p.mode === "go";
+  const focusing = p.mode === "focus";
   const place = p.mode === "place";
   const block = p.mode === "block";
   if (go) {
     replace($("palette-task"), tr("Springen zu …"));
+  } else if (focusing) {
+    replace($("palette-task"), tr("Fokussieren auf …"));
   } else {
     const subject = place ? placeObject(p) : p.tasks.length === 1 ? statusOf(p.tasks[0])?.task : null;
     const what = subject ? tr("„{title}“", { title: subject.title }) : place ? "" : tr("{n} Aufgaben", { n: p.tasks.length });
     const verb = place ? tr("verschieben") : block ? tr("wartet auf …") : tr("umhängen");
     replace($("palette-task"), what ? `${what} ${verb}` : "");
   }
-  replace($("palette-hint"), go ? tr("↵ öffnen · Esc abbrechen") : tr("↵ verschieben · ⇥ als Kind · Esc abbrechen"));
+  replace(
+    $("palette-hint"),
+    go ? tr("↵ öffnen · Esc abbrechen") : focusing ? tr("↵ fokussieren · Esc abbrechen") : tr("↵ verschieben · ⇥ als Kind · Esc abbrechen"),
+  );
   $("palette-input").placeholder = go
     ? tr("Ansicht, Projekt, Ordner, Tag")
-    : place
+    : focusing
+      ? tr("Ordner, Projekt, Tag")
+      : place
       ? tr("Ordner")
       : block
         ? tr("Aufgabe")

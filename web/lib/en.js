@@ -5,6 +5,19 @@
 // English for the web UI (ADR 0105 §1): the German text as the key.
 // `make check` (web/tests/i18n.mjs) holds it to the keys in the code.
 export const EN = {
+  // The focus (ADR 0155).
+  "Fokus:": "Focus:",
+  "Fokus: {title}": "Focus: {title}",
+  "Fokus aufheben": "Widen",
+  "Fokus aufheben (W)": "Widen (W)",
+  "vom Scope verborgen": "hidden by the scope",
+  "{title} öffnen": "Open {title}",
+  "Fokussieren": "Focus",
+  "Fokussieren auf …": "Focus on …",
+  "fokussieren auf …": "focus on …",
+  "↵ fokussieren · Esc abbrechen": "↵ focus · Esc cancel",
+  "Ordner, Projekt, Tag": "Folder, project, tag",
+  "Ordner, Projekt oder Tag: alles andere wird ausgeblendet (ADR 0155)": "Folder, project or tag: everything else is hidden (ADR 0155)",
   // The strip of tasks beside the calendar (ADR 0152).
   "Aufgaben neben dem Kalender, zum Ziehen in den Tag": "Tasks beside the calendar, to drag into the day",
   "Woher die Aufgaben des Streifens kommen": "Where the strip's tasks come from",

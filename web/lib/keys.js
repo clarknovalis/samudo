@@ -38,12 +38,12 @@ import { sortSelected } from "./matrixview.js";
 import { plannedDay, stripShown } from "./calendar.js";
 import { copyLink, menuKey, menuOpen, openMenuHere } from "./menu.js";
 import { shiftTask } from "./reorder.js";
-import { indent, openBlockPalette, openGoPalette, openPalette, outdent } from "./palette.js";
+import { indent, openBlockPalette, openFocusPalette, openGoPalette, openPalette, outdent } from "./palette.js";
 import { tableKey } from "./table.js";
 import { closeSettings, openSettings } from "./settings.js";
 import { chooseView, cycleSidebar } from "./sidebar.js";
 import { info } from "./message.js";
-import { isOpen, shown, state, statusOf, update } from "./state.js";
+import { chooseFocus, isOpen, shown, state, statusOf, update } from "./state.js";
 import { keyedTemplates } from "./templates.js";
 import { cancelVoice, toggleVoice } from "./voice.js";
 import { addDays, today } from "./words.js";
@@ -164,6 +164,8 @@ const RUN = {
   full: (s) => s && update(state.full ? leaveFull() : { full: true, pane: "detail" }),
   help: () => update({ help: !state.help }),
   "go.open": () => openGoPalette(),
+  "focus.narrow": () => openFocusPalette(),
+  "focus.widen": () => (state.focus ? chooseFocus(null) : false),
   "go.inbox": go("inbox"),
   "go.forecast": go("forecast"),
   "go.flagged": go("flagged"),

@@ -64,3 +64,53 @@ export function jumpTargets({ views, perspectives, projects, folders, shownFolde
     { kind: "settings", title: settings },
   ];
 }
+
+// What a focus can be (ADR 0155 §1): the open folders, the active and
+// held projects and the tags that are not dropped, with their paths, all
+// of them whatever the focus now is, so one can move it without widening.
+export function focusTargets({ projects, folders, tags }) {
+  const folderPath = (id) => {
+    const folder = folders.find((f) => f.id === id);
+    return folder ? pathOf(folders, folder) : null;
+  };
+  return [
+    ...folders
+      .filter((f) => f.status !== "dropped")
+      .map((f) => ({ kind: "folder", id: f.id, title: pathOf(folders, f) }))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+    ...[...projects]
+      .filter((p) => p.status === "active" || p.status === "on_hold")
+      .sort(byPosition)
+      .map((p) => {
+        const path = p.folder ? folderPath(p.folder) : null;
+        return { kind: "project", id: p.id, title: path ? `${path}/${p.title}` : p.title };
+      }),
+    ...tags
+      .filter((t) => t.status !== "dropped")
+      .map((t) => ({ kind: "tag", id: t.id, title: `@${pathOf(tags, t)}` }))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  ];
+}
+
+// The focused object and its kind, or null when it is not there (yet).
+export function focusOf(id, { projects, folders, tags }) {
+  if (!id) return null;
+  for (const [kind, list] of [["folder", folders], ["project", projects], ["tag", tags]]) {
+    const object = list.find((o) => o.id === id);
+    if (object) return { kind, object };
+  }
+  return null;
+}
+
+// The folders above a focused folder or project: the path the sidebar
+// shows greyed above the focus (ADR 0155 §7).
+export function focusPath(id, { projects, folders }) {
+  const start = folders.find((f) => f.id === id)?.parent ?? projects.find((p) => p.id === id)?.folder ?? null;
+  const path = new Set();
+  let at = start;
+  while (at && !path.has(at)) {
+    path.add(at);
+    at = folders.find((f) => f.id === at)?.parent ?? null;
+  }
+  return path;
+}

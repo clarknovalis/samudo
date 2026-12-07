@@ -97,6 +97,7 @@ web-check:
 	node web/tests/windows.mjs
 	node web/tests/tagfields.mjs
 	node web/tests/jump.mjs
+	node web/tests/focus.mjs
 	node web/tests/message.mjs
 	node web/tests/route.mjs
 	node web/tests/forecast.mjs

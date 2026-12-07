@@ -1636,3 +1636,19 @@ body[data-demo="on"] #gate { min-height: calc(100vh - var(--demo-h, 0px)); }
   .matrix .axis { display: none; }
   .quadrant .q-scroll { overflow-x: auto; overflow-y: visible; }
 }
+
+/* The focus under the logo (ADR 0155 §7): a blue section, folded to 🎯. */
+.focus-bar { display: flex; align-items: center; gap: 6px; margin: 0 10px 8px; padding: 6px 8px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 13px; }
+.focus-bar[hidden] { display: none; }
+.focus-bar button { border: 0; background: none; color: inherit; padding: 0; font: inherit; cursor: pointer; }
+.focus-bar .focus-mark { font-size: 15px; line-height: 1; }
+.focus-bar .focus-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; min-width: 0; flex: 1; }
+.focus-bar .focus-label { opacity: 0.85; }
+.focus-bar .focus-name { font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.focus-bar .focus-name:hover { text-decoration: underline; }
+.focus-bar .focus-hidden { flex-basis: 100%; font-size: 11px; opacity: 0.85; }
+.focus-bar .focus-widen { opacity: 0.85; padding: 0 2px; }
+.focus-bar .focus-widen:hover { opacity: 1; }
+body[data-sidebar="narrow"] .focus-bar { justify-content: center; margin: 0 6px 8px; padding: 6px 0; }
+body[data-sidebar="narrow"] .focus-bar .focus-text, body[data-sidebar="narrow"] .focus-bar .focus-widen { display: none; }
+.place-row.focus-path > button { color: var(--muted); }

@@ -44,9 +44,22 @@ const post = (path, body) =>
     body: JSON.stringify(body),
   });
 
-// A path through a scope (ADR 0035 §5), or as it is without one.
-const scoped = (path, scope) =>
-  scope ? `${path}${path.includes("?") ? "&" : "?"}scope=${encodeURIComponent(scope)}` : path;
+// The focus this browser looks through (ADR 0155 §6), set by state.js;
+// every view through a scope goes through it too.
+let focus = null;
+export function setFocus(id) {
+  focus = id ?? null;
+}
+
+const param = (path, name, value) => `${path}${path.includes("?") ? "&" : "?"}${name}=${encodeURIComponent(value)}`;
+
+// A path through a scope (ADR 0035 §5) and the focus (ADR 0155 §4), or as
+// it is without them. Appointments reach a scope only through its
+// calendars and take no focus.
+const scoped = (path, scope, focused = true) => {
+  const through = scope ? param(path, "scope", scope) : path;
+  return focused && focus ? param(through, "focus", focus) : through;
+};
 
 // The server stamps online writes itself (ADR 0019 §4); this is a
 // placeholder it replaces.
@@ -156,7 +169,7 @@ export const api = {
   forecast: (scope) => get(scoped("/forecast", scope)),
   // The occurrences of some days, repetitions unfolded (ADR 0048); with a
   // scope only its calendars (ADR 0047 §12).
-  appointments: (from, to, scope) => get(scoped(`/appointments?from=${from}&to=${to}`, scope)),
+  appointments: (from, to, scope) => get(scoped(`/appointments?from=${from}&to=${to}`, scope, false)),
   // ADR 0101 §5: reminders that go off from `from` to `to` (instants).
   alarms: (from, to, tasks, appointments) =>
     get(`/alarms?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&tasks=${tasks}&appointments=${appointments}`),

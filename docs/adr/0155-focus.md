@@ -57,10 +57,11 @@ bar says so, and the folded bar shows only a focus symbol.
    - **Left bar:** shows only the focused subtree, its path above it
      greyed; the fixed views and perspectives stay and show their
      focused content. A focused tag shows the tag with its children.
-   - **Entry:** "Focus" in the context menu of a folder, project or tag in
-     the sidebar and in the projects view; action `focus.narrow` with key
-     `F` on the selected sidebar entry, else on the project of the selected
-     task; `focus.widen` with key `W`. Both in the command palette.
+   - **Entry:** "Focus" in the menu of a folder or project in the
+     sidebar; action `focus.narrow` with key `F` opens a palette of the
+     folders, projects and tags to focus on, whatever the focus now is;
+     `focus.widen` with key `W`. Tags have no place in the sidebar, so the
+     palette is their way in.
 8. **CLI:** `samu focus <folder|project|tag>` sets the profile's focus,
    `samu focus` prints it, `samu focus --widen` clears it. `--focus <id>`
    and `--no-focus` on every command that takes `--scope`.

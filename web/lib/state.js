@@ -5,6 +5,7 @@
 // All state lives here; a view reads it and draws (catastr's one rule).
 // Nothing else remembers anything of its own.
 
+import { setFocus } from "./api.js";
 import { tr } from "./i18n.js";
 
 const stored = (key, fallback) => {
@@ -67,6 +68,9 @@ export const state = {
   scopeAuto: stored("samu.scopeAuto", false),
   scopeHand: stored("samu.scopeHand", null),
   scheduled: null,
+  // The focus (ADR 0155): one folder, project or tag this browser narrows
+  // to inside the scope; never synced.
+  focus: stored("samu.focus", null),
   // Open tasks outside the scope that are due: counted, never shown (§6).
   outside: [],
   // Tasks and projects another own scope alone shows (ADR 0124): for the
@@ -168,6 +172,13 @@ export function chooseScope(id) {
   }
   keep("samu.scope", id);
   update({ scope: id, scopeMenu: false, selected: null });
+}
+
+// Narrows to a folder, project or tag (ADR 0155), or widens with null.
+export function chooseFocus(id) {
+  keep("samu.focus", id);
+  setFocus(id);
+  update({ focus: id, selected: null });
 }
 
 // Follow the schedule or stop; a choice by hand is forgotten either way.
@@ -308,3 +319,6 @@ export function holdsUp(id) {
 export function elsewhereOf(project) {
   return project ? (state.elsewhereProjects.find((p) => p.project.id === project)?.elsewhere ?? null) : null;
 }
+
+// The views ask through the stored focus from the first load on.
+setFocus(state.focus);

@@ -34,12 +34,13 @@ import { renderPalette, wirePalette } from "./lib/palette.js";
 import { wireResize } from "./lib/resize.js";
 import { wireMenu } from "./lib/menu.js";
 import { refreshSchedule, renderScope, wireScope } from "./lib/scope.js";
+import { renderFocus } from "./lib/focus.js";
 import { renderSearch, wireSearch } from "./lib/searchbar.js";
 import { renderSettings, wireSettings } from "./lib/settings.js";
 import { chooseFilterOf, chooseOrderOf, current as currentPerspective } from "./lib/perspectives.js";
 import { renderSidebar, wireSidebar } from "./lib/sidebar.js";
 import { messageParts } from "./lib/message.js";
-import { chooseScope, onChange, routePerspectiveOrder, shown, state, update } from "./lib/state.js";
+import { chooseFocus, chooseScope, onChange, routePerspectiveOrder, shown, state, update } from "./lib/state.js";
 import { wireVoice } from "./lib/voice.js";
 import { tr, translatePage } from "./lib/i18n.js";
 import { kindOf, setKind } from "./lib/windows.js";
@@ -76,6 +77,7 @@ function render() {
   renderAccount();
   drawDemoBanner();
   renderScope();
+  renderFocus();
   renderSearch();
   renderSidebar();
   renderList();
@@ -212,6 +214,7 @@ async function loadNow() {
   // A change may have moved a window of the schedule (ADR 0043 §7).
   refreshSchedule();
   const scope = state.scope;
+  const focus = state.focus;
   // The project each task has as this load sets out: what the statuses on
   // the way are computed with, unless a write drawn later moves it.
   const projectThen = new Map();
@@ -228,16 +231,19 @@ async function loadNow() {
     // A change may have added to the open task's logbook: asked again.
     state.logbook = { ...state.logbook, id: null };
     // The scope changed while this was on the way: the next load counts.
-    if (state.scope !== scope) return;
+    if (state.scope !== scope || state.focus !== focus) return;
     // The project each status was computed with, to see a move drawn
     // before the next load; a task new to this load as it came.
     const projectAt = new Map(
       bare.map((s) => [s.id, projectThen.has(s.id) ? projectThen.get(s.id) : (objects.get(s.id)?.object.project ?? null)]),
     );
-    served = { scope, bare, projectAt, projectStatuses, shownFolders, forecast, habits };
+    served = { scope, focus, bare, projectAt, projectStatuses, shownFolders, forecast, habits };
     derive(served, true);
   } catch (error) {
-    if (error.status === 404 && scope) {
+    if (error.status === 404 && focus && /no focus/.test(error.message)) {
+      // The focus chosen here is gone: it counts as none (ADR 0155 §6).
+      chooseFocus(null);
+    } else if (error.status === 404 && scope) {
       // The scope chosen here is gone: it counts as none (ADR 0035 §4).
       chooseScope(null);
     } else if (error.status === 401) {
@@ -310,7 +316,7 @@ function derive({ bare, projectAt, projectStatuses, shownFolders, forecast, habi
 // server last computed. Nothing drawn before the first load, or for what
 // needs the server first; that waits for the reload.
 function drawWrite(changes) {
-  if (!served || served.scope !== state.scope || !drawsAtOnce(objects, changes)) return null;
+  if (!served || served.scope !== state.scope || served.focus !== state.focus || !drawsAtOnce(objects, changes)) return null;
   const undo = applyLocal(objects, changes);
   derive(served);
   return () => {
@@ -327,12 +333,14 @@ function start() {
   onWriting(drawWrite);
 }
 
-// A new scope draws the views through it at once.
+// A new scope or focus draws the views through it at once.
 let drawnScope = state.scope;
+let drawnFocus = state.focus;
 onChange(() => {
   render();
-  if (state.scope !== drawnScope) {
+  if (state.scope !== drawnScope || state.focus !== drawnFocus) {
     drawnScope = state.scope;
+    drawnFocus = state.focus;
     if (state.session) load();
   }
 });

@@ -29,7 +29,8 @@ import { assemble, isBlocks, union } from "./blocks.js";
 import { isBlockOfAnother, openBlocks } from "./blockdialog.js";
 import { openSettings } from "./settings.js";
 import { matcher } from "./query.js";
-import { byId, isOpen, onlyIn, searching, shown, state, toggleFold, update } from "./state.js";
+import { byId, chooseFocus, isOpen, onlyIn, searching, shown, state, toggleFold, update } from "./state.js";
+import { focusPath } from "./jump.js";
 import { addDays, dayOf, today } from "./words.js";
 import { canHandOver, handOver } from "./handover.js";
 import { tr } from "./i18n.js";
@@ -442,6 +443,10 @@ function placeMenu(id, kind) {
           ...(kind === "project" && reviewDue(id)
             ? [menuItem(tr("Geprüft"), () => api.write(change.reviewed(id)).catch((error) => update({ message: error.message })))]
             : []),
+          // ADR 0155 §7: narrow every view to it, or widen again.
+          state.focus === id
+            ? menuItem(tr("Fokus aufheben"), () => chooseFocus(null))
+            : menuItem(tr("Fokussieren"), () => chooseFocus(id)),
           menuItem(tr("Verschieben nach …"), () => openPlacePalette(id, kind)),
           menuItem(tr("Umbenennen"), () => startDraft({ mode: "rename", id, kind })),
           // ADR 0153 §8: a project with its open tasks, as one note.
@@ -846,7 +851,14 @@ function folderRow(folder, depth, total, plain = false) {
     "li",
     {
       // ADR 0094 §8: a quiet mark on what only its own scope shows.
-      class: ["place-row", "folder", folder.own_scope ? "scope-only" : null, menu?.id === folder.id ? "menu-open" : null]
+      // ADR 0155 §7: the folders above the focus stand greyed, as its path.
+      class: [
+        "place-row",
+        "folder",
+        folder.own_scope ? "scope-only" : null,
+        menu?.id === folder.id ? "menu-open" : null,
+        state.focus && focusPath(state.focus, state).has(folder.id) ? "focus-path" : null,
+      ]
         .filter(Boolean)
         .join(" "),
       title: onlyIn(folder),
