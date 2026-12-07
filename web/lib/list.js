@@ -29,7 +29,7 @@ import { asksForClosed, asksForWaiting, chipText, matcher, minutes, namesTask, r
 import { rowDrop } from "./reorder.js";
 import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectiveOf, perspectives, searchOf } from "./perspectives.js";
 import { appointmentsOn, dayOrder, placedBy, runs } from "./forecast.js";
-import { forecastDay, inView, reviewItems, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
+import { forecastDay, inView, reviewItems, startPerspectiveDraft, pickKeepsProject, stuckProjects, VIEWS } from "./sidebar.js";
 import { folderProjects } from "./review.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
@@ -1140,7 +1140,7 @@ function drawList() {
   // The calendar fills the middle and scrolls its hours itself.
   $("middle").classList.toggle("calendar", shown().kind === "calendar");
   if (shown().kind === "stuck") {
-    const projects = stuckProjects();
+    const projects = stuckProjects().filter((p) => pickKeepsProject(p.id));
     replace(
       $("list"),
       projects.length

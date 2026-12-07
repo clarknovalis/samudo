@@ -130,15 +130,21 @@ input:not([type="checkbox"]), select, textarea { border: 1px solid var(--border)
    (ADR 0020 §1, ADR 0026, ADR 0050 §4). */
 #app {
   display: grid; height: 100vh;
-  --side-w: 260px; --detail-w: 360px;
-  /* The columns as drawn: a step of the sidebar or a closed inspector
-     (ADR 0055, ADR 0151) sets these, the dragged widths stay. */
-  --side-col: var(--side-w); --detail-col: var(--detail-w);
-  grid-template-columns: var(--side-col) minmax(0, 1fr) var(--detail-col);
+  --bar-w: 184px; --side-w: 240px; --detail-w: 360px;
+  /* The columns as drawn: the bar, the pane of the open entry (ADR 0159),
+     the middle and the inspector. A step of the sidebar, a folded pane or
+     a closed inspector (ADR 0055, ADR 0151) sets these, the dragged widths
+     stay. */
+  --bar-col: var(--bar-w); --pane-col: 0px; --detail-col: var(--detail-w);
+  grid-template-columns: var(--bar-col) var(--pane-col) minmax(0, 1fr) var(--detail-col);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "side head head" "side middle detail" "side status status";
+  grid-template-areas: "side pane head head" "side pane middle detail" "side pane status status";
 }
 #sidebar { grid-area: side; }
+#pane { grid-area: pane; }
+body[data-side-pane]:not([data-side-pane="none"]) #app { --pane-col: var(--side-w); }
+body[data-side-pane="none"] #pane, body:not([data-side-pane]) #pane { display: none; }
+body[data-bar-titles="off"] #app { --bar-col: 56px; }
 header { grid-area: head; }
 #middle { grid-area: middle; }
 #detail { grid-area: detail; }
@@ -174,7 +180,7 @@ header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; bord
 #capture-open { white-space: nowrap; }
 /* The board in full screen (ADR 0063 §4): only the middle stays. */
 html body[data-board-full="on"] #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "middle"; height: 100vh; }
-html body[data-board-full="on"] #sidebar, html body[data-board-full="on"] header,
+html body[data-board-full="on"] #sidebar, html body[data-board-full="on"] #pane, html body[data-board-full="on"] header,
 html body[data-board-full="on"] #detail, html body[data-board-full="on"] #statusbar { display: none; }
 #board-full { line-height: 0; padding: 5px 7px; }
 #board-full .icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -307,41 +313,48 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 #help-button { width: 34px; padding: 6px 0; }
 
 /* Left */
-#sidebar { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+#sidebar, #pane { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+#pane .side-scroll { padding-top: 14px; }
+#sidebar .brand .logo { max-width: 100%; }
+#pane .tree-head { display: flex; align-items: center; gap: 4px; }
+#pane .tree-head h2 { flex: 1; }
+/* The bar's menu button lies over the count's place, so titles keep their room. */
+#views .place-row > button.more { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: var(--side); }
+#pane .pane-status { font-size: 12px; padding: 1px 4px; max-width: 8.5em; }
 #sidebar .brand { padding: 14px 18px 10px; line-height: 0; }
 #sidebar .brand .logo { height: 56px; width: auto; }
-#sidebar .side-scroll { flex: 1; min-height: 0; overflow: auto; padding: 6px 12px 16px; display: flex; flex-direction: column; gap: 16px; }
-#sidebar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-#sidebar h2 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; padding: 0 10px; }
-#sidebar li > button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 6px 10px; border-radius: 6px; text-align: left; }
-#sidebar li > button:hover { background: var(--rowline); }
-#sidebar li.current > button { background: var(--select); font-weight: 600; }
-#sidebar li.current .count { color: var(--accent); }
+:is(#sidebar, #pane) .side-scroll { flex: 1; min-height: 0; overflow: auto; padding: 6px 12px 16px; display: flex; flex-direction: column; gap: 16px; }
+:is(#sidebar, #pane) ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+:is(#sidebar, #pane) h2 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; padding: 0 10px; }
+:is(#sidebar, #pane) li > button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 6px 10px; border-radius: 6px; text-align: left; }
+:is(#sidebar, #pane) li > button:hover { background: var(--rowline); }
+:is(#sidebar, #pane) li.current > button { background: var(--select); font-weight: 600; }
+:is(#sidebar, #pane) li.current .count { color: var(--accent); }
 /* The tree (ADR 0041): fold, ⋯ menu, a row to type into, drop marks. */
 .tree-head { position: relative; display: flex; align-items: center; justify-content: space-between; border-radius: 6px; }
-#sidebar .place-row { position: relative; display: flex; align-items: center; gap: 2px; border-radius: 6px; }
-#sidebar .place-row > button.view, #sidebar .place-row > button.folder-title { flex: 1; min-width: 0; }
-#sidebar .place-row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#sidebar li > button.fold, #sidebar button.more { width: auto; flex: none; padding: 2px 6px; color: var(--muted); line-height: 1.2; }
-#sidebar li > button.fold { width: 20px; padding: 2px 0; justify-content: center; font-size: 11px; }
-#sidebar button.more { visibility: hidden; background: none; border: 0; border-radius: 6px; font-size: 15px; }
-#sidebar .tree-head button.more { visibility: visible; }
-#sidebar .place-row:hover button.more, #sidebar .place-row:focus-within button.more,
-#sidebar .place-row.menu-open button.more { visibility: visible; }
-#sidebar li.current > button.more { background: none; }
-#sidebar button.more:hover { background: var(--rowline); color: var(--fg); }
-#sidebar .folder button.folder-title { color: var(--muted); font-weight: 600; padding-left: 2px; }
-#sidebar .draft-row input.draft { flex: 1; min-width: 0; margin: 1px 0 1px 2px; padding: 4px 8px; }
+:is(#sidebar, #pane) .place-row { position: relative; display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+:is(#sidebar, #pane) .place-row > button.view, :is(#sidebar, #pane) .place-row > button.folder-title { flex: 1; min-width: 0; }
+:is(#sidebar, #pane) .place-row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#sidebar, #pane) li > button.fold, :is(#sidebar, #pane) button.more { width: auto; flex: none; padding: 2px 6px; color: var(--muted); line-height: 1.2; }
+:is(#sidebar, #pane) li > button.fold { width: 20px; padding: 2px 0; justify-content: center; font-size: 11px; }
+:is(#sidebar, #pane) button.more { visibility: hidden; background: none; border: 0; border-radius: 6px; font-size: 15px; }
+:is(#sidebar, #pane) .tree-head button.more { visibility: visible; }
+:is(#sidebar, #pane) .place-row:hover button.more, :is(#sidebar, #pane) .place-row:focus-within button.more,
+:is(#sidebar, #pane) .place-row.menu-open button.more { visibility: visible; }
+:is(#sidebar, #pane) li.current > button.more { background: none; }
+:is(#sidebar, #pane) button.more:hover { background: var(--rowline); color: var(--fg); }
+:is(#sidebar, #pane) .folder button.folder-title { color: var(--muted); font-weight: 600; padding-left: 2px; }
+:is(#sidebar, #pane) .draft-row input.draft { flex: 1; min-width: 0; margin: 1px 0 1px 2px; padding: 4px 8px; }
 .place-menu { position: absolute; z-index: 6; top: calc(100% + 2px); right: 0; min-width: 190px; background: var(--pane); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; display: grid; gap: 1px; }
-#sidebar .place-menu > button { width: 100%; display: block; text-align: left; justify-content: flex-start; padding: 6px 10px; border: 0; border-radius: 6px; background: none; font-weight: 400; color: var(--fg); }
-#sidebar .place-menu > button:hover, #sidebar .place-menu > button:focus-visible { background: var(--rowline); }
-#sidebar .drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-#sidebar .drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-#sidebar .drop-into { background: var(--select); outline: 1px dashed var(--accent); outline-offset: -1px; }
-@media (hover: none) { #sidebar button.more { visibility: visible; } }
-#sidebar .held .label { font-style: italic; color: var(--muted); }
+:is(#sidebar, #pane) .place-menu > button { width: 100%; display: block; text-align: left; justify-content: flex-start; padding: 6px 10px; border: 0; border-radius: 6px; background: none; font-weight: 400; color: var(--fg); }
+:is(#sidebar, #pane) .place-menu > button:hover, :is(#sidebar, #pane) .place-menu > button:focus-visible { background: var(--rowline); }
+:is(#sidebar, #pane) .drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+:is(#sidebar, #pane) .drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+:is(#sidebar, #pane) .drop-into { background: var(--select); outline: 1px dashed var(--accent); outline-offset: -1px; }
+@media (hover: none) { :is(#sidebar, #pane) button.more { visibility: visible; } }
+:is(#sidebar, #pane) .held .label { font-style: italic; color: var(--muted); }
 /* A project due for review (ADR 0088 §5): a dot after the title. */
-#sidebar .review-due .label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+:is(#sidebar, #pane) .review-due .label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 #list .review-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 #list .review-head h3 { cursor: pointer; }
 #list .review-head .quiet { color: var(--muted); font-size: 0.9em; }
@@ -351,8 +364,8 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 #list .review-project .meta > .reason { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #list .review-project .meta > button.link { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 #list .review-project .meta > button.link:hover { text-decoration: underline; color: var(--fg); }
-#sidebar .count.overdue { color: var(--overdue); font-weight: 600; }
-#sidebar .count.flag { color: var(--flag); }
+:is(#sidebar, #pane) .count.overdue { color: var(--overdue); font-weight: 600; }
+:is(#sidebar, #pane) .count.flag { color: var(--flag); }
 /* The account at the foot of the sidebar, its menu opening upwards in the
    manner of the Claude web app (ADR 0050 §4). */
 .account { position: relative; padding: 8px; border-top: 1px solid var(--line); }
@@ -785,17 +798,17 @@ span.prop-value { cursor: text; }
 /* Narrow: bar wraps, columns stack (ADR 0020 §1) */
 @media (max-width: 1100px) {
   #app { --side-w: 220px; --detail-w: 320px; }
-  #sidebar .brand .logo { height: 48px; }
+  :is(#sidebar, #pane) .brand .logo { height: 48px; }
 }
 @media (max-width: 800px) {
   #app {
-    grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto auto;
-    grid-template-areas: "side" "head" "middle" "detail" "status";
+    grid-template-columns: 1fr; grid-template-rows: auto auto auto 1fr auto auto;
+    grid-template-areas: "side" "pane" "head" "middle" "detail" "status";
     height: auto; min-height: 100vh;
   }
-  body[data-pane="detail"] #app { grid-template-areas: "side" "head" "detail" "middle" "status"; }
-  #sidebar .brand { padding: 10px 16px 4px; }
-  #sidebar .brand .logo { height: 44px; }
+  body[data-pane="detail"] #app { grid-template-areas: "side" "pane" "head" "detail" "middle" "status"; }
+  :is(#sidebar, #pane) .brand { padding: 10px 16px 4px; }
+  :is(#sidebar, #pane) .brand .logo { height: 44px; }
   #statusbar { position: sticky; bottom: 0; }
   #statusbar .who { display: none; }
   header { flex-wrap: wrap; padding: 10px 16px; }
@@ -806,7 +819,7 @@ span.prop-value { cursor: text; }
   .kbd-hint { display: none; }
   #search:has(> .kbd-hint) { padding-right: 6px; }
   #sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
-  #sidebar .side-scroll { max-height: 30vh; }
+  :is(#sidebar, #pane) .side-scroll { max-height: 30vh; }
   #middle { padding: 16px; }
   .row { min-height: 44px; }
   body[data-pane="list"] #detail, body[data-pane="detail"] #middle { display: none; }
@@ -1228,21 +1241,21 @@ input.invalid { border-color: var(--overdue); }
 #sidebar .brand .broom { display: none; height: 34px; width: auto; }
 .side-toggle { flex: none; background: none; border: 0; padding: 4px; border-radius: 6px; color: var(--muted); line-height: 0; }
 .side-toggle:hover { background: var(--rowline); color: var(--fg); }
-.side-toggle .icon, #sidebar .view .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#sidebar .view .icon { flex: none; color: var(--muted); }
-#sidebar li.current .view .icon { color: var(--accent); }
+.side-toggle .icon, :is(#sidebar, #pane) .view .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(#sidebar, #pane) .view .icon { flex: none; color: var(--muted); }
+:is(#sidebar, #pane) li.current .view .icon { color: var(--accent); }
 #views .view .label, #perspectives .view .label { flex: 1; }
 /* Perspectives (ADR 0090 §4): an emoji where the views have a stroke icon. */
-#sidebar .view .emoji-icon { flex: none; width: 18px; text-align: center; font-size: 15px; line-height: 1; }
-#sidebar .place-menu .emoji-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 4px 6px; border-block: 1px solid var(--line); margin: 2px 0; }
-#sidebar .place-menu .emoji-row button { padding: 3px 0; border: 0; border-radius: 6px; background: none; font-size: 15px; justify-content: center; }
-#sidebar .place-menu .emoji-row button:hover, #sidebar .place-menu .emoji-row button.on { background: var(--select); }
-#sidebar .place-menu .emoji-row .emoji-field { grid-column: 1 / -1; margin-top: 2px; padding: 3px 6px; font-size: 14px; min-width: 0; }
+:is(#sidebar, #pane) .view .emoji-icon { flex: none; width: 18px; text-align: center; font-size: 15px; line-height: 1; }
+:is(#sidebar, #pane) .place-menu .emoji-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 4px 6px; border-block: 1px solid var(--line); margin: 2px 0; }
+:is(#sidebar, #pane) .place-menu .emoji-row button { padding: 3px 0; border: 0; border-radius: 6px; background: none; font-size: 15px; justify-content: center; }
+:is(#sidebar, #pane) .place-menu .emoji-row button:hover, :is(#sidebar, #pane) .place-menu .emoji-row button.on { background: var(--select); }
+:is(#sidebar, #pane) .place-menu .emoji-row .emoji-field { grid-column: 1 / -1; margin-top: 2px; padding: 3px 6px; font-size: 14px; min-width: 0; }
 #sidebar-show { display: none; }
 body[data-sidebar="hidden"] #sidebar-show { display: inline-flex; }
 body[data-sidebar="hidden"] #sidebar { display: none; }
-body[data-sidebar="hidden"] #app { --side-col: 0px; }
-body[data-sidebar="narrow"] #app { --side-col: 56px; }
+body[data-sidebar="hidden"] #app { --bar-col: 0px; --pane-col: 0px; }
+body[data-sidebar="hidden"] #pane { display: none; }
 /* The inspector closed (ADR 0151 §1): its column is gone until a task is
    opened on purpose. Not where list and task take turns. */
 @media (min-width: 801px) {
@@ -1268,44 +1281,28 @@ body[data-sidebar="narrow"] #app { --side-col: 56px; }
 .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; background: transparent; transition: background .15s; }
 .resizer:hover::after, .resizer:focus-visible::after, .resizer.dragging::after { background: var(--accent); width: 2px; left: 2px; }
 .resizer:focus-visible { outline: none; }
-#resize-side { grid-area: side; justify-self: end; margin-right: -4px; }
+#resize-side { grid-area: pane; justify-self: end; margin-right: -4px; }
 #resize-detail { grid-area: detail; justify-self: start; margin-left: -4px; }
-body[data-sidebar="narrow"] #resize-side, body[data-sidebar="hidden"] #resize-side,
+body[data-side-pane="none"] #resize-side, body:not([data-side-pane]) #resize-side, body[data-sidebar="hidden"] #resize-side,
 body[data-full="on"] #resize-detail, body[data-board-full="on"] .resizer { display: none; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 @media (max-width: 800px) { .resizer { display: none; } }
 
-/* Narrow: the broom, icons, tiles with two letters, a flyout per folder. */
-body[data-sidebar="narrow"] #sidebar .brand { flex-direction: column; padding: 12px 0 6px; gap: 6px; }
-body[data-sidebar="narrow"] #sidebar .brand .logo { display: none; }
-body[data-sidebar="narrow"] #sidebar .brand .broom { display: block; }
-body[data-sidebar="narrow"] #sidebar .side-scroll { padding: 6px 6px 12px; gap: 10px; }
-body[data-sidebar="narrow"] .tree-head { display: none; }
-body[data-sidebar="narrow"] #perspectives { border-top: 1px solid var(--line); padding-top: 10px; }
-body[data-sidebar="narrow"] #perspectives button.more, body[data-sidebar="narrow"] #views button.more { display: none; }
-body[data-sidebar="narrow"] #perspectives:empty { display: none; }
-body[data-sidebar="narrow"] #sidebar .view .emoji-icon { width: 20px; font-size: 18px; }
-body[data-sidebar="narrow"] #tree { border-top: 1px solid var(--line); padding-top: 10px; gap: 6px; }
-body[data-sidebar="narrow"] #sidebar li > button.view { position: relative; justify-content: center; padding: 8px 0; }
-body[data-sidebar="narrow"] #sidebar .view .icon { width: 20px; height: 20px; color: var(--fg); }
-body[data-sidebar="narrow"] #sidebar li.current .view .icon { color: var(--accent); }
-body[data-sidebar="narrow"] #perspectives .view .label, body[data-sidebar="narrow"] #views .view .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-body[data-sidebar="narrow"] #views .count, body[data-sidebar="narrow"] #perspectives .count, #sidebar .tile .count { position: absolute; top: -3px; right: -1px; min-width: 14px; padding: 1px 3px; border-radius: 7px; background: var(--side); font-size: 10px; line-height: 1.2; text-align: center; font-weight: 600; }
-#sidebar li > button.tile { position: relative; width: 36px; height: 36px; margin: 0 auto; padding: 0; display: grid; place-items: center; justify-content: center; text-align: center; border: 1px solid var(--border); background: var(--pane); font-size: 12px; font-weight: 600; color: var(--fg); }
-#sidebar button.tile .mark.emoji { font-size: 18px; font-weight: 400; line-height: 1; }
-#sidebar li > button.tile.project { border-radius: 50%; }
-#sidebar li > button.tile.folder { border-radius: 8px; background: var(--chip-bg); color: var(--muted); }
-#sidebar li > button.tile:hover { border-color: var(--accent); }
-#sidebar li.current > button.tile { background: var(--select); border-color: var(--accent); }
-#sidebar li > button.tile[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
-#sidebar .tile-row.held .mark { font-style: italic; color: var(--muted); }
-#sidebar .tile-row.drop-into { outline: 0; background: none; }
-#sidebar .tile-row.drop-into > button.tile { outline: 2px dashed var(--accent); outline-offset: 1px; }
-.flyout { position: fixed; z-index: 15; min-width: 220px; max-width: 300px; max-height: 70vh; overflow: auto; background: var(--pane); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 8px 6px 6px; display: flex; flex-direction: column; gap: 6px; }
-.flyout .empty { padding: 4px 10px; font-size: 13px; color: var(--muted); }
-body[data-sidebar="narrow"] .account { padding: 8px 6px; }
-body[data-sidebar="narrow"] #account-button { justify-content: center; padding: 6px 0; }
-body[data-sidebar="narrow"] #account-button .names, body[data-sidebar="narrow"] #account-button > svg { display: none; }
+/* The bar alone or without titles: the broom and icons (ADR 0055 §3, ADR 0159 §6). */
+body[data-bar-titles="off"] #sidebar .brand { flex-direction: column; padding: 12px 0 6px; gap: 6px; }
+body[data-bar-titles="off"] #sidebar .brand .logo { display: none; }
+body[data-bar-titles="off"] #sidebar .brand .broom { display: block; }
+body[data-bar-titles="off"] #sidebar .side-scroll { padding: 6px 6px 12px; gap: 10px; }
+body[data-bar-titles="off"] #views button.more { display: none; }
+body[data-bar-titles="off"] #sidebar .view .emoji-icon { width: 20px; font-size: 18px; }
+body[data-bar-titles="off"] #sidebar li > button.view { position: relative; justify-content: center; padding: 8px 0; }
+body[data-bar-titles="off"] #sidebar .view .icon { width: 20px; height: 20px; color: var(--fg); }
+body[data-bar-titles="off"] #sidebar li.current .view .icon { color: var(--accent); }
+body[data-bar-titles="off"] #views .view .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body[data-bar-titles="off"] #views .count { position: absolute; top: -3px; right: -1px; min-width: 14px; padding: 1px 3px; border-radius: 7px; background: var(--side); font-size: 10px; line-height: 1.2; text-align: center; font-weight: 600; }
+body[data-bar-titles="off"] .account { padding: 8px 6px; }
+body[data-bar-titles="off"] #account-button { justify-content: center; padding: 6px 0; }
+body[data-bar-titles="off"] #account-button .names, body[data-bar-titles="off"] #account-button > svg { display: none; }
 
 /* Full view: the inspector over the middle and the right, the text in a
    readable width, pictures larger. */
@@ -1314,7 +1311,7 @@ body[data-sidebar="narrow"] #account-button .names, body[data-sidebar="narrow"] 
 #detail .widen:hover { background: var(--rowline); color: var(--fg); }
 #detail .where { padding-right: 30px; }
 @media (min-width: 801px) {
-  body[data-full="on"] #app { grid-template-areas: "side head head" "side detail detail" "side status status"; }
+  body[data-full="on"] #app { grid-template-areas: "side pane head head" "side pane detail detail" "side pane status status"; }
   body[data-full="on"] #middle { display: none; }
   body[data-full="on"] #detail { border-left: 0; padding: 24px max(28px, calc((100% - 48rem) / 2)); }
   body[data-full="on"] .attachment img { max-height: 480px; }
@@ -1704,6 +1701,6 @@ body[data-demo="on"] #gate { min-height: calc(100vh - var(--demo-h, 0px)); }
 .focus-bar .focus-hidden { flex-basis: 100%; font-size: 11px; opacity: 0.85; }
 .focus-bar .focus-widen { opacity: 0.85; padding: 0 2px; }
 .focus-bar .focus-widen:hover { opacity: 1; }
-body[data-sidebar="narrow"] .focus-bar { justify-content: center; margin: 0 6px 8px; padding: 6px 0; }
-body[data-sidebar="narrow"] .focus-bar .focus-text, body[data-sidebar="narrow"] .focus-bar .focus-widen { display: none; }
+body[data-bar-titles="off"] .focus-bar { justify-content: center; margin: 0 6px 8px; padding: 6px 0; }
+body[data-bar-titles="off"] .focus-bar .focus-text, body[data-bar-titles="off"] .focus-bar .focus-widen { display: none; }
 .place-row.focus-path > button { color: var(--muted); }

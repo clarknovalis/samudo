@@ -13,7 +13,7 @@ import { tr } from "./i18n.js";
 // Each view with its stroke icon (ADR 0055 §7), in its default order.
 export const VIEWS = [
   { kind: "inbox", title: "Inbox", icon: ["M3 13 5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M3 13h5l1.5 3h5l1.5-3h5"] },
-  { kind: "everything", title: tr("Alle Projekte"), icon: ["M12 3 21 8l-9 5-9-5z", "M3 12.5l9 5 9-5", "M3 16.5l9 5 9-5"] },
+  { kind: "everything", title: tr("Projekte"), icon: ["M12 3 21 8l-9 5-9-5z", "M3 12.5l9 5 9-5", "M3 16.5l9 5 9-5"] },
   {
     kind: "today",
     title: tr("Heute"),
@@ -30,6 +30,12 @@ export const VIEWS = [
   // ADR 0081 §1: „Bericht“ took the place of „Zeit“; the kind stays.
   { kind: "time", title: tr("Bericht"), icon: ["M4 20V11", "M10 20V5", "M16 20v-6", "M3 20h18"] },
 ];
+
+// The entry of the bar that opens only its pane (ADR 0159 §1): every
+// perspective, in its own order. Not a view: nothing else opens it.
+export const BAR_ONLY = [{ kind: "perspectives", title: tr("Perspektiven"), icon: ["M3 5h18l-7 8.5V19l-4 2v-7.5z"] }];
+// What the bar can hold of fixed entries.
+export const ENTRIES = [...VIEWS, ...BAR_ONLY];
 
 export const INBOX = "view:inbox";
 export const viewKey = (kind) => `view:${kind}`;
@@ -127,7 +133,7 @@ export function loadArrangement(perspectiveIds) {
       saved = null;
     }
   }
-  return arrangementOf(saved, VIEWS.map((v) => v.kind), perspectiveIds);
+  return arrangementOf(saved, ENTRIES.map((v) => v.kind), perspectiveIds);
 }
 
 export function saveArrangement(a) {

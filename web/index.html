@@ -101,14 +101,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <button type="button" id="sidebar-toggle" class="side-toggle" aria-label="Seitenleiste umschalten: voll, schmal, weg ([)" title="Seitenleiste: voll, schmal, weg ([)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
       </div>
       <div id="focus-bar" class="focus-bar" role="status" hidden></div>
-      <nav class="side-scroll" aria-label="Ansichten und Projekte">
+      <nav class="side-scroll" aria-label="Ansichten">
         <ul id="views"></ul>
-        <div id="persp-head" class="tree-head"></div>
-        <ul id="perspectives"></ul>
-        <div id="tree-head" class="tree-head"></div>
-        <ul id="tree"></ul>
       </nav>
-      <div id="flyout" class="flyout" hidden></div>
       <div class="account">
         <div id="account-menu" role="menu" aria-label="Konto" hidden>
           <p class="menu-who" id="account-who"></p>
@@ -144,6 +139,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 14l5-5 5 5"></path></svg>
         </button>
       </div>
+    </aside>
+    <aside id="pane" aria-label="Spalte der Ansicht">
+      <nav class="side-scroll">
+        <div id="persp-head" class="tree-head"></div>
+        <ul id="perspectives"></ul>
+        <div id="tree-head" class="tree-head"></div>
+        <ul id="tree"></ul>
+        <div id="pane-body"></div>
+      </nav>
     </aside>
     <main id="middle">
       <div class="listhead">

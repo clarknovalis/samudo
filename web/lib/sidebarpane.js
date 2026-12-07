@@ -9,7 +9,7 @@
 
 import {
   INBOX,
-  VIEWS,
+  ENTRIES,
   loadArrangement,
   moveBefore,
   parseKey,
@@ -38,7 +38,7 @@ function titleOf(key) {
     const p = perspectiveOf(what.id);
     return p ? `${p.icon ? `${p.icon} ` : ""}${p.title}` : null;
   }
-  return VIEWS.find((v) => v.kind === what?.view)?.title ?? null;
+  return ENTRIES.find((v) => v.kind === what?.view)?.title ?? null;
 }
 
 function clearMarks(list) {

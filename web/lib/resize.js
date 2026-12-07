@@ -34,13 +34,14 @@ function save() {
   }
 }
 
-const pane = (which) => $(which === "side" ? "sidebar" : "detail");
+// The side width is the pane's beside the bar (ADR 0159 §1).
+const pane = (which) => $(which === "side" ? "pane" : "detail");
 const other = (which) => (which === "side" ? "detail" : "side");
 
 // A width within its limits that leaves the list its room.
 function clamp(which, width) {
   const [min, max] = LIMITS[which];
-  const room = window.innerWidth - pane(other(which)).getBoundingClientRect().width - MIDDLE;
+  const room = window.innerWidth - pane(other(which)).getBoundingClientRect().width - $("sidebar").getBoundingClientRect().width - MIDDLE;
   return Math.round(Math.max(min, Math.min(max, room, width)));
 }
 

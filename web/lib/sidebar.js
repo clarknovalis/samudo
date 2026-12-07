@@ -36,10 +36,23 @@ import { canHandOver, handOver } from "./handover.js";
 import { tr } from "./i18n.js";
 import { SIDES, layout, setSide } from "./windows.js";
 import {
+  NO_PICK,
+  PERSPECTIVES,
+  entryOf,
+  isFolded,
+  keepPane,
+  paneKept,
+  paneKind,
+  pickOf,
+  pickedIn,
+  projectIn,
+  withFolded,
+} from "./panes.js";
+import {
+  ENTRIES,
   INBOX,
   VIEWS,
   loadArrangement,
-  lowerPerspectives,
   moveBefore,
   parseKey,
   perspectiveKey,
@@ -60,6 +73,97 @@ const arrange = (next) => {
 };
 export const hideInSidebar = (key) => arrange(setHidden(arranged, key, true));
 
+// --- The bar and its pane (ADR 0159) -------------------------------------
+
+// The open entry of the bar and the kind of its pane, as drawn last; the
+// list reads the pick through it. `shown`: the pane's column is there.
+let pane = { entry: null, kind: "none", shown: false };
+// "Perspectives" picked in the bar (§1), for the view it was picked at:
+// another view, opened from anywhere but its pane, ends it.
+let chosenEntry = null;
+let chosenFor = null;
+// What is picked in the pane (§3); never kept.
+let pick = NO_PICK;
+
+const viewText = (view) => JSON.stringify(view ?? null);
+
+function paneOf(order, step) {
+  if (chosenEntry && chosenFor !== viewText(state.view)) chosenEntry = null;
+  const entry = entryOf(state.view, chosenEntry, order);
+  if (pick.entry !== entry) pick = NO_PICK;
+  const p = entry?.startsWith("perspective:") ? perspectiveOf(entry.slice(12)) : null;
+  const kind = paneKind(entry, p);
+  return { entry, kind, shown: step === "full" && kind !== "none" && !isFolded(paneKept(), entry) };
+}
+
+export const paneNow = () => pane;
+export const pickedNow = () => pickedIn(pick, pane.entry);
+
+function pickClick(id, event) {
+  pick = pickOf(pick, pane.entry, id, event.ctrlKey || event.metaKey);
+  update({});
+}
+
+function clearPick() {
+  pick = NO_PICK;
+  update({});
+}
+
+// Whether a project is picked, itself or by a folder above it.
+function pickedProject(id) {
+  const ids = pickedNow();
+  if (ids.includes(id)) return true;
+  const folder = byId(state.projects, id)?.folder;
+  return Boolean(folder) && ids.some((f) => subtree(state.folders, f).has(folder));
+}
+
+// Whether the pick keeps a project in a list of projects (Stuck).
+export const pickKeepsProject = (id) => pane.kind !== "projects" || !pickedNow().length || pickedProject(id);
+
+// Whether the pick keeps a task in the open view's list.
+function passesPick(status) {
+  const ids = pickedNow();
+  if (!ids.length) return true;
+  if (pane.kind === "projects") return !status.inbox && pickedProject(status.task.project);
+  if (pane.kind === "tags") {
+    return ids.some((id) => {
+      const tags = subtree(state.tags, id);
+      return (status.task.tags ?? []).some((t) => tags.has(t.tag));
+    });
+  }
+  return true;
+}
+
+// A click on an entry of the bar: another entry opens; the open one folds
+// its pane away or brings it back (§5). "Perspectives" opens only its pane.
+function barClick(key, view, event) {
+  const same = !searching() && pane.entry === key && (key === PERSPECTIVES || !view || viewText(view) === viewText(state.view) || state.view.kind === "project");
+  if (same && view?.kind === "everything" && state.view.kind === "project") {
+    chooseView(view);
+    return;
+  }
+  if (same && sidebarStep() === "full" && pane.kind !== "none") {
+    keepPane(withFolded(paneKept(), key, !isFolded(paneKept(), key)));
+    update({});
+    return;
+  }
+  if (key === PERSPECTIVES) {
+    chosenEntry = PERSPECTIVES;
+    chosenFor = viewText(state.view);
+    if (searching()) chooseView(state.view);
+    else update({});
+    return;
+  }
+  chosenEntry = null;
+  chooseView(view);
+}
+
+// A perspective opened from the pane "Perspectives" keeps that pane.
+function openFromPane(view) {
+  chooseView(view);
+  if (chosenEntry === PERSPECTIVES) chosenFor = viewText(state.view);
+}
+
 // --- Three steps: full, narrow, hidden (ADR 0055) -----------------------
 
 // The step is kept with the window layouts, per kind of view (ADR 0151 §5).
@@ -73,7 +177,6 @@ export function sidebarStep() {
 }
 
 function setStep(step) {
-  flyout = null;
   menu = null;
   setSide(step);
   update({});
@@ -84,9 +187,6 @@ export function cycleSidebar() {
   const steps = small.matches ? ["full", "hidden"] : STEPS;
   setStep(steps[(steps.indexOf(sidebarStep()) + 1) % steps.length]);
 }
-
-// The folder whose flyout is open beside its tile in the narrow sidebar.
-let flyout = null;
 
 // Projects the server found stuck (ADR 0006): active, no next action.
 export const stuckProjects = () => state.projectStatuses.filter((p) => p.stuck).map((p) => p.project);
@@ -128,7 +228,14 @@ function blockSet(p) {
   return made.set;
 }
 
-export function inView(status, view = shown()) {
+// Without `view`, the open view as the list draws it, the pane's pick
+// included (ADR 0159 §3); with one, what it holds, as the counts read it.
+export function inView(status, view) {
+  if (view === undefined) return viewHolds(status, shown()) && passesPick(status);
+  return viewHolds(status, view);
+}
+
+function viewHolds(status, view) {
   const task = status.task;
   switch (view.kind) {
     // The server says what is in the inbox, orphans among it (ADR 0036 §6).
@@ -186,8 +293,8 @@ function countClass(view) {
 // Inbox have a menu to hide it.
 function item(view, title, glyph = null) {
   const key = viewKey(view.kind);
-  const current = !searching() && state.view.kind === view.kind;
-  const n = count(view);
+  const current = !searching() && pane.entry === key;
+  const n = key === PERSPECTIVES ? 0 : count(view);
   return el(
     "li",
     {
@@ -195,7 +302,7 @@ function item(view, title, glyph = null) {
       ...entryTarget(key, view.kind === "inbox" ? taskTarget(null) : null),
     },
     [
-      viewButton(view, title, n, glyph),
+      viewButton(view, title, n, glyph, (event) => barClick(key, key === PERSPECTIVES ? null : view, event)),
       key === INBOX ? null : menuButton(key, "view", tr("Menü für {title}", { title })),
       menu?.id === key
         ? el("div", { class: "place-menu", role: "menu" }, [menuItem(tr("In der Leiste ausblenden"), () => hideInSidebar(key))])
@@ -267,7 +374,6 @@ function entryTarget(key, tasks = null) {
 }
 
 export function chooseView(view) {
-  flyout = null;
   // A perspective brings its search into the field (ADR 0090 §6).
   const p = view.kind === "perspective" ? perspectiveOf(view.perspective) : null;
   const search = p ? searchOf(p) : { search: "", searchChips: [] };
@@ -275,7 +381,7 @@ export function chooseView(view) {
   update({ view, ...search, selected: null, pane: "list" });
 }
 
-function viewButton(view, title, n, glyph = null) {
+function viewButton(view, title, n, glyph = null, onclick = null) {
   return el(
     "button",
     {
@@ -283,8 +389,8 @@ function viewButton(view, title, n, glyph = null) {
       class: "view",
       "data-view": view.kind,
       // The narrow sidebar shows only the icon: the title on hover.
-      title: glyph && sidebarStep() === "narrow" ? title : null,
-      onclick: () => chooseView(view),
+      title: glyph && (sidebarStep() === "narrow" || !paneKept().titles) ? title : null,
+      onclick: onclick ?? (() => chooseView(view)),
     },
     [
       glyph ? icon(glyph) : null,
@@ -569,7 +675,7 @@ let draggedPerspective = null;
 // drags as its entry.
 function perspectiveRow(p, upper = false) {
   const view = { kind: "perspective", perspective: p.id };
-  const current = state.view.kind === "perspective" && state.view.perspective === p.id;
+  const current = upper ? !searching() && pane.entry === perspectiveKey(p.id) : state.view.kind === "perspective" && state.view.perspective === p.id;
   const n = count(view);
   const rowClass = ["place-row", current ? "current" : null, menu?.id === p.id ? "menu-open" : null].filter(Boolean).join(" ");
   return el(
@@ -615,8 +721,8 @@ function perspectiveRow(p, upper = false) {
           type: "button",
           class: "view",
           "data-view": "perspective",
-          title: sidebarStep() === "narrow" ? p.title : null,
-          onclick: () => chooseView(view),
+          title: upper && (sidebarStep() === "narrow" || !paneKept().titles) ? p.title : null,
+          onclick: (event) => (upper ? barClick(perspectiveKey(p.id), view, event) : openFromPane(view)),
         },
         [
           p.icon ? el("span", { class: "emoji-icon", text: p.icon }) : icon(FUNNEL),
@@ -632,8 +738,8 @@ function perspectiveRow(p, upper = false) {
 
 function drawPerspectives(step) {
   const renaming = (id) => draft?.mode === "rename" && draft.kind === "perspective" && draft.id === id;
-  // Only those neither in the upper list nor hidden (ADR 0142 §1).
-  const below = new Set(lowerPerspectives(arranged, perspectives().map((p) => p.id)));
+  // ADR 0159 §2: every perspective but the hidden ones.
+  const below = new Set(perspectives().map((p) => p.id).filter((id) => !arranged.hidden.includes(perspectiveKey(id))));
   const rows = perspectives()
     .filter((p) => below.has(p.id))
     .map((p) => (renaming(p.id) && step === "full" ? draftRow(0) : perspectiveRow(p)));
@@ -813,9 +919,53 @@ function taskOver(event, row) {
   }
 }
 
+// In the projects pane of every entry but "Projects" a click picks (§3).
+const picking = () => pane.kind === "projects" && pane.entry !== "view:everything";
+
+// The projects of the pane under its status filter (ADR 0159 §2): the open
+// ones the server says the scope shows, and for completed or dropped the
+// closed ones in folders the scope shows.
+function projectsShown() {
+  const status = paneKept().status;
+  const open = state.projectStatuses.map((s) => s.project).filter((p) => status === "all" || projectIn(status, p));
+  if (status === "remaining" || status === "active" || status === "on_hold") return open;
+  const visible = new Set(state.shownFolders);
+  const closed = state.projects.filter(
+    (p) => (p.status === "completed" || p.status === "dropped") && projectIn(status, p) && (!p.folder || visible.has(p.folder)),
+  );
+  return [...open, ...closed];
+}
+
+const STATUS_TITLES = {
+  remaining: () => tr("Verbleibend"),
+  active: () => tr("Aktiv"),
+  on_hold: () => tr("Ruht"),
+  completed: () => tr("Erledigt"),
+  dropped: () => tr("Verworfen"),
+  all: () => tr("Alle"),
+};
+
+function statusFilter() {
+  const now = paneKept().status;
+  return el(
+    "select",
+    {
+      class: "pane-status",
+      "aria-label": tr("Projekte nach Status"),
+      title: tr("Projekte nach Status"),
+      onchange: (event) => {
+        keepPane({ ...paneKept(), status: event.target.value });
+        update({});
+      },
+    },
+    Object.entries(STATUS_TITLES).map(([value, title]) => el("option", { value, text: title(), selected: value === now })),
+  );
+}
+
 function treeHead() {
   return [
     el("h2", { text: tr("Projekte") }),
+    statusFilter(),
     menuButton("top", null, tr("Projekt oder Ordner anlegen")),
     menu?.id === "top" ? placeMenu("top", null) : null,
   ];
@@ -854,6 +1004,7 @@ function folderRow(folder, depth, total, plain = false) {
       class: [
         "place-row",
         "folder",
+        picking() && pickedNow().includes(folder.id) ? "current" : null,
         folder.own_scope ? "scope-only" : null,
         reviewDue(folder.id) ? "review-due" : null,
         menu?.id === folder.id ? "menu-open" : null,
@@ -874,7 +1025,7 @@ function folderRow(folder, depth, total, plain = false) {
         text: folded ? "▸" : "▾",
         onclick: () => toggleFold(folder.id),
       }),
-      el("button", { type: "button", class: "folder-title", onclick: () => toggleFold(folder.id) }, [
+      el("button", { type: "button", class: "folder-title", onclick: (event) => (picking() ? pickClick(folder.id, event) : toggleFold(folder.id)) }, [
         el("span", { class: "label", text: folder.title }),
         folded && total ? el("span", { class: "count", text: String(total) }) : null,
       ]),
@@ -888,7 +1039,9 @@ function projectRow(project, depth, plain = false) {
   const held = project.status === "on_hold";
   const title = held ? `${project.title} · ruht` : project.title;
   const view = { kind: "project", project: project.id };
-  const current = !searching() && state.view.kind === "project" && state.view.project === project.id;
+  const current = picking()
+    ? pickedNow().includes(project.id)
+    : !searching() && state.view.kind === "project" && state.view.project === project.id;
   return el(
     "li",
     {
@@ -907,7 +1060,7 @@ function projectRow(project, depth, plain = false) {
       ...(plain ? taskTarget(project.id) : draggable({ id: project.id, kind: "project" })),
     },
     [
-      viewButton(view, title, count(view)),
+      viewButton(view, title, count(view), null, picking() ? (event) => pickClick(project.id, event) : null),
       plain ? null : menuButton(project.id, "project", tr("Menü für {title}", { title: project.title })),
       !plain && menu?.id === project.id ? placeMenu(project.id, "project") : null,
     ],
@@ -932,6 +1085,9 @@ function drawSidebar() {
   document.body.dataset.sidebar = step;
   // The upper list (ADR 0142 §1): what is hidden stands nowhere.
   arranged = loadArrangement(perspectives().map((p) => p.id));
+  pane = paneOf(arranged.order.filter((key) => !arranged.hidden.includes(key)), step);
+  document.body.dataset.sidePane = pane.shown ? pane.kind : "none";
+  document.body.dataset.barTitles = step === "full" && paneKept().titles ? "on" : "off";
   const renamingPerspective = (id) => step === "full" && draft?.mode === "rename" && draft.kind === "perspective" && draft.id === id;
   replace(
     $("views"),
@@ -944,16 +1100,19 @@ function drawSidebar() {
           if (!p) return null;
           return renamingPerspective(p.id) ? draftRow(0) : perspectiveRow(p, true);
         }
-        const v = VIEWS.find((one) => one.kind === what.view);
+        const v = ENTRIES.find((one) => one.kind === what.view);
         return v ? item({ kind: v.kind, project: null }, v.title, v.icon) : null;
       }),
   );
-  drawPerspectives(step);
-
+  if (pane.shown && pane.kind === "perspectives") drawPerspectives(step);
+  else {
+    replace($("persp-head"));
+    replace($("perspectives"));
+  }
   const rows = [];
   // The open projects and the folders the server says the scope shows
   // (ADR 0035 §5, ADR 0037 §4); an empty folder among them.
-  const shown = state.projectStatuses.map((s) => s.project);
+  const shown = projectsShown();
   const projectsIn = (folder) => shown.filter((p) => (p.folder ?? null) === folder).sort(byPosition);
   const visible = new Set(state.shownFolders);
   const renaming = (id) => draft?.mode === "rename" && draft.id === id;
@@ -978,134 +1137,14 @@ function drawSidebar() {
     }
     if (!plain && drafting("project", folder)) into.push(draftRow(depth));
   };
-  if (step === "narrow") {
-    if (flyout && !visible.has(flyout)) flyout = null;
-    const folders = state.folders.filter((f) => !f.parent && visible.has(f.id)).sort(byPosition);
-    const loose = projectsIn(null);
-    const marks = initials([...folders, ...loose].map((o) => o.title));
+  if (!pane.shown || pane.kind !== "projects") {
     replace($("tree-head"));
-    replace($("tree"), [
-      // An emoji in place of the initials (ADR 0059 §4).
-      ...folders.map((f, i) => folderTile(f, f.icon || marks[i], total(f.id))),
-      ...loose.map((p, i) => projectTile(p, p.icon || marks[folders.length + i])),
-    ]);
-    const inside = [];
-    if (flyout) walk(flyout, 0, new Set([flyout]), inside, true);
-    drawFlyout(inside);
+    replace($("tree"));
     return;
   }
-  flyout = null;
-  drawFlyout([]);
   walk(null, 0, new Set());
   replace($("tree-head"), treeHead());
   replace($("tree"), rows);
-}
-
-// --- The narrow sidebar: tiles and the flyout (ADR 0055 §3) -------------
-
-// Two first letters of each title, one more for all that would share theirs.
-export function initials(titles) {
-  const letters = titles.map((t) => [...t.trim()].filter((c) => /[\p{L}\p{N}]/u.test(c)));
-  const length = letters.map(() => 2);
-  for (let round = 0; round < 4; round += 1) {
-    const marks = letters.map((l, i) => l.slice(0, length[i]).join("").toLowerCase());
-    let grew = false;
-    marks.forEach((mark, i) => {
-      if (marks.some((other, j) => j !== i && other === mark) && length[i] < letters[i].length) {
-        length[i] += 1;
-        grew = true;
-      }
-    });
-    if (!grew) break;
-  }
-  return letters.map((l, i) => {
-    const mark = l.slice(0, length[i]).join("") || "·";
-    return mark[0].toUpperCase() + mark.slice(1);
-  });
-}
-
-function tileBadge(n, view = null) {
-  return n ? el("span", { class: view ? countClass(view) : "count", text: String(n) }) : null;
-}
-
-function projectTile(project, mark) {
-  const view = { kind: "project", project: project.id };
-  const current = !searching() && state.view.kind === "project" && state.view.project === project.id;
-  const held = project.status === "on_hold";
-  return el("li", { class: ["tile-row", current ? "current" : null, held ? "held" : null].filter(Boolean).join(" "), ...taskTarget(project.id) }, [
-    el("button", {
-      type: "button",
-      class: "tile project",
-      title: held ? `${project.title} · ruht` : project.title,
-      "aria-label": project.title,
-      onclick: () => chooseView(view),
-    }, [el("span", { class: project.icon ? "mark emoji" : "mark", text: mark }), tileBadge(count(view), view)]),
-  ]);
-}
-
-function folderTile(folder, mark, n) {
-  const open = flyout === folder.id;
-  const current =
-    !searching() &&
-    state.view.kind === "project" &&
-    subtree(state.folders, folder.id).has(byId(state.projects, state.view.project)?.folder);
-  return el(
-    "li",
-    {
-      class: ["tile-row", current ? "current" : null].filter(Boolean).join(" "),
-      // A task held over the tile opens the flyout, to drop it on a project there.
-      ondragover: () => {
-        if (!draggedTasks() || flyout === folder.id) return;
-        clearTimeout(unfoldTimer);
-        unfoldTimer = setTimeout(() => {
-          if (!draggedTasks()) return;
-          flyout = folder.id;
-          update({});
-        }, 500);
-      },
-      ondragleave: () => clearTimeout(unfoldTimer),
-    },
-    [
-      el("button", {
-        type: "button",
-        class: "tile folder",
-        "data-tile": folder.id,
-        title: folder.title,
-        "aria-label": folder.title,
-        "aria-haspopup": "true",
-        "aria-expanded": open ? "true" : "false",
-        onclick: (event) => {
-          event.stopPropagation();
-          flyout = open ? null : folder.id;
-          update({});
-        },
-      }, [el("span", { class: folder.icon ? "mark emoji" : "mark", text: mark }), tileBadge(n)]),
-    ],
-  );
-}
-
-function drawFlyout(rows) {
-  const box = $("flyout");
-  const folder = flyout ? byId(state.folders, flyout) : null;
-  box.hidden = !folder;
-  if (!folder) {
-    replace(box);
-    return;
-  }
-  replace(box, [el("h2", { text: folder.title }), el("ul", {}, rows.length ? rows : el("li", { class: "empty", text: tr("leer") }))]);
-  // Beside its tile; the tile list scrolls, the flyout must not be cut by it.
-  const tile = document.querySelector(`#tree [data-tile="${flyout}"]`);
-  if (!tile) return;
-  const at = tile.getBoundingClientRect();
-  const side = $("sidebar").getBoundingClientRect();
-  box.style.left = `${side.right + 6}px`;
-  box.style.top = `${Math.max(8, Math.min(at.top, window.innerHeight - box.offsetHeight - 8))}px`;
-}
-
-function closeFlyout() {
-  if (!flyout) return;
-  flyout = null;
-  update({});
 }
 
 // Once at the start: the menu closes on Esc and on a click beside it, and
@@ -1124,18 +1163,16 @@ export function wireSidebar() {
   document.addEventListener("dragend", forget, true);
   document.addEventListener("click", (event) => {
     if (menu && !event.target.closest(".place-menu, .more")) closeMenu();
-    if (flyout && !event.target.closest("#flyout .fold, #flyout .folder-title, .tile.folder")) closeFlyout();
   });
   document.addEventListener("keydown", (event) => {
     if (menu && event.key === "Escape") {
       event.stopPropagation();
       closeMenu();
-    } else if (flyout && event.key === "Escape") {
+    } else if (pickedNow().length && event.key === "Escape" && !event.target.closest?.("input, textarea, select, [contenteditable]")) {
       event.stopPropagation();
-      closeFlyout();
+      clearPick();
     }
   }, true);
-  $("sidebar").querySelector(".side-scroll").addEventListener("scroll", closeFlyout);
   $("sidebar-toggle").addEventListener("click", cycleSidebar);
   $("sidebar-show").addEventListener("click", () => setStep("full"));
   small.addEventListener("change", () => update({}));

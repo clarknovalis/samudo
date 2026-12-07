@@ -104,6 +104,11 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         JS,
     ),
     (
+        "lib/panes.js",
+        include_str!("../../../web/lib/panes.js"),
+        JS,
+    ),
+    (
         "lib/palette.js",
         include_str!("../../../web/lib/palette.js"),
         JS,
