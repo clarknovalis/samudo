@@ -37,6 +37,7 @@ import { gradient, lines as sunLines, phases, sunDays, timeline } from "./sun.js
 import { blockDialog, boxOccurrences, deleteBlock, editBlock, fitsRule, isTemplate, moveOccurrence, newBlock, skipOccurrence } from "./timeboxes.js";
 import { addDays, shortDay, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
+import { calendarShown } from "./panes.js";
 
 // Pixels per hour; the CSS reads the same number through --hour.
 const HOUR = 44;
@@ -1267,7 +1268,8 @@ export function drawCalendar(node, ctx) {
 function calendarView() {
   const days = shownDays();
   const { data, error } = occurrences(days[0], days[days.length - 1]);
-  const list = data ?? [];
+  // A calendar switched off in the pane is not drawn (ADR 0159 §2).
+  const list = (data ?? []).filter((a) => calendarShown(a.calendar));
   // The calendar shows times, not now: what a closed timebox hides is
   // here too (ADR 0157 §4).
   const statuses = [...state.statuses, ...state.hidden];

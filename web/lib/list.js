@@ -29,7 +29,18 @@ import { asksForClosed, asksForWaiting, chipText, matcher, minutes, namesTask, r
 import { rowDrop } from "./reorder.js";
 import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectiveOf, perspectives, searchOf } from "./perspectives.js";
 import { appointmentsOn, dayOrder, placedBy, runs } from "./forecast.js";
-import { forecastDay, inView, reviewItems, startPerspectiveDraft, pickKeepsProject, stuckProjects, VIEWS } from "./sidebar.js";
+import {
+  VIEWS,
+  forecastDay,
+  forecastKey,
+  inView,
+  paneNow,
+  pickKeepsProject,
+  pickedOf,
+  reviewItems,
+  startPerspectiveDraft,
+  stuckProjects,
+} from "./sidebar.js";
 import { folderProjects } from "./review.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
@@ -1171,7 +1182,12 @@ function drawList() {
   }
   if (shown().kind === "review") {
     place = "none";
-    const due = reviewItems().map(reviewSection).filter(Boolean);
+    // The pane's pick narrows it (ADR 0159 §3).
+    const picked = pickedOf("review");
+    const due = reviewItems()
+      .filter((r) => !picked.length || picked.includes(r.id))
+      .map(reviewSection)
+      .filter(Boolean);
     replace($("list"), due.length ? due : el("p", { class: "empty", text: tr("Kein Review fällig.") }));
     return;
   }
@@ -1185,7 +1201,12 @@ function drawList() {
   }
   if (shown().kind === "forecast") {
     place = "full";
-    replace($("list"), [forecastStrip(), ...state.forecast.map(forecastSection)]);
+    // With the days in the pane the strip is not drawn twice, and their
+    // pick narrows the sections (ADR 0159 §2, §3).
+    const picked = pickedOf("days");
+    const days = paneNow().shown && paneNow().kind === "days";
+    const sections = state.forecast.filter((s) => !picked.length || picked.includes(forecastKey(s)));
+    replace($("list"), [days ? null : forecastStrip(), ...sections.map(forecastSection)]);
     return;
   }
   if (shown().kind === "search" && wantsAppointments(state.searchChips)) {

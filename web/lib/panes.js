@@ -139,6 +139,10 @@ function load() {
 
 export const paneKept = () => load();
 
+// Whether a calendar's appointments are drawn: not when switched off in
+// the calendar pane (§2).
+export const calendarShown = (id) => !load().calendarsOff.includes(id);
+
 export function keepPane(next) {
   kept = next;
   try {

@@ -32,9 +32,11 @@ import { matcher } from "./query.js";
 import { byId, chooseFocus, isOpen, onlyIn, searching, shown, state, toggleFold, update } from "./state.js";
 import { focusPath } from "./jump.js";
 import { filterKeeps } from "./list.js";
-import { addDays, dayOf, today } from "./words.js";
+import { addDays, dayOf, shortDay, today } from "./words.js";
 import { canHandOver, handOver } from "./handover.js";
-import { tr } from "./i18n.js";
+import { locale, tr } from "./i18n.js";
+import { tinted } from "./appointment.js";
+import { calendarChoice, setCalendarChoice } from "./calendar.js";
 import { SIDES, layout, setSide } from "./windows.js";
 import {
   NO_PICK,
@@ -98,7 +100,11 @@ function paneOf(order, step) {
 }
 
 export const paneNow = () => pane;
-export const pickedNow = () => pickedIn(pick, pane.entry);
+// A folded pane picks nothing: what it picked is not on screen.
+export const pickedNow = () => (pane.shown ? pickedIn(pick, pane.entry) : []);
+
+// What the pane of `kind` picked, for the list of Forecast and Review.
+export const pickedOf = (kind) => (pane.kind === kind ? pickedNow() : []);
 
 function pickClick(id, event) {
   pick = pickOf(pick, pane.entry, id, event.ctrlKey || event.metaKey);
@@ -1082,7 +1088,11 @@ function projectRow(project, depth, plain = false) {
 
 function drawPaneBody() {
   const body = $("pane-body");
-  if (pane.shown && pane.kind === "tags") replace(body, tagPane());
+  if (!pane.shown) replace(body);
+  else if (pane.kind === "tags") replace(body, tagPane());
+  else if (pane.kind === "days") replace(body, daysPane());
+  else if (pane.kind === "calendar") replace(body, calendarPane());
+  else if (pane.kind === "review") replace(body, reviewPane());
   else replace(body);
 }
 
@@ -1160,6 +1170,137 @@ function tagPane() {
     el("div", { class: "tree-head" }, el("h2", { text: tr("Tags") })),
     el("ul", { class: "pane-list" }, rows.length ? rows : el("li", { class: "empty", text: tr("Keine Tags mit Treffern") })),
   ];
+}
+
+// The key of a section of Forecast: its day, or overdue, flagged, later.
+export const forecastKey = (section) => (section.section === "day" ? section.date : section.section);
+
+// The days of Forecast as tiles under each other: overdue, today and the
+// next days, later; a task dropped on a day is planned for it.
+function daysPane() {
+  const now = today();
+  const days = state.accountSettings?.forecast_days ?? 7;
+  const of = (key) => state.forecast.find((s) => forecastKey(s) === key);
+  const row = (key, label, drop = null) => {
+    const section = of(key);
+    const dated = Boolean(section?.appointments?.length);
+    return pickRow(key, label, section?.rows.length ?? 0, {
+      drop,
+      extra: el("span", { class: dated ? "dated" : "dated none", "aria-hidden": "true" }),
+    });
+  };
+  const rows = [];
+  if (of("overdue")) rows.push(row("overdue", tr("Überfällig")));
+  for (let i = 0; i <= days; i += 1) {
+    const key = addDays(now, i);
+    rows.push(row(key, i === 0 ? tr("Heute") : shortDay({ date: key }), () => dropPlanned(key)));
+  }
+  if (of("later")) rows.push(row("later", tr("Später")));
+  return [el("div", { class: "tree-head" }, el("h2", { text: tr("Tage") })), el("ul", { class: "pane-list days" }, rows)];
+}
+
+// The month the calendar pane shows, its first day; null follows the
+// calendar's day.
+let paneMonth = null;
+
+const firstOf = (day) => `${day.slice(0, 8)}01`;
+function monthStep(first, n) {
+  const d = new Date(`${first}T12:00:00`);
+  d.setMonth(d.getMonth() + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+// A small month to jump to a day, and the calendars with a switch each
+// (ADR 0159 §2). A task dropped on a day is planned for it.
+function calendarPane() {
+  const shownDay = calendarChoice().day ?? today();
+  const first = paneMonth ?? firstOf(shownDay);
+  const weekday = (day) => (new Date(`${day}T12:00:00`).getDay() + 6) % 7;
+  const start = addDays(first, -weekday(first));
+  const names = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale(), { weekday: "narrow" }).format(new Date(`${addDays(start, i)}T12:00:00`)),
+  );
+  const cells = [];
+  for (let i = 0; i < 42; i += 1) {
+    const day = addDays(start, i);
+    if (i >= 35 && day.slice(0, 7) !== first.slice(0, 7)) break;
+    cells.push(
+      el("button", {
+        type: "button",
+        class: [
+          "mini-day",
+          day.slice(0, 7) === first.slice(0, 7) ? null : "other",
+          day === today() ? "today" : null,
+          day === shownDay ? "current" : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        text: String(Number(day.slice(8))),
+        "aria-label": shortDay({ date: day }),
+        onclick: () => {
+          paneMonth = null;
+          setCalendarChoice({ day: day === today() ? today() : day });
+        },
+        ...taskTarget(null, () => dropPlanned(day)),
+      }),
+    );
+  }
+  const step = (n) => () => {
+    paneMonth = monthStep(first, n);
+    update({});
+  };
+  const title = new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(new Date(`${first.slice(0, 8)}15T12:00:00`));
+  const off = new Set(paneKept().calendarsOff);
+  const calendars = [...state.calendars].sort(byPosition).map((c) =>
+    el("li", { class: "place-row calendar-row" }, [
+      el("label", { class: "check" }, [
+        el("input", {
+          type: "checkbox",
+          checked: !off.has(c.id),
+          onchange: (event) => {
+            const now = paneKept().calendarsOff.filter((id) => id !== c.id);
+            keepPane({ ...paneKept(), calendarsOff: event.target.checked ? now : [...now, c.id] });
+            update({});
+          },
+        }),
+        tinted(el("span", { class: "swatch cal-swatch", "aria-hidden": "true" }), c.id),
+        el("span", { class: "label", text: c.title }),
+      ]),
+    ]),
+  );
+  return [
+    el("div", { class: "mini-month" }, [
+      el("div", { class: "mini-head" }, [
+        el("button", { type: "button", class: "mini-step", "aria-label": tr("Voriger Monat"), text: "‹", onclick: step(-1) }),
+        el("span", { class: "mini-title", text: title }),
+        el("button", { type: "button", class: "mini-step", "aria-label": tr("Nächster Monat"), text: "›", onclick: step(1) }),
+      ]),
+      el("div", { class: "mini-grid" }, [...names.map((n) => el("span", { class: "mini-name", text: n })), ...cells]),
+    ]),
+    el("div", { class: "tree-head" }, el("h2", { text: tr("Kalender") })),
+    el("ul", { class: "pane-list" }, calendars.length ? calendars : el("li", { class: "empty", text: tr("Kein Kalender") })),
+  ];
+}
+
+// What is due for review, under a heading per kind; a click narrows the
+// list to the picked ones.
+function reviewPane() {
+  const lists = { project: state.projects, folder: state.folders, tag: state.tags };
+  const heads = { project: tr("Projekte"), folder: tr("Ordner"), tag: tr("Tags") };
+  const parts = [];
+  for (const kind of ["project", "folder", "tag"]) {
+    const rows = reviewItems()
+      .filter((r) => r.kind === kind)
+      .map((r) => {
+        const object = byId(lists[kind], r.id);
+        if (!object) return null;
+        const label = kind === "tag" ? `@${object.title}` : [object.icon, object.title].filter(Boolean).join(" ");
+        return pickRow(r.id, label, 0);
+      })
+      .filter(Boolean);
+    if (rows.length) parts.push(el("div", { class: "tree-head" }, el("h2", { text: heads[kind] })), el("ul", { class: "pane-list" }, rows));
+  }
+  return parts.length ? parts : el("p", { class: "empty", text: tr("Kein Review fällig.") });
 }
 
 // Building the rows moves the draft field into a new row, which takes its
