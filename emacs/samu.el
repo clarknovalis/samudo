@@ -1093,12 +1093,9 @@ A task that stands at a time of its day says the time before its why."
   (samu--open-view (concat "/" words) (concat "Search: " words)
                    (lambda () (samu--by-project (samu--list "--search" words)))))
 
-(defun samu--project-rows (&optional folder review)
-  "The projects as rows, only those in FOLDER when given.
-With REVIEW, only those due for review, through the scope (ADR 0088 §8)."
-  (cl-loop for p in (samu--call (if review
-                                    (append '("projects" "--review") (samu--scope-args))
-                                  '("projects" "--no-scope" "--no-focus")))
+(defun samu--project-rows (&optional folder)
+  "The projects as rows, only those in FOLDER when given."
+  (cl-loop for p in (samu--call '("projects" "--no-scope" "--no-focus"))
            for project = (samu--get p 'project 'project)
            when (or (null folder) (equal (samu--get project 'folder) folder))
            collect `((id . ,(samu--get p 'id))
@@ -1126,23 +1123,41 @@ With FOLDER, an id, only the projects in that folder."
   (samu--open-view (if folder (concat "folder " folder) "projects") "Projects"
                    (lambda () (list (cons nil (samu--project-rows folder))))))
 
+(defun samu--review-rows ()
+  "What is due for review, folders, tags and projects, oldest first,
+through the scope (ADR 0088 §8, ADR 0156 §8)."
+  (cl-loop for r in (samu--call (append '("reviews") (samu--scope-args)))
+           for kind = (samu--get r 'kind)
+           collect `((id . ,(samu--get r 'id))
+                     (kind . ,kind)
+                     (title . ,(if (equal kind "tag")
+                                   (concat "@" (samu--get r 'title))
+                                 (samu--get r 'title)))
+                     (available . t)
+                     (state . ,(unless (equal kind "project") kind))
+                     (flag . "")
+                     (why . ,(concat "review due since " (samu--text (samu--get r 'review)))))))
+
 ;;;###autoload
 (defun samu-review ()
-  "The projects due for review, oldest first; `R' marks one reviewed."
+  "The folders, tags and projects due for review, oldest first; RET opens
+one, `R' marks it reviewed."
   (interactive)
   (samu--open-view "review" "Review"
-                   (lambda () (list (cons nil (samu--project-rows nil t))))))
+                   (lambda () (list (cons nil (samu--review-rows))))))
 
 (defun samu-mark-reviewed ()
-  "Mark the project here reviewed: the project row, or the task's project.
-In a project's own buffer, that project (ADR 0088 §3, §8)."
+  "Mark what is here reviewed: a folder, tag or project row, or the
+task's project.  In a project's own buffer, that project (ADR 0088 §3,
+§8, ADR 0156 §8)."
   (interactive)
   (let* ((row (samu--row-at-point))
-         (id (cond ((equal (samu--get row 'kind) "project") (samu--get row 'id))
+         (id (cond ((member (samu--get row 'kind) '("project" "folder" "tag"))
+                    (samu--get row 'id))
                    (row (samu--get row 'status 'task 'project))
                    (samu--task-object (and (null samu--task-row) samu--task-id)))))
     (unless (and id (not (string-empty-p (samu--text id))))
-      (user-error "No project here"))
+      (user-error "Nothing to review here"))
     (samu--call-text (list "review" id))
     (samu--after-action "Marked reviewed")))
 
@@ -2630,6 +2645,8 @@ the logbook names."
   (let ((row (get-text-property (point) 'samu-row)))
     (cond ((null row) (user-error "No task here"))
           ((equal (samu--get row 'kind) "project") (samu-project (samu--get row 'id)))
+          ((member (samu--get row 'kind) '("folder" "tag"))
+           (samu--show-object (samu--get row 'id) (samu--get row 'kind)))
           ((null (samu--get row 'id)) (user-error "An appointment, not a task"))
           (t (samu-show (samu--get row 'id))))))
 

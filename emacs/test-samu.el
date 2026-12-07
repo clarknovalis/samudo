@@ -1241,24 +1241,31 @@ STATUS is a plist: :day, :amount, :target, :met, :streak, :longest."
 (provide 'test-samu)
 ;;; test-samu.el ends here
 
-;; ADR 0088 §8: the view Review lists what is due, through the scope, and
-;; `R' on a project row marks it reviewed; on a task row its project.
+;; ADR 0088 §8, ADR 0156 §8: the view Review lists what is due, folders
+;; and tags too, through the scope, and `R' on a row marks it reviewed;
+;; on a task row its project.
 (ert-deftest samu-test-review ()
   (samu-test--with-cli
-      '((("projects" "--review") 0
-         "[{\"id\":\"p1\",\"title\":\"Keller\",\"available\":true,\"status\":\"active\",\"stuck\":\"\",\"review\":\"2026-11-01\",\"review_due\":\"due\",\"reasons\":\"\",\"project\":{\"project\":{\"id\":\"p1\"}}}]" "")
+      '((("reviews") 0
+         "[{\"short\":\"6b6d78\",\"kind\":\"tag\",\"id\":\"t9\",\"review\":\"2026-10-15\",\"title\":\"Warten\"},{\"short\":\"6b6a78\",\"kind\":\"folder\",\"id\":\"f1\",\"review\":\"2026-10-20\",\"title\":\"Gesundheit\"},{\"short\":\"6b6b78\",\"kind\":\"project\",\"id\":\"p1\",\"review\":\"2026-11-01\",\"title\":\"Keller\"}]" "")
         (("review") 0 "" ""))
     (cl-letf (((symbol-function 'samu--refresh-all) #'ignore)
               ((symbol-function 'samu--live-ensure) #'ignore))
       (with-current-buffer (samu-review)
-        (should (equal (car (samu-test--called '("projects")))
-                       '("projects" "--review" "--format" "json")))
+        (should (equal (car (samu-test--called '("reviews")))
+                       '("reviews" "--format" "json")))
         (goto-char (point-min))
         (should (search-forward "review due since 2026-11-01" nil t))
         (goto-char (point-min))
+        (should (search-forward "@Warten" nil t))
+        (goto-char (point-min))
+        (search-forward "Gesundheit")
+        (samu-mark-reviewed)
+        (should (equal (car (last (samu-test--called '("review")))) '("review" "f1")))
+        (goto-char (point-min))
         (search-forward "Keller")
         (samu-mark-reviewed)
-        (should (equal (car (samu-test--called '("review"))) '("review" "p1")))
+        (should (equal (car (last (samu-test--called '("review")))) '("review" "p1")))
         (kill-buffer)))
     (with-temp-buffer
       (insert (propertize "Regal" 'samu-row (samu-test--row "t1" "Regal" :project "p2")))
