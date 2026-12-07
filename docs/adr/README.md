@@ -82,3 +82,5 @@ its citations in the code have no target.
 | [0152](0152-calendar-task-strip.md) | accepted | A strip of tasks beside the calendar: a switch shows the matrix's strip left of the grid, its source a plain perspective, Inbox or Today; dropping writes `planned`, blocks move and stretch |
 | [0153](0153-handing-over-as-a-note.md) | accepted | Handing over as a note: a task or project goes, with note, comments and attachments, in one multipart request to a note service the account names; the contract is samudo's own, so any service can take it |
 | [0154](0154-watches.md) | accepted | Watches: the Android app answers a small contract of lists and actions to other apps on the phone, each kind of watch is an adapter app of its own; no vendor library in samudo |
+| [0155](0155-focus.md) | draft | Focus: narrow every view to one folder, project or tag inside the chosen scope, kept per device, shown under the logo |
+| [0156](0156-reviewing-folders-and-tags.md) | draft | Reviewing folders and tags: an interval per folder and tag, none by default; a folder reviewed with its projects, a tag with its open tasks |
