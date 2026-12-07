@@ -24,6 +24,7 @@ Options (`M-x customize-group RET samu`):
 | `samu-profile` | as `--profile`; `nil` = the command line's default profile |
 | `samu-server`, `samu-account` | as `--server` / `--account`; `nil` = as the command line |
 | `samu-scope` | `nil` = as the command line, `none` = no scope, else a title; `S` sets it for this Emacs session |
+| `samu-focus` | `nil` = as the command line, `none` = no focus, else the id of a folder, project or tag; `C-x n n` and `C-x n w` set it |
 | `samu-link-target` | `emacs` (default) or `browser`; `C-u` when following takes the other |
 | `samu-web-url` | the web UI, for the browser and for export |
 | `samu-capture-link` | capture from a file notes the place |
@@ -79,6 +80,7 @@ together.
 | `w` | copy the `samu:` link |
 | `M` `u` `U` `B` | mark, unmark, unmark all, action on the marked |
 | `S` | scope |
+| `C-x n n`, `C-x n w` | narrow to a folder, project or tag (focus); widen |
 | `R` | mark the project reviewed |
 | `h` | a [habit](#habits), followed by a key |
 | `g` `q` `?` | reload, quit, help |

@@ -399,6 +399,10 @@ samu scope add --only Arbeit Arbeit    # nur, was der Ordner Arbeit abdeckt; --e
 samu scope use Arbeit                  # auf diesem Gerät
 samu scope use auto                    # den Zeitplänen der Scopes folgen
 samu scope use --none
+samu focus Garten                      # jede Ansicht hier auf Ordner, Projekt oder Tag eingeengt
+samu focus                             # zeigt den Fokus
+samu list --no-focus                   # einmal daran vorbei; --focus tag:telefon für einen anderen
+samu focus --widen
 samu scope schedule Arbeit "mo-fr 08:00-17:00"
 samu set <id> own_scope Arbeit         # ein Ordner, Projekt oder Tag nur in Arbeit
 samu unset <id> own_scope              # wieder überall

@@ -398,6 +398,10 @@ samu scope add --only Work Work      # only what the folder Work covers; --excep
 samu scope use Work                    # on this device
 samu scope use auto                    # follow the scopes' schedules
 samu scope use --none
+samu focus Garden                      # every view here narrowed to a folder, project or tag
+samu focus                             # prints the focus
+samu list --no-focus                   # around it once; --focus tag:phone for another
+samu focus --widen
 samu scope schedule Work "mo-fr 08:00-17:00"
 samu set <id> own_scope Work           # a folder, project or tag only in Work
 samu unset <id> own_scope              # everywhere again

@@ -39,6 +39,11 @@ gegen eine Sitzung.
 
 ## Lesen
 
+Jede Route unten, die `scope=<id>` nimmt, nimmt auch `focus=<id>`: einen
+Ordner, ein Projekt oder einen Tag, der innerhalb des Scopes weiter
+einengt (ADR 0155); `/appointments` nicht. Ein Fokus, der kein Ordner,
+Projekt oder Tag des Kontos ist, gibt 404.
+
 | Route | |
 |---|---|
 | `GET /available` | offene Aufgaben mit Verfügbarkeit, jedem Grund, Zustand und nächstem Zustand; Filter: nur verfügbar, heute, Projekt, alle, Scope, Perspektive; `elsewhere=true` nimmt dazu, was nur ein anderer eigener Scope zeigt, mit diesem Scope als `elsewhere` markiert, nur für einen Hinweis |

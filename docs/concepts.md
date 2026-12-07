@@ -263,6 +263,15 @@ what those cover, or **everything except** it. On top it can have:
 The chosen scope belongs to the **device**, not the account: the laptop can
 be in "Work" while the phone shows everything.
 
+### Focus
+
+A **focus** narrows every view to one folder, project or tag, inside the
+chosen scope, until you widen again, like Focus in OmniFocus or narrowing
+in Emacs. It has no name and no settings and is not stored on the server:
+it belongs to the device, like the choice of scope. The inbox is outside
+every focus. What is due outside the scope is still counted in the header;
+what is due outside only the focus is not, since you chose it on purpose.
+
 ## Capture
 
 Most tasks are made with **quick capture**: one line with marks for

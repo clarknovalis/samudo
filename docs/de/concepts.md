@@ -289,6 +289,16 @@ zeigen, was diese abdecken, oder **alles außer** dem. Dazu kann er haben:
 Der gewählte Scope gehört zum **Gerät**, nicht zum Konto: Der Laptop kann
 in „Work“ sein, während das Handy alles zeigt.
 
+### Fokus
+
+Ein **Fokus** engt alle Ansichten auf einen Ordner, ein Projekt oder einen
+Tag ein, innerhalb des gewählten Scopes, bis man ihn wieder aufhebt – wie
+Focus in OmniFocus oder Narrowing in Emacs. Er hat keinen Namen und keine
+Einstellungen und liegt nicht auf dem Server: Er gehört zum Gerät, wie die
+Wahl des Scopes. Die Inbox liegt außerhalb jedes Fokus. Was außerhalb des
+Scopes fällig ist, zählt weiter im Kopf; was nur außerhalb des Fokus
+fällig ist, nicht, denn den hat man mit Absicht gewählt.
+
 ## Erfassen
 
 Die meisten Aufgaben entstehen per **Schnellerfassung**: eine Zeile mit

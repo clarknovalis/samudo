@@ -39,6 +39,12 @@ and the task replaces the list ("‹ List" goes back).
 - **Scope** picker: the [scope](concepts.md#scopes) of this browser. A
   scope with a colour tints the line between sidebar and list while it is
   chosen.
+- **Focus**: while a [focus](concepts.md#focus) is set, a blue section
+  "Focus: …" stands under the logo; its name opens the folder, project or
+  tag, ✕ widens. The narrow sidebar shows only 🎯, which widens. `F`
+  chooses a focus among all folders, projects and tags, "Focus" in the
+  menu of a folder or project in the sidebar sets it there, `W` widens.
+  The folders above the focus stay in the sidebar, greyed, as its path.
 
 ### Sidebar
 
@@ -478,6 +484,7 @@ server stay English.
 | `]` | task across the full width |
 | `i` | inspector: open, closed |
 | `w` | window: choose which of sidebar and inspector show |
+| `F`, `W` | focus on a folder, project or tag; widen again |
 | `o` | jump: fuzzy search over the views, perspectives, projects, folders and tags the scope shows (projects and folders with their path); Enter opens |
 | `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | go to inbox, forecast, flagged, projects, review, report, calendar, settings |
 | Escape | back |

@@ -25,6 +25,7 @@ Optionen (`M-x customize-group RET samu`):
 | `samu-profile` | wie `--profile`; `nil` = das Standardprofil der Kommandozeile |
 | `samu-server`, `samu-account` | wie `--server` / `--account`; `nil` = wie die Kommandozeile |
 | `samu-scope` | `nil` = wie die Kommandozeile, `none` = kein Scope, sonst ein Titel; `S` setzt ihn für diese Emacs-Sitzung |
+| `samu-focus` | `nil` = wie die Kommandozeile, `none` = kein Fokus, sonst die ID eines Ordners, Projekts oder Tags; `C-x n n` und `C-x n w` setzen ihn |
 | `samu-link-target` | `emacs` (Vorgabe) oder `browser`; `C-u` beim Folgen nimmt das andere |
 | `samu-web-url` | die Web-Oberfläche, für den Browser und den Export |
 | `samu-capture-link` | Erfassen aus einer Datei vermerkt die Stelle |
@@ -80,6 +81,7 @@ die von Emacs. Mit `M` markierte Aufgaben nehmen
 | `w` | den `samu:`-Link kopieren |
 | `M` `u` `U` `B` | markieren, Markierung weg, alle weg, Aktion auf die markierten |
 | `S` | Scope |
+| `C-x n n`, `C-x n w` | auf Ordner, Projekt oder Tag einengen (Fokus); aufheben |
 | `R` | Projekt als geprüft markieren |
 | `h` | eine [Gewohnheit](#gewohnheiten), gefolgt von einer Taste |
 | `g` `q` `?` | neu laden, beenden, Hilfe |

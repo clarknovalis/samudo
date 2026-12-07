@@ -39,6 +39,11 @@ for ten minutes; `POST /pair` trades it for a session on the new device.
 
 ## Reading
 
+Every route below that takes `scope=<id>` also takes `focus=<id>`, a
+folder, project or tag that narrows inside the scope (ADR 0155);
+`/appointments` does not. A focus that is no folder, project or tag of
+the account is 404.
+
 | Route | |
 |---|---|
 | `GET /available` | open tasks with availability, every reason, state and next state; filters: available only, today, project, all, scope, perspective; `elsewhere=true` adds what another own scope alone shows, marked `elsewhere` with that scope, for a hint only |

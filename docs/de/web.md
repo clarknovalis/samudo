@@ -41,6 +41,13 @@ die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
 - **Scope**-Auswahl: der [Scope](concepts.md#scopes) dieses Browsers. Ein
   Scope mit Farbe tönt die Linie zwischen Seitenleiste und Liste, solange
   er gewählt ist.
+- **Fokus**: Solange ein [Fokus](concepts.md#fokus) gesetzt ist, steht
+  unter dem Logo ein blauer Abschnitt „Fokus: …“; sein Name öffnet Ordner,
+  Projekt oder Tag, ✕ hebt ihn auf. Die schmale Seitenleiste zeigt nur 🎯,
+  das ihn aufhebt. `F` wählt einen Fokus unter allen Ordnern, Projekten und
+  Tags, „Fokussieren“ im Menü eines Ordners oder Projekts der Seitenleiste
+  setzt ihn dort, `W` hebt ihn auf. Die Ordner über dem Fokus bleiben grau
+  in der Seitenleiste stehen, als sein Pfad.
 
 ### Seitenleiste
 
@@ -508,6 +515,7 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | `]` | Aufgabe über die ganze Breite |
 | `i` | Inspektor: auf, zu |
 | `w` | Fenster: wählen, was von Leiste und Inspektor zu sehen ist |
+| `F`, `W` | auf Ordner, Projekt oder Tag fokussieren; Fokus aufheben |
 | `o` | springen: unscharfe Suche über Ansichten, Perspektiven und die Projekte, Ordner und Tags, die der Scope zeigt (Projekte und Ordner mit Pfad); Enter öffnet |
 | `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | zu Inbox, Forecast, Markiert, Projekte, Review, Bericht, Kalender, Einstellungen |
 | Escape | zurück |
