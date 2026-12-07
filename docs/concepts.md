@@ -172,7 +172,7 @@ unique among the states of its workflow.
 | **Calendar** | day, week, month or list with appointments and planned tasks |
 | **Flagged** | flagged tasks |
 | **Stuck** | active projects with no available task (single-action lists never count) |
-| **Review** | projects whose review is due, oldest first |
+| **Review** | folders, tags and projects whose review is due, oldest first |
 | **Report** | what was done and worked on, and time clocked, over days |
 | **Perspectives** | your saved searches, see below |
 
@@ -204,9 +204,12 @@ grouped by quadrant, in the web, the [app](android.md) and the
 
 ### Review
 
-Each project can have a review interval. The review view lists projects
-whose next review has come; marking one reviewed sets the next
-review from today.
+Each project can have a review interval, and so can a folder or a tag;
+a new one has none. The review view lists what is due, oldest
+first: a project with its open tasks, a folder with its
+active and held projects and their next actions, a tag with its open
+tasks. Marking one reviewed sets the next review from today. A dropped
+folder or tag, like a completed or dropped project, is not reviewed.
 
 ### Perspectives
 

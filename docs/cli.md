@@ -141,6 +141,7 @@ samu list --quadrants          # each task with its quadrant in the matrix
 samu projects                  # projects with their availability
 samu projects --stuck          # active, with no available task
 samu projects --review         # review due
+samu reviews                   # folders, tags and projects due for review
 samu forecast                  # overdue, today, flagged, next days, later
 samu show 4f2a91c3             # one object, all fields
 samu show 4f2a91c3 --full      # a task or project with all its view shows:
@@ -283,7 +284,8 @@ samu tag add Status/Waiting --key w    # --ask-note asks for a note on entry
 samu tag set Status/Waiting --status on-hold --ask-note true
 samu tag set Development --exclusive true --default-workflow true
 samu tag list
-samu review Bathroom                   # mark reviewed
+samu review Bathroom                   # mark reviewed: a project, folder or tag
+samu set 2b850a11 review_interval P1M  # a folder or tag, by id, comes up monthly
 ```
 
 `rename`, `move` and `delete` work on folders, projects and tags as

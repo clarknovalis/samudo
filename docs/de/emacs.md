@@ -48,7 +48,7 @@ für diese Emacs-Sitzung.
 | `samu-tag` | ein Tag mit allem darunter |
 | `samu-search` | Wörter in Titel, Notiz, ID |
 | `samu-projects` | alle Projekte; `RET` öffnet eins |
-| `samu-review` | Projekte mit fälligem Review, die ältesten zuerst |
+| `samu-review` | Ordner, Tags und Projekte mit fälligem Review, die ältesten zuerst |
 | `samu-show` | eine Aufgabe in einem eigenen Puffer |
 | `samu-habit-show` | eine Gewohnheit: Serie, Quote, die letzten 12 Wochen, die Einträge |
 | `samu-clock-report` | die erfasste Zeit |
@@ -82,7 +82,7 @@ die von Emacs. Mit `M` markierte Aufgaben nehmen
 | `M` `u` `U` `B` | markieren, Markierung weg, alle weg, Aktion auf die markierten |
 | `S` | Scope |
 | `C-x n n`, `C-x n w` | auf Ordner, Projekt oder Tag einengen (Fokus); aufheben |
-| `R` | Projekt als geprüft markieren |
+| `R` | Projekt, Ordner oder Tag als geprüft markieren |
 | `h` | eine [Gewohnheit](#gewohnheiten), gefolgt von einer Taste |
 | `g` `q` `?` | neu laden, beenden, Hilfe |
 

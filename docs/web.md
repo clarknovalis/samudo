@@ -329,7 +329,7 @@ it), and whether live updates (`/events`) are connected.
 | Forecast | overdue, today, flagged, the next days and later, with appointments, a task with a time standing among them; settings decide how many days and what shows |
 | Calendar | see [below](#calendar) |
 | Stuck | active projects without an available task |
-| Review | projects due for review; `R` marks the project reviewed |
+| Review | folders, tags and projects due for review; `R` marks the group of the selected row reviewed |
 | Report | three tabs, "Completed", "Worked on" and "Time", over a span (today, yesterday, this or last week, this month, 30 days, free), grouped by task, project, folder, tag or day, with a filter in the search language |
 
 ### Calendar
@@ -472,7 +472,7 @@ server stay English.
 | `C` + key | capture with a template |
 | `r` | voice note |
 | `/` | search |
-| `R` | mark the project reviewed |
+| `R` | mark the project reviewed; in Review, the folder, tag or project of the selected row |
 | Delete | delete … |
 | Shift+F10, right click | the task's menu |
 | Alt+← Alt+→ | on the board: move the card a column |

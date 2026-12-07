@@ -47,7 +47,7 @@ for this Emacs session.
 | `samu-tag` | one tag with everything below it |
 | `samu-search` | words in title, note, id |
 | `samu-projects` | all projects; `RET` opens one |
-| `samu-review` | projects due for review, oldest first |
+| `samu-review` | folders, tags and projects due for review, oldest first |
 | `samu-show` | one task in its own buffer |
 | `samu-habit-show` | one habit: streak, rate, the last 12 weeks, the entries |
 | `samu-clock-report` | the time clocked |
@@ -81,7 +81,7 @@ together.
 | `M` `u` `U` `B` | mark, unmark, unmark all, action on the marked |
 | `S` | scope |
 | `C-x n n`, `C-x n w` | narrow to a folder, project or tag (focus); widen |
-| `R` | mark the project reviewed |
+| `R` | mark the project, folder or tag reviewed |
 | `h` | a [habit](#habits), followed by a key |
 | `g` `q` `?` | reload, quit, help |
 

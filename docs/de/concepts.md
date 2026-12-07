@@ -189,7 +189,7 @@ Taste ist ein Zeichen und unter den Zuständen ihres Ablaufs eindeutig.
 | **Kalender** | Tag, Woche, Monat oder Liste mit Terminen und geplanten Aufgaben |
 | **Markiert** | markierte Aufgaben |
 | **Stuck** | aktive Projekte ohne verfügbare Aufgabe (Einzelaktionslisten zählen nie) |
-| **Review** | Projekte, deren Review fällig ist, die ältesten zuerst |
+| **Review** | Ordner, Tags und Projekte, deren Review fällig ist, die ältesten zuerst |
 | **Bericht** | was erledigt und bearbeitet wurde, und die erfasste Zeit, über Tage |
 | **Perspektiven** | die gespeicherten Suchen, siehe unten |
 
@@ -224,9 +224,13 @@ Web, in der [App](android.md) und auf der
 
 ### Review
 
-Jedes Projekt kann ein Review-Intervall haben. Die Review-Ansicht listet
-die Projekte, deren nächstes Review gekommen ist; „geprüft“ setzt das
-nächste Review ab heute.
+Jedes Projekt kann ein Review-Intervall haben, ebenso ein Ordner oder
+ein Tag; ein neuer hat keins. Die Review-Ansicht listet, wessen nächstes
+Review gekommen ist, die ältesten zuerst: ein Projekt mit seinen offenen
+Aufgaben, einen Ordner mit seinen aktiven und ruhenden Projekten und
+deren nächsten Aktionen, einen Tag mit seinen offenen Aufgaben.
+„Geprüft“ setzt das nächste Review ab heute. Ein verworfener Ordner oder
+Tag wird wie ein erledigtes oder verworfenes Projekt nicht geprüft.
 
 ### Perspektiven
 

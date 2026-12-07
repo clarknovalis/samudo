@@ -144,6 +144,7 @@ samu list --quadrants          # jede Aufgabe mit ihrem Quadranten der Matrix
 samu projects                  # Projekte mit ihrer Verfügbarkeit
 samu projects --stuck          # aktiv, ohne verfügbare Aufgabe
 samu projects --review         # Review fällig
+samu reviews                   # Ordner, Tags und Projekte mit fälligem Review
 samu forecast                  # überfällig, heute, markiert, nächste Tage, später
 samu show 4f2a91c3             # ein Objekt, alle Felder
 samu show 4f2a91c3 --full      # Aufgabe oder Projekt mit allem, was ihre
@@ -291,7 +292,8 @@ samu tag add Status/Wartet --key w     # --ask-note verlangt beim Betreten eine 
 samu tag set Status/Wartet --status on-hold --ask-note true
 samu tag set Entwicklung --exclusive true --default-workflow true
 samu tag list
-samu review Bad                        # als geprüft markieren
+samu review Bad                        # als geprüft markieren: Projekt, Ordner oder Tag
+samu set 2b850a11 review_interval P1M  # auch ein Ordner oder Tag, per ID, kommt monatlich
 ```
 
 `rename`, `move` und `delete` wirken auf Ordner, Projekte und Tags, wie

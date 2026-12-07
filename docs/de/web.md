@@ -352,7 +352,7 @@ an), und ob die Live-Aktualisierung (`/events`) verbunden ist.
 | Forecast | überfällig, heute, markiert, die nächsten Tage und später, mit Terminen, eine Aufgabe mit Uhrzeit steht zwischen ihnen; die Einstellungen bestimmen, wie viele Tage und was erscheint |
 | Kalender | siehe [unten](#kalender) |
 | Stuck | aktive Projekte ohne verfügbare Aufgabe |
-| Review | Projekte, deren Review fällig ist; `R` markiert das Projekt als geprüft |
+| Review | Ordner, Tags und Projekte, deren Review fällig ist; `R` markiert die Gruppe der gewählten Zeile als geprüft |
 | Bericht | drei Reiter, „Erledigt“, „Bearbeitet“ und „Zeit“, über eine Spanne (heute, gestern, diese oder letzte Woche, dieser Monat, 30 Tage, frei), gruppiert nach Aufgabe, Projekt, Ordner, Tag oder Datum, mit einem Filter in der Suchsprache |
 
 ### Kalender
@@ -503,7 +503,7 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | `C` + Taste | mit einer Vorlage erfassen |
 | `r` | Sprachnotiz |
 | `/` | suchen |
-| `R` | Projekt als geprüft markieren |
+| `R` | Projekt als geprüft markieren; im Review Ordner, Tag oder Projekt der gewählten Zeile |
 | Entf | löschen … |
 | Umschalt+F10, Rechtsklick | das Menü der Aufgabe |
 | Alt+← Alt+→ | im Board: Karte eine Spalte weiter |

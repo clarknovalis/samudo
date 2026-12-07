@@ -49,6 +49,7 @@ the account is 404.
 | `GET /available` | open tasks with availability, every reason, state and next state; filters: available only, today, project, all, scope, perspective; `elsewhere=true` adds what another own scope alone shows, marked `elsewhere` with that scope, for a hint only |
 | `GET /blocks?perspective=<id>` | what a perspective shows, block by block: `[{title, icon, block, missing, note, tasks}]`, `tasks` as in `/available`, `note` the text of a note block (ADR 0146); a plain perspective is one block, and `/available` answers a block perspective with every block's tasks once; with `scope`, and `filter=available|remaining|all` for every block in place of its own (ADR 0116 §9) |
 | `GET /available/projects`, `/available/folders` | projects (stuck, review due) and folders; projects take `elsewhere=true` as well |
+| `GET /reviews` | the folders, tags and projects due for review, by date, as `{kind, id, review}`; takes `scope` and `focus` |
 | `GET /forecast` | the forecast sections, each row with why it is there and, in a day, `at`: the time that places it among the appointments |
 | `GET /objects/{id}` | one object of any kind |
 | `GET /objects/{id}/logbook` | its history |
