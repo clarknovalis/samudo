@@ -175,6 +175,8 @@ pub(crate) struct Snapshot {
     pub(crate) perspectives: Vec<samu_api::Perspective>,
     /// The ids of the tasks, for a note block (ADR 0146 §4).
     pub(crate) tasks: Vec<Id>,
+    /// ADR 0157.
+    pub(crate) timeboxes: Vec<samu_api::Timebox>,
 }
 
 impl Snapshot {
@@ -200,6 +202,7 @@ pub(crate) fn snapshot(client: &Client) -> Result<Snapshot> {
         tags: Vec::new(),
         perspectives: Vec::new(),
         tasks: Vec::new(),
+        timeboxes: Vec::new(),
     };
     for object in page.objects {
         match object {
@@ -209,16 +212,18 @@ pub(crate) fn snapshot(client: &Client) -> Result<Snapshot> {
             AnyObject::Tag(t) => snapshot.tags.push(t),
             AnyObject::Perspective(p) => snapshot.perspectives.push(p),
             AnyObject::Task(t) => snapshot.tasks.push(t.id),
+            AnyObject::Timebox(t) => snapshot.timeboxes.push(t),
             _ => {}
         }
     }
     snapshot.scopes.sort_by_key(|s| (s.position, s.id));
     snapshot.perspectives.sort_by_key(|p| (p.position, p.id));
+    snapshot.timeboxes.sort_by_key(|t| (t.position, t.id));
     Ok(snapshot)
 }
 
 /// One of `found`, or why there is not exactly one.
-fn one<T: Copy>(name: &str, what: &str, found: &[(T, Id)]) -> Result<T> {
+pub(crate) fn one<T: Copy>(name: &str, what: &str, found: &[(T, Id)]) -> Result<T> {
     match found {
         [(item, _)] => Ok(*item),
         [] => Err(Failure::NotFound(format!("no {what} {name:?}")).into()),
@@ -234,7 +239,11 @@ fn one<T: Copy>(name: &str, what: &str, found: &[(T, Id)]) -> Result<T> {
 }
 
 /// Title (any case) first, then the start or end of an id.
-fn by_name<'a, T>(items: &'a [T], name: &str, of: impl Fn(&T) -> (&str, Id)) -> Vec<&'a T> {
+pub(crate) fn by_name<'a, T>(
+    items: &'a [T],
+    name: &str,
+    of: impl Fn(&T) -> (&str, Id),
+) -> Vec<&'a T> {
     let by_title: Vec<&T> = items
         .iter()
         .filter(|item| of(item).0.eq_ignore_ascii_case(name))
@@ -420,7 +429,7 @@ fn day_index(word: &str) -> Option<usize> {
 
 /// `mo-fr 08:00-17:00`, `sa,so 00:00-00:00`: days as a list or a range
 /// (one that wraps, like `fr-mo`, goes round), then from-to.
-fn parse_window(text: &str) -> Result<ScopeWindow> {
+pub(crate) fn parse_window(text: &str) -> Result<ScopeWindow> {
     let Some((days_text, times)) = text.trim().split_once(char::is_whitespace) else {
         bail!("{text:?}: days, then from-to, like mo-fr 08:00-17:00");
     };
@@ -465,7 +474,7 @@ fn parse_window(text: &str) -> Result<ScopeWindow> {
 }
 
 /// A window as `parse_window` reads it.
-fn window_text(window: &ScopeWindow) -> String {
+pub(crate) fn window_text(window: &ScopeWindow) -> String {
     let days: Vec<&str> = window
         .days
         .iter()
@@ -963,7 +972,7 @@ pub(crate) enum Color {
 }
 
 impl Color {
-    fn wire(self) -> &'static str {
+    pub(crate) fn wire(self) -> &'static str {
         match self {
             Self::Violet => "violet",
             Self::Blue => "blue",

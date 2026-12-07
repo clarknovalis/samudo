@@ -92,6 +92,7 @@ impl Reach {
             | AnyObject::Appointment(_)
             | AnyObject::Template(_)
             | AnyObject::Perspective(_)
+            | AnyObject::Timebox(_)
             | AnyObject::Unknown => false,
         }
     }
@@ -154,6 +155,7 @@ impl Reach {
             appointments: Vec::new(),
             templates: Vec::new(),
             perspectives: Vec::new(),
+            timeboxes: Vec::new(),
             habit_entries: keep_seen(self, &objects.habit_entries, AnyObject::HabitEntry),
             checklist_items: keep_seen(self, &objects.checklist_items, AnyObject::ChecklistItem),
         }

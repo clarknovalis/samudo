@@ -6894,3 +6894,88 @@ fn handover_sends_a_task_to_the_note_service() {
     let session = json_out(&server.samu(&["session", "--format", "json"], None));
     assert!(session[0]["handover"].is_null(), "{session}");
 }
+
+/// ADR 0157 §7: `samu timebox` makes, lists, changes and deletes a
+/// timebox; a window or a search that does not hold is refused.
+#[test]
+fn timeboxes_are_made_listed_changed_and_deleted() {
+    let server = signed_in_server();
+    let ok = |out: Output| {
+        assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+        out
+    };
+    ok(server.samu(&["tag", "add", "vibecoding"], None));
+    ok(server.samu(
+        &[
+            "timebox",
+            "add",
+            "Abends",
+            "--window",
+            "mo-fr 17:00-19:00",
+            "--color",
+            "teal",
+            "@vibecoding",
+            "prototyp",
+        ],
+        None,
+    ));
+    let list = json_out(&server.samu(&["timebox", "list", "--format", "json"], None));
+    assert_eq!(list.as_array().map(Vec::len), Some(1), "{list}");
+    assert_eq!(list[0]["title"], "Abends");
+    assert_eq!(list[0]["windows"], "mo,di,mi,do,fr 17:00-19:00");
+    assert_eq!(list[0]["search"], "@vibecoding prototyp");
+    assert_eq!(list[0]["color"], "teal");
+    assert_eq!(list[0]["hide"], "");
+
+    ok(server.samu(
+        &[
+            "timebox",
+            "set",
+            "abends",
+            "--hide",
+            "on",
+            "--window",
+            "sa 22:00-02:00",
+            "--window",
+            "so 10:00-12:00",
+            "--search",
+            "",
+            "--no-color",
+        ],
+        None,
+    ));
+    let list = json_out(&server.samu(&["timebox", "list", "--format", "json"], None));
+    assert_eq!(list[0]["windows"], "sa 22:00-02:00; so 10:00-12:00");
+    assert_eq!(list[0]["search"], "");
+    assert_eq!(list[0]["hide"], "hide");
+    assert!(list[0]["color"].is_null(), "{list}");
+
+    assert_ne!(
+        code(&server.samu(
+            &["timebox", "set", "Abends", "--window", "xx 08:00-09:00"],
+            None
+        )),
+        0
+    );
+    assert_eq!(
+        code(&server.samu(&["timebox", "add", "x", "@Nirgends"], None)),
+        3,
+        "a tag that is not there"
+    );
+    assert_eq!(
+        code(&server.samu(&["timebox", "set", "Keine", "--hide", "on"], None)),
+        3
+    );
+    assert_ne!(
+        code(&server.samu(&["timebox", "add", "ABENDS"], None)),
+        0,
+        "a name taken"
+    );
+
+    ok(server.samu(&["timebox", "delete", "Abends"], None));
+    assert!(
+        stdout(&ok(server.samu(&["timebox", "list"], None)))
+            .trim()
+            .is_empty()
+    );
+}

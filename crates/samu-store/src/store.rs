@@ -677,7 +677,7 @@ fn check_references(tx: &Connection, object: &Object) -> Result<Result<(), Refus
         // looked up when it is used, like a typed line (ADR 0073 §1).
         Object::Template(_) => {}
         // Chips are checked when they come, like a scope's filter.
-        Object::Perspective(_) => {}
+        Object::Perspective(_) | Object::Timebox(_) => {}
         Object::HabitEntry(e) => wanted.push((e.habit, &[K::Task][..], "habit")),
         Object::ChecklistItem(i) => wanted.push((i.owner, &[K::Task][..], "owner")),
         Object::Appointment(a) => wanted.push((a.calendar, &[K::Calendar][..], "calendar")),
@@ -1250,6 +1250,7 @@ impl AccountStore {
                 Object::Perspective(o) => snapshot.perspectives.push(o),
                 Object::HabitEntry(o) => snapshot.habit_entries.push(o),
                 Object::ChecklistItem(o) => snapshot.checklist_items.push(o),
+                Object::Timebox(o) => snapshot.timeboxes.push(o),
             }
         }
         Ok(snapshot)
@@ -1691,6 +1692,11 @@ fn create(
     {
         return Ok(rejected(reason));
     }
+    if let Object::Timebox(timebox) = &object
+        && let Err(reason) = check_timebox(tx, timebox, None)?
+    {
+        return Ok(rejected(reason));
+    }
     if let Object::HabitEntry(entry) = &object
         && let Err(reason) = check_habit_entry(tx, entry, now)?
     {
@@ -1987,6 +1993,11 @@ fn set(
     {
         return Ok(rejected(format!("{field}: {reason}")));
     }
+    if let Object::Timebox(timebox) = &object
+        && let Err(reason) = check_timebox(tx, timebox, Some(field))?
+    {
+        return Ok(rejected(format!("{field}: {reason}")));
+    }
     // The forecast tag must be a live tag when it is set (ADR 0045 §4).
     if let Object::Settings(settings) = &object
         && field == "forecast_tag"
@@ -2239,6 +2250,55 @@ fn check_scope(tx: &Connection, scope: &Scope, field: Option<&str>) -> Result<Re
                 return Ok(Err("a day this server does not know".into()));
             }
         }
+    }
+    Ok(Ok(()))
+}
+
+/// Checks a timebox (ADR 0157 §1) in the fields being written (all on
+/// create): a name unique without regard to case among live timeboxes, a
+/// colour and days this server knows, windows with days, and chips as a
+/// scope's filter.
+fn check_timebox(
+    tx: &Connection,
+    timebox: &crate::core::api::Timebox,
+    field: Option<&str>,
+) -> Result<Result<(), Refused>> {
+    use crate::core::api::{ScopeColor, Weekday};
+    let writes = |name: &str| field.is_none_or(|f| f == name);
+    if writes("title") {
+        if timebox.title.trim().is_empty() {
+            return Ok(Err("a timebox needs a name".into()));
+        }
+        let mut taken = tx.prepare(
+            "SELECT t.title FROM timebox t JOIN object o ON o.id = t.object \
+             WHERE o.deleted_at IS NULL AND o.uuid != ?1",
+        )?;
+        let titles = taken.query_map([uuid_blob(timebox.id)], |row| row.get::<_, String>(0))?;
+        for title in titles {
+            let title = title?;
+            if title.to_lowercase() == timebox.title.to_lowercase() {
+                return Ok(Err(format!("there is a timebox {title:?} already")));
+            }
+        }
+    }
+    // A value from a newer samu is read, never written (ADR 0015).
+    if writes("color") && timebox.color == Some(ScopeColor::Unknown) {
+        return Ok(Err("a colour this server does not know".into()));
+    }
+    if writes("windows") {
+        for window in &timebox.windows {
+            if window.days.is_empty() {
+                return Ok(Err("a window without days".into()));
+            }
+            if window.days.contains(&Weekday::Unknown) {
+                return Ok(Err("a day this server does not know".into()));
+            }
+        }
+    }
+    if writes("chips")
+        && let Err(reason) = check_chips(tx, &timebox.chips)?
+    {
+        return Ok(Err(reason));
     }
     Ok(Ok(()))
 }
@@ -3423,7 +3483,8 @@ pub(crate) mod tests {
                 "0030_hit_children",
                 "0031_matrix",
                 "0032_handover",
-                "0033_review_folders_tags"
+                "0033_review_folders_tags",
+                "0034_timebox"
             ]
         );
         drop(store);
@@ -3476,7 +3537,8 @@ pub(crate) mod tests {
                     "0030_hit_children",
                     "0031_matrix",
                     "0032_handover",
-                    "0033_review_folders_tags"
+                    "0033_review_folders_tags",
+                    "0034_timebox"
                 ]
             );
             // The settings object, made on opening (ADR 0045 §4).
@@ -3490,7 +3552,7 @@ pub(crate) mod tests {
         let history: i64 = conn
             .query_row("SELECT count(*) FROM schema_history", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(history, 33);
+        assert_eq!(history, 34);
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
@@ -3607,7 +3669,8 @@ pub(crate) mod tests {
                 "0030_hit_children",
                 "0031_matrix",
                 "0032_handover",
-                "0033_review_folders_tags"
+                "0033_review_folders_tags",
+                "0034_timebox"
             ]
         );
         let id: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -3711,7 +3774,8 @@ pub(crate) mod tests {
                 "0030_hit_children",
                 "0031_matrix",
                 "0032_handover",
-                "0033_review_folders_tags"
+                "0033_review_folders_tags",
+                "0034_timebox"
             ]
         );
         let reminder: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e22".parse().unwrap();
@@ -3818,7 +3882,8 @@ pub(crate) mod tests {
                 "0030_hit_children",
                 "0031_matrix",
                 "0032_handover",
-                "0033_review_folders_tags"
+                "0033_review_folders_tags",
+                "0034_timebox"
             ]
         );
 
@@ -4025,7 +4090,8 @@ pub(crate) mod tests {
                 "0030_hit_children",
                 "0031_matrix",
                 "0032_handover",
-                "0033_review_folders_tags"
+                "0033_review_folders_tags",
+                "0034_timebox"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -4140,7 +4206,8 @@ pub(crate) mod tests {
                 "0030_hit_children",
                 "0031_matrix",
                 "0032_handover",
-                "0033_review_folders_tags"
+                "0033_review_folders_tags",
+                "0034_timebox"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();

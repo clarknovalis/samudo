@@ -165,6 +165,7 @@ pub fn export_file(kind: ObjectKind) -> Option<&'static str> {
         ObjectKind::Perspective => "perspectives.json",
         ObjectKind::HabitEntry => "habit_entries.json",
         ObjectKind::ChecklistItem => "checklist_items.json",
+        ObjectKind::Timebox => "timeboxes.json",
         ObjectKind::Unknown => return None,
     })
 }
@@ -188,6 +189,7 @@ pub const EXPORT_KINDS: &[ObjectKind] = &[
     ObjectKind::Perspective,
     ObjectKind::HabitEntry,
     ObjectKind::ChecklistItem,
+    ObjectKind::Timebox,
 ];
 
 /// The kind of an object as the wire form names it.
@@ -211,6 +213,7 @@ pub fn kind_of(object: &AnyObject) -> ObjectKind {
         AnyObject::Perspective(_) => ObjectKind::Perspective,
         AnyObject::HabitEntry(_) => ObjectKind::HabitEntry,
         AnyObject::ChecklistItem(_) => ObjectKind::ChecklistItem,
+        AnyObject::Timebox(_) => ObjectKind::Timebox,
         AnyObject::Unknown => ObjectKind::Unknown,
     }
 }
@@ -236,6 +239,7 @@ pub fn id_of(object: &AnyObject) -> Option<Id> {
         AnyObject::Perspective(o) => o.id,
         AnyObject::HabitEntry(o) => o.id,
         AnyObject::ChecklistItem(o) => o.id,
+        AnyObject::Timebox(o) => o.id,
         AnyObject::Unknown => return None,
     })
 }
@@ -359,7 +363,7 @@ text editor, `jq` or `git diff` is enough.
   `tasks.json`, `tags.json`, `links.json`, `clocks.json`, `reminders.json`,
   `scopes.json`, `comments.json`, `attachments.json`, `settings.json`,
   `calendars.json`, `appointments.json`, `templates.json`, `perspectives.json`,
-  `habit_entries.json`, `checklist_items.json`.
+  `habit_entries.json`, `checklist_items.json`, `timeboxes.json`.
 - `logbook.json`: what happened to tasks, projects and appointments, oldest
   first per object, with the device and whether a person or an agent did it.
 - `files.json`: the files attachments point at, by SHA-256.

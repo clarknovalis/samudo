@@ -1051,6 +1051,38 @@ pub struct Perspective {
     pub position: i64,
 }
 
+/// A fixed room in the day (ADR 0157 §1): on the times of its windows,
+/// for the tasks its search names. The same on every device; changed field
+/// by field, each as a whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Timebox {
+    pub id: Id,
+    pub created: Timestamp,
+    pub modified: Timestamp,
+    /// The name; unique without regard to case among live timeboxes.
+    pub title: String,
+    /// The tint of its band in the calendar; none = neutral.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<ScopeColor>,
+    /// When the box is open, in the form of a scope's schedule (ADR 0043
+    /// §7). None = never open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<ScopeWindow>,
+    /// Free words of the search that names what belongs in the box, as a
+    /// perspective holds them (ADR 0090 §1).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    /// Chips of that search (ADR 0043 §2), ids on the wire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chips: Vec<ScopeChip>,
+    /// Its tasks are left out of the lists while the box is closed
+    /// (ADR 0157 §4).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_outside: bool,
+    #[serde(default)]
+    pub position: i64,
+}
+
 /// One block of a block perspective (ADR 0116 §2, ADR 0143 §1, ADR 0146
 /// §1): another perspective, a fixed view, a search of its own or the note
 /// of a project or task, exactly one of the four.

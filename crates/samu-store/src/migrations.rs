@@ -227,6 +227,12 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("migrations/0033_review_folders_tags.sql"),
         rebuilds: false,
     },
+    Migration {
+        version: 34,
+        name: "0034_timebox",
+        sql: include_str!("migrations/0034_timebox.sql"),
+        rebuilds: true,
+    },
 ];
 
 /// The migrations of the server file: accounts and sessions (ADR 0019 §2).

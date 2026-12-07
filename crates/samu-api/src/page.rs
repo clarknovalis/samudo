@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::{
     AccountSettings, Appointment, Attachment, Calendar, ChecklistItem, Clock, Comment, Folder,
-    HabitEntry, Id, Link, Perspective, Project, Reminder, Scope, Tag, Task, Template,
+    HabitEntry, Id, Link, Perspective, Project, Reminder, Scope, Tag, Task, Template, Timebox,
 };
 
 /// An object of any kind: `{"kind": "task", "object": {…}}`.
@@ -38,6 +38,7 @@ pub enum AnyObject {
     Perspective(Perspective),
     HabitEntry(HabitEntry),
     ChecklistItem(ChecklistItem),
+    Timebox(Timebox),
     /// A kind from a newer samu (ADR 0015).
     #[serde(other)]
     Unknown,
@@ -71,6 +72,7 @@ impl<'de> Deserialize<'de> for AnyObject {
             "perspective" => serde_json::from_value(object).map(Self::Perspective),
             "habit_entry" => serde_json::from_value(object).map(Self::HabitEntry),
             "checklist_item" => serde_json::from_value(object).map(Self::ChecklistItem),
+            "timebox" => serde_json::from_value(object).map(Self::Timebox),
             _ => return Ok(Self::Unknown),
         };
         typed.map_err(D::Error::custom)
@@ -99,6 +101,7 @@ impl AnyObject {
             Self::Perspective(o) => o.id,
             Self::HabitEntry(o) => o.id,
             Self::ChecklistItem(o) => o.id,
+            Self::Timebox(o) => o.id,
             Self::Unknown => return None,
         })
     }

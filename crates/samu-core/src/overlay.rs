@@ -17,7 +17,7 @@
 use samu_api::{
     AccountSettings, AnyObject, Appointment, Attachment, Calendar, Change, ChecklistItem, Clock,
     Comment, Folder, HabitEntry, Id, Link, ObjectKind, Perspective, Project, Reminder, Scope, Tag,
-    Tagging, Task, Template,
+    Tagging, Task, Template, Timebox,
 };
 use serde_json::{Map, Value};
 
@@ -55,6 +55,8 @@ pub struct Objects {
     pub habit_entries: Vec<HabitEntry>,
     /// ADR 0141.
     pub checklist_items: Vec<ChecklistItem>,
+    /// ADR 0157.
+    pub timeboxes: Vec<Timebox>,
 }
 
 /// Why a change could not be laid over; the change stays in the outbox and
@@ -111,6 +113,9 @@ impl Objects {
             AnyObject::ChecklistItem(o) => {
                 replace(&mut self.checklist_items, o.clone(), o.id, |x| x.id);
             }
+            AnyObject::Timebox(o) => {
+                replace(&mut self.timeboxes, o.clone(), o.id, |x| x.id);
+            }
             AnyObject::Unknown => {}
         }
     }
@@ -133,6 +138,7 @@ impl Objects {
         self.perspectives.retain(|o| o.id != id);
         self.habit_entries.retain(|o| o.id != id);
         self.checklist_items.retain(|o| o.id != id);
+        self.timeboxes.retain(|o| o.id != id);
         if self.settings.as_ref().is_some_and(|o| o.id == id) {
             self.settings = None;
         }
@@ -179,6 +185,7 @@ impl Objects {
                 .cloned()
                 .map(AnyObject::ChecklistItem),
         );
+        out.extend(self.timeboxes.iter().cloned().map(AnyObject::Timebox));
         out
     }
 
@@ -233,6 +240,9 @@ impl Objects {
         }
         if let Some(o) = self.checklist_items.iter().find(|o| o.id == id) {
             return find(AnyObject::ChecklistItem(o.clone()));
+        }
+        if let Some(o) = self.timeboxes.iter().find(|o| o.id == id) {
+            return find(AnyObject::Timebox(o.clone()));
         }
         self.links
             .iter()

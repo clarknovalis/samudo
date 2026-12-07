@@ -2139,7 +2139,7 @@ fn the_migration_marks_what_the_ring_delivered() {
     {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch(
-            "DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; DROP TABLE habit_entry; ALTER TABLE task DROP COLUMN habit; \
+            "DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; DROP TABLE habit_entry; ALTER TABLE task DROP COLUMN habit; \
              DROP TABLE perspective; DROP TABLE template; ALTER TABLE scope DROP COLUMN layout; \
              ALTER TABLE folder DROP COLUMN own_scope; \
              ALTER TABLE project DROP COLUMN own_scope; ALTER TABLE tag DROP COLUMN own_scope; \
@@ -3461,7 +3461,7 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
+             DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
         )
         .unwrap();
         mark("folder", &habits);
@@ -3482,7 +3482,8 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
             "0030_hit_children",
             "0031_matrix",
             "0032_handover",
-            "0033_review_folders_tags"
+            "0033_review_folders_tags",
+            "0034_timebox"
         ]
     );
     assert_eq!(
@@ -3561,7 +3562,7 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
+             DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
             id_of(&calendar).to_string().replace('-', "")
         ))
         .unwrap();
@@ -3578,7 +3579,8 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
             "0030_hit_children",
             "0031_matrix",
             "0032_handover",
-            "0033_review_folders_tags"
+            "0033_review_folders_tags",
+            "0034_timebox"
         ]
     );
     drop(store);
@@ -3766,4 +3768,115 @@ fn a_checklist_item_without_a_text_is_refused() {
         json!("Hafermilch"),
         stamp(7, "a")
     )));
+}
+
+/// ADR 0157 §1: a timebox keeps its windows, search, colour and switch; a
+/// name is unique without regard to case, windows have known days, chips
+/// name live objects, a colour from a newer samu is refused.
+#[test]
+fn a_timebox_is_checked_on_create_and_set() {
+    let mut store = AccountStore::open_in_memory().unwrap();
+    let mut wall = 1_000;
+    let mut next = || {
+        wall += 1;
+        stamp(wall, "laptop")
+    };
+    let tag = new_tag("vibecoding");
+    assert!(is_applied(&create(
+        &mut store,
+        ObjectKind::Tag,
+        tag.clone(),
+        next()
+    )));
+    let timebox = |title: &str, more: Value| {
+        let mut value = json!({
+            "id": Id::new().to_string(),
+            "created": "2026-12-07T08:00:00Z",
+            "modified": "2026-12-07T08:00:00Z",
+            "title": title,
+            "position": 0
+        });
+        value
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        value
+    };
+    let evening = timebox(
+        "Vibecoding",
+        json!({
+            "color": "teal",
+            "windows": [{"days": ["mo", "tu"], "from": "17:00:00", "to": "19:00:00"}],
+            "chips": [{"kind": "tag", "value": id_of(&tag).to_string()}],
+            "hide_outside": true,
+        }),
+    );
+    assert!(is_applied(&create(
+        &mut store,
+        ObjectKind::Timebox,
+        evening.clone(),
+        next()
+    )));
+    for bad in [
+        timebox("VIBECODING", json!({})),
+        timebox(" ", json!({})),
+        timebox("a", json!({"color": "mauve"})),
+        timebox(
+            "b",
+            json!({"windows": [{"days": [], "from": "17:00:00", "to": "19:00:00"}]}),
+        ),
+        timebox(
+            "c",
+            json!({"windows": [{"days": ["xx"], "from": "17:00:00", "to": "19:00:00"}]}),
+        ),
+        timebox(
+            "d",
+            json!({"chips": [{"kind": "tag", "value": Id::new().to_string()}]}),
+        ),
+    ] {
+        let outcome = create(&mut store, ObjectKind::Timebox, bad.clone(), next());
+        assert!(is_rejected(&outcome), "{bad}: {outcome:?}");
+    }
+    let id = id_of(&evening);
+    assert!(is_rejected(&set(
+        &mut store,
+        id,
+        "chips",
+        json!([{"kind": "is", "value": "nie"}]),
+        next()
+    )));
+    assert!(is_applied(&set(
+        &mut store,
+        id,
+        "text",
+        json!("prototype"),
+        next()
+    )));
+    assert!(is_applied(&set(
+        &mut store,
+        id,
+        "hide_outside",
+        json!(false),
+        next()
+    )));
+    assert!(is_applied(&set(
+        &mut store,
+        id,
+        "title",
+        json!("vibecoding"),
+        next()
+    )));
+    match store.get(id).unwrap() {
+        Some(Object::Timebox(t)) => {
+            assert_eq!(t.title, "vibecoding");
+            assert_eq!(t.text, "prototype");
+            assert!(!t.hide_outside);
+            assert_eq!(t.windows.len(), 1);
+            assert_eq!(t.chips.len(), 1);
+            assert_eq!(t.color, Some(samu_store::core::api::ScopeColor::Teal));
+        }
+        other => panic!("not a timebox: {other:?}"),
+    }
+    let snapshot = store.snapshot().unwrap();
+    assert_eq!(snapshot.timeboxes.len(), 1);
 }

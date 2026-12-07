@@ -167,3 +167,7 @@ asked to (visibility), and say when the room is used up (the clock).
 ## Changes
 
 - 2026-12-07: accepted as drafted.
+- 2026-12-07: settled in the build, §1: the search is held in the fields
+  `text` and `chips` of the timebox itself, as a perspective holds them,
+  not in a field `query`; a name is unique without regard to case, as a
+  perspective's.

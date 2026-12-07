@@ -109,6 +109,8 @@ pub enum ObjectKind {
     HabitEntry,
     /// ADR 0141: an item of a task's checklist.
     ChecklistItem,
+    /// ADR 0157: a fixed room in the day for what a search names.
+    Timebox,
     /// A kind from a newer samu (ADR 0015). Read, never written.
     #[serde(other)]
     Unknown,

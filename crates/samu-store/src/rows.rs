@@ -18,6 +18,7 @@ use uuid::Uuid;
 use crate::core::api::{
     AccountSettings, Appointment, Attachment, Calendar, ChecklistItem, Clock, Comment, Folder,
     HabitEntry, Id, Link, ObjectKind, Perspective, Project, Reminder, Scope, Tag, Task, Template,
+    Timebox,
 };
 
 /// How one JSON field is kept in the row.
@@ -235,6 +236,17 @@ const CHECKLIST_ITEM: &[Column] = &[
     col("position", Ty::Int),
 ];
 
+// ADR 0157 §1.
+const TIMEBOX: &[Column] = &[
+    col("title", Ty::Text),
+    col("color", Ty::Text),
+    col("windows", Ty::Json),
+    col("text", Ty::Text),
+    col("chips", Ty::Json),
+    col("hide_outside", Ty::Bool),
+    col("position", Ty::Int),
+];
+
 const SETTINGS: &[Column] = &[
     col("due_soon", Ty::Text),
     col("remind_time", Ty::Text),
@@ -327,6 +339,7 @@ pub(crate) fn layout(kind: ObjectKind) -> Option<(&'static str, &'static [Column
         ObjectKind::Perspective => ("perspective", PERSPECTIVE),
         ObjectKind::HabitEntry => ("habit_entry", HABIT_ENTRY),
         ObjectKind::ChecklistItem => ("checklist_item", CHECKLIST_ITEM),
+        ObjectKind::Timebox => ("timebox", TIMEBOX),
         ObjectKind::Unknown => return None,
     })
 }
@@ -560,6 +573,7 @@ pub enum Object {
     Perspective(Perspective),
     HabitEntry(HabitEntry),
     ChecklistItem(ChecklistItem),
+    Timebox(Timebox),
 }
 
 impl Object {
@@ -583,6 +597,7 @@ impl Object {
             Self::Perspective(_) => ObjectKind::Perspective,
             Self::HabitEntry(_) => ObjectKind::HabitEntry,
             Self::ChecklistItem(_) => ObjectKind::ChecklistItem,
+            Self::Timebox(_) => ObjectKind::Timebox,
         }
     }
 
@@ -606,6 +621,7 @@ impl Object {
             Self::Perspective(o) => o.id,
             Self::HabitEntry(o) => o.id,
             Self::ChecklistItem(o) => o.id,
+            Self::Timebox(o) => o.id,
         }
     }
 
@@ -629,6 +645,7 @@ impl Object {
             Self::Perspective(o) => serde_json::to_value(o),
             Self::HabitEntry(o) => serde_json::to_value(o),
             Self::ChecklistItem(o) => serde_json::to_value(o),
+            Self::Timebox(o) => serde_json::to_value(o),
         }
         .map_err(|e| e.to_string())?;
         match value {
@@ -657,6 +674,7 @@ impl Object {
             ObjectKind::Perspective => serde_json::from_value(value).map(Self::Perspective),
             ObjectKind::HabitEntry => serde_json::from_value(value).map(Self::HabitEntry),
             ObjectKind::ChecklistItem => serde_json::from_value(value).map(Self::ChecklistItem),
+            ObjectKind::Timebox => serde_json::from_value(value).map(Self::Timebox),
             ObjectKind::Unknown => return Err("an object kind this server does not know".into()),
         };
         typed.map_err(|e| e.to_string())
@@ -688,6 +706,7 @@ pub(crate) fn kind_of(name: &str) -> ObjectKind {
         "perspective" => ObjectKind::Perspective,
         "habit_entry" => ObjectKind::HabitEntry,
         "checklist_item" => ObjectKind::ChecklistItem,
+        "timebox" => ObjectKind::Timebox,
         _ => ObjectKind::Unknown,
     }
 }
@@ -712,6 +731,7 @@ impl From<Object> for crate::core::api::AnyObject {
             Object::Perspective(o) => Self::Perspective(o),
             Object::HabitEntry(o) => Self::HabitEntry(o),
             Object::ChecklistItem(o) => Self::ChecklistItem(o),
+            Object::Timebox(o) => Self::Timebox(o),
         }
     }
 }

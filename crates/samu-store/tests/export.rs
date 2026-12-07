@@ -281,6 +281,16 @@ fn fill(store: &mut AccountStore) {
                    "view": "list", "position": 0}),
         ),
     );
+    w.create(
+        store,
+        ObjectKind::Timebox,
+        with(
+            Id::new(),
+            json!({"title": "Abends", "color": "teal", "text": "lesen",
+                   "windows": [{"days": ["mo"], "from": "17:00:00", "to": "19:00:00"}],
+                   "hide_outside": true, "position": 0}),
+        ),
+    );
     let calendar = w.create(
         store,
         ObjectKind::Calendar,

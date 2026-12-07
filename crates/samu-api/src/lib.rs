@@ -86,7 +86,7 @@ pub use model::{
     PerspectiveMatrix, PerspectiveSort, PerspectiveTable, PerspectiveView, Priority, Project,
     ProjectKind, ProjectStatus, Reminder, ReminderAnchor, Schedule, Scope, ScopeCapture, ScopeChip,
     ScopeChipKind, ScopeColor, ScopeLayout, ScopeMode, ScopeWindow, Tag, TagStatus, Tagging, Task,
-    Template, TemplateReminder, TranscriptState, Weekday,
+    Template, TemplateReminder, Timebox, TranscriptState, Weekday,
 };
 pub use page::{AnyObject, ChangesPage};
 pub use pair::{PairCode, PairCodeRequest, PairRequest};

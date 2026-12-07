@@ -28,7 +28,7 @@ use samu_api::{
     PairCodeRequest, PairRequest, Perspective, Project, ProjectAvailability, Register, Registered,
     RegistrationInfo, Reminder, RenderRequest, RenderResponse, Report, ReportRow, ResetNotice,
     ReviewItem, ScheduledScope, Scope, SessionInfo, SessionSummary, Tag, Task, TaskStatus,
-    Template, ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse,
+    Template, Timebox, ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse,
     WatchError, WatchIndex, WatchTask, WatchTaskRequest, WatchView, WatchViewRequest,
 };
 use serde::Serialize;
@@ -78,6 +78,7 @@ const TYPES: &[(&str, RoundTrip)] = &[
     ("report_row", round_trip::<ReportRow>),
     ("scheduled_scope", round_trip::<ScheduledScope>),
     ("comment", round_trip::<Comment>),
+    ("timebox", round_trip::<Timebox>),
     ("checklist_item", round_trip::<ChecklistItem>),
     ("attachment", round_trip::<Attachment>),
     ("blob", round_trip::<Blob>),
@@ -270,6 +271,9 @@ fn unknown_enum_values_read_as_unknown() {
         ("account_log_entry/moved.json", &["object_kind"]),
         ("any_object/comment.json", &["kind"]),
         ("any_object/scope.json", &["kind"]),
+        ("any_object/timebox.json", &["kind"]),
+        ("timebox/full.json", &["color"]),
+        ("timebox/full.json", &["windows", "0", "days", "0"]),
         ("task/full.json", &["repeat", "mode"]),
         ("change/create.json", &["kind"]),
         ("change/set.json", &["op"]),

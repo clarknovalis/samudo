@@ -41,6 +41,7 @@ mod scopes;
 mod table;
 mod tags;
 mod templates;
+mod timeboxes;
 
 use std::io::{BufRead, IsTerminal, Read};
 use std::process::ExitCode;
@@ -263,6 +264,10 @@ enum Command {
     /// arrangement and presentation; `samu list --perspective` shows it.
     #[command(subcommand)]
     Perspective(perspectives::PerspectiveCommand),
+    /// Timeboxes (ADR 0157): fixed rooms in the day for what a search
+    /// names, the same on every device.
+    #[command(subcommand)]
+    Timebox(timeboxes::TimeboxCommand),
     /// A note or comment as a document tree (POST /render, ADR 0058): the
     /// format it is read as, and with `--format json` the tree.
     Render {
@@ -2417,6 +2422,7 @@ fn run(args: Args) -> Result<()> {
         Command::Habit(command) => habits::run(&config, args.format, command)?,
         Command::Checklist(command) => checklist::run(&config, args.format, command)?,
         Command::Perspective(command) => perspectives::run(&config, args.format, command)?,
+        Command::Timebox(command) => timeboxes::run(&config, args.format, command)?,
         Command::Clock(command) => clock::run(&config, args.format, command)?,
         Command::Report(report) => report::run(&config, args.format, &report)?,
         Command::Calendar(command) => calendar::run(&config, args.format, command)?,
