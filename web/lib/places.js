@@ -519,30 +519,34 @@ function projectFields(project) {
     row(tr("Art"), kinds),
     row("Status", select(STATUS, project.status, (v) => setStatus(project, v), "Status")),
     row(tr("Ablauf"), select(workflows, project.workflow, (v) => write([change.set(project.id, "workflow", v || null)]), tr("Ablauf"))),
-    row("Review", select(REVIEW, project.review_interval, (v) => write([change.set(project.id, "review_interval", v || null)]), "Review")),
     ...reviewRows(project),
     el("p", { class: "quiet", text: open === 1 ? tr("1 offene Aufgabe") : tr("{n} offene Aufgaben", { n: open }) }),
   ];
 }
 
-// When the next review is, set by hand or as samu-core computed it, when
-// the last was, and „Geprüft“ (ADR 0088 §2, §5).
-function reviewRows(project) {
-  if (!project.review_interval) return [];
-  const computed = state.projectStatuses.find((p) => p.project.id === project.id);
+// The section „Review“ of a project, folder or tag (ADR 0088 §2, §5,
+// ADR 0156 §5): how often, when the next review is, set by hand or as
+// samu-core computed it, when the last was, and „Geprüft“. For a folder
+// or tag the computed date is known once it is due.
+function reviewRows(object) {
+  const interval = row("Review", select(REVIEW, object.review_interval, (v) => write([change.set(object.id, "review_interval", v || null)]), "Review"));
+  if (!object.review_interval) return [interval];
+  const computed =
+    state.projectStatuses.find((p) => p.project.id === object.id)?.review ?? state.reviews.find((r) => r.id === object.id)?.review;
   const next = el("input", {
     type: "date",
-    value: project.next_review ?? computed?.review ?? "",
+    value: object.next_review ?? computed ?? "",
     "aria-label": tr("Nächstes Review"),
-    title: project.next_review ? tr("von Hand gesetzt; leer rechnet wieder aus dem Abstand") : tr("aus dem Abstand gerechnet"),
-    onchange: (event) => write([change.set(project.id, "next_review", event.target.value || null)]),
+    title: object.next_review ? tr("von Hand gesetzt; leer rechnet wieder aus dem Abstand") : tr("aus dem Abstand gerechnet"),
+    onchange: (event) => write([change.set(object.id, "next_review", event.target.value || null)]),
   });
-  const last = project.last_reviewed ? new Date(project.last_reviewed).toLocaleDateString(locale()) : tr("noch nie");
+  const last = object.last_reviewed ? new Date(object.last_reviewed).toLocaleDateString(locale()) : tr("noch nie");
   return [
+    interval,
     row(tr("Nächstes Review"), next),
     row(tr("Zuletzt geprüft"), el("span", {}, [
       el("span", { text: `${last} ` }),
-      el("button", { type: "button", text: tr("Geprüft"), onclick: () => write(change.reviewed(project.id)) }),
+      el("button", { type: "button", text: tr("Geprüft"), onclick: () => write(change.reviewed(object.id)) }),
     ])),
   ];
 }
@@ -576,6 +580,7 @@ function inspector(id) {
     kind === "project" ? propertyBlock(object.id, object.properties ?? {}) : null,
     ...(kind === "project" ? projectFields(object) : []),
     ...(kind === "tag" ? tagFields(object) : []),
+    ...(kind !== "project" ? reviewRows(object) : []),
     asking
       ? deletePanel()
       : el("div", { class: "insp-actions" }, el("button", {

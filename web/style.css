@@ -344,6 +344,11 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 #list .review-head h3 { cursor: pointer; }
 #list .review-head .quiet { color: var(--muted); font-size: 0.9em; }
 #list .review-head button.reviewed { margin-left: auto; }
+/* A folder's projects in the review (ADR 0156 §6): the next action gives
+   way, the buttons stay whole. */
+#list .review-project .meta > .reason { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#list .review-project .meta > button.link { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+#list .review-project .meta > button.link:hover { text-decoration: underline; color: var(--fg); }
 #sidebar .count.overdue { color: var(--overdue); font-weight: 600; }
 #sidebar .count.flag { color: var(--flag); }
 /* The account at the foot of the sidebar, its menu opening upwards in the

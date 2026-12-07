@@ -220,13 +220,14 @@ async function loadNow() {
   const projectThen = new Map();
   for (const [id, entry] of objects) if (entry.kind === "task") projectThen.set(id, entry.object.project ?? null);
   try {
-    const [, bare, projectStatuses, shownFolders, forecast, habits] = await Promise.all([
+    const [, bare, projectStatuses, shownFolders, forecast, habits, reviews] = await Promise.all([
       changes(),
       api.statuses(scope),
       api.projectStatuses(scope),
       api.folders(scope),
       api.forecast(scope),
       api.habits(scope, historyFrom(today())),
+      api.reviews(scope),
     ]);
     // A change may have added to the open task's logbook: asked again.
     state.logbook = { ...state.logbook, id: null };
@@ -237,7 +238,7 @@ async function loadNow() {
     const projectAt = new Map(
       bare.map((s) => [s.id, projectThen.has(s.id) ? projectThen.get(s.id) : (objects.get(s.id)?.object.project ?? null)]),
     );
-    served = { scope, focus, bare, projectAt, projectStatuses, shownFolders, forecast, habits };
+    served = { scope, focus, bare, projectAt, projectStatuses, shownFolders, forecast, habits, reviews };
     derive(served, true);
   } catch (error) {
     if (error.status === 404 && focus && /no focus/.test(error.message)) {
@@ -256,7 +257,7 @@ async function loadNow() {
 
 // The views from the objects here and what the server computed for them.
 // `loaded` after a load; a drawn write leaves the alarms to the reload.
-function derive({ bare, projectAt, projectStatuses, shownFolders, forecast, habits }, loaded = false) {
+function derive({ bare, projectAt, projectStatuses, shownFolders, forecast, habits, reviews }, loaded = false) {
   const live = [...objects.values()];
   const of = (kind) => live.filter((o) => o.kind === kind).map((o) => o.object);
   // A status comes without its task (ADR 0065) and gets it from here. One
@@ -300,6 +301,7 @@ function derive({ bare, projectAt, projectStatuses, shownFolders, forecast, habi
     projectStatuses: projectStatuses.filter((p) => !p.elsewhere),
     elsewhereProjects: projectStatuses.filter((p) => p.elsewhere),
     habits,
+    reviews,
     shownFolders: shownFolders.map((f) => f.id),
   });
   // The perspective on screen was deleted elsewhere: back to the inbox.

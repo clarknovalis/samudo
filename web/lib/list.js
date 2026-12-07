@@ -25,11 +25,12 @@ import { QUADRANTS, quadrantOf, ruleOf } from "./matrix.js";
 import { closeMatrixMenu, drawMatrix, matrixMenuOpen, renderMatrixMenu, toggleMatrixMenu } from "./matrixview.js";
 import { habitControl, habitOf } from "./habits.js";
 import { reportView } from "./report.js";
-import { asksForClosed, asksForWaiting, chipText, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
+import { asksForClosed, asksForWaiting, chipText, matcher, minutes, namesTask, rangeOf, wantsAppointments } from "./query.js";
 import { rowDrop } from "./reorder.js";
 import { baseFilter, captureFrom, current as perspective, filterOf, holds, named, orderOf, perspectiveOf, perspectives, searchOf } from "./perspectives.js";
 import { appointmentsOn, dayOrder, placedBy, runs } from "./forecast.js";
-import { forecastDay, inView, reviewProjects, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
+import { forecastDay, inView, reviewItems, startPerspectiveDraft, stuckProjects, VIEWS } from "./sidebar.js";
+import { folderProjects } from "./review.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
 import { addDays, dueText, pathOf, shortDay, tagPath, today } from "./words.js";
@@ -355,32 +356,99 @@ function section(title, statuses, compare, subtitle = null, key = null, prefix =
   ]);
 }
 
-// One project of the view Review (ADR 0088 §5): its head with when it is
-// due and when it was last reviewed, the button „Geprüft“, then its open
-// tasks as in the project's own view.
-function reviewSection(entry) {
-  const project = entry.project;
-  const statuses = state.statuses.filter((s) => !s.inbox && s.task.project === project.id && isOpen(s.task));
-  const rows = [];
-  tree(statuses, rows, comparer(chosenOrder()));
-  const last = project.last_reviewed ? tr("zuletzt geprüft {day}", { day: shortDay({ date: localDay(project.last_reviewed) }) }) : tr("noch nie geprüft");
-  const meta = [projectLine(project.id), tr("fällig seit {day}", { day: shortDay({ date: entry.review }) }), last].filter(Boolean).join(" · ");
-  const open = () => update({ view: { kind: "project", project: project.id }, selected: null });
+// One folder, tag or project of the view Review (ADR 0088 §5, ADR 0156
+// §6): its head with when it is due and when it was last reviewed, the
+// button „Geprüft“, then what it holds: a project's and a tag's open
+// tasks as in their own views, a folder's active and held projects.
+function reviewSection(item) {
+  const list = { project: state.projects, folder: state.folders, tag: state.tags }[item.kind];
+  const object = list ? byId(list, item.id) : null;
+  if (!object) return null;
+  const last = object.last_reviewed ? tr("zuletzt geprüft {day}", { day: shortDay({ date: localDay(object.last_reviewed) }) }) : tr("noch nie geprüft");
+  const due = tr("fällig seit {day}", { day: shortDay({ date: item.review }) });
   const reviewed = async () => {
     try {
-      await api.write(change.reviewed(project.id));
+      await api.write(change.reviewed(object.id));
     } catch (error) {
       update({ message: error.message });
     }
   };
-  return el("section", { class: "review" }, [
+  let heading, where, body, open;
+  if (item.kind === "folder") {
+    heading = [object.icon, object.title].filter(Boolean).join(" ");
+    where = tr("Ordner");
+    body = folderReview(object);
+  } else if (item.kind === "tag") {
+    heading = `@${tagPath(object)}`;
+    where = "Tag";
+    open = () => openObject(object.id);
+    const has = matcher([{ kind: "tag", value: object.id, not: false }], "");
+    body = taskRows(state.statuses.filter((s) => isOpen(s.task) && has(s)));
+  } else {
+    heading = [object.icon, object.title].filter(Boolean).join(" ");
+    where = projectLine(object.id);
+    open = () => update({ view: { kind: "project", project: object.id }, selected: null });
+    body = taskRows(state.statuses.filter((s) => !s.inbox && s.task.project === object.id && isOpen(s.task)));
+  }
+  return el("section", { class: "review", "data-review": object.id }, [
     el("div", { class: "head review-head" }, [
-      el("h3", { text: [project.icon, project.title].filter(Boolean).join(" "), title: tr("Projekt öffnen"), onclick: open }),
-      el("span", { class: "quiet", text: meta }),
+      el("h3", { text: heading, title: open ? tr("Öffnen") : null, onclick: open ?? null }),
+      el("span", { class: "quiet", text: [where, due, last].filter(Boolean).join(" · ") }),
       el("button", { type: "button", class: "reviewed", text: tr("Geprüft"), onclick: reviewed }),
     ]),
-    rows.length ? el("ul", { class: "rows" }, rows) : el("p", { class: "empty", text: tr("Keine offene Aufgabe.") }),
+    body,
   ]);
+}
+
+function taskRows(statuses) {
+  const rows = [];
+  tree(statuses, rows, comparer(chosenOrder()));
+  return rows.length ? el("ul", { class: "rows" }, rows) : el("p", { class: "empty", text: tr("Keine offene Aufgabe.") });
+}
+
+// A folder's active and held projects, those of its subfolders too, each
+// with its status and next action, to hold, drop or open (ADR 0156 §6).
+function folderReview(folder) {
+  const projects = folderProjects(folder.id, state);
+  if (!projects.length) return el("p", { class: "empty", text: tr("Kein Projekt.") });
+  const setStatus = (project, status) => async (event) => {
+    event.stopPropagation();
+    const at = new Date().toISOString();
+    try {
+      await api.write([
+        change.set(project.id, "status", status),
+        change.set(project.id, "completed_at", null),
+        change.set(project.id, "dropped_at", status === "dropped" ? at : null),
+      ]);
+    } catch (error) {
+      update({ message: error.message });
+    }
+  };
+  return el(
+    "ul",
+    { class: "rows" },
+    projects.map(({ project, held, next }) => {
+      const stuck = state.projectStatuses.find((p) => p.project.id === project.id)?.stuck;
+      const reason = held ? tr("ruht") : next ? next.title : stuck ? tr("keine nächste Aktion") : "";
+      return el(
+        "li",
+        { class: `row review-project${held ? " held" : ""}`, onclick: () => update({ view: { kind: "project", project: project.id }, selected: null }) },
+        [
+          el("span", { class: "title", text: [project.icon, project.title].filter(Boolean).join(" ") }),
+          el("span", { class: "meta" }, [
+            el("span", { class: "reason", text: reason }),
+            el("button", {
+              type: "button",
+              class: "link",
+              text: held ? tr("Aktivieren") : tr("Ruhen lassen"),
+              onclick: setStatus(project, held ? "active" : "on_hold"),
+            }),
+            el("button", { type: "button", class: "link", text: tr("Verwerfen"), onclick: setStatus(project, "dropped") }),
+          ]),
+        ],
+      );
+    }),
+  );
 }
 
 // The local day of a timestamp, in this browser.
@@ -1098,8 +1166,8 @@ function drawList() {
   }
   if (shown().kind === "review") {
     place = "none";
-    const due = reviewProjects();
-    replace($("list"), due.length ? due.map(reviewSection) : el("p", { class: "empty", text: tr("Kein Review fällig.") }));
+    const due = reviewItems().map(reviewSection).filter(Boolean);
+    replace($("list"), due.length ? due : el("p", { class: "empty", text: tr("Kein Review fällig.") }));
     return;
   }
   if (shown().kind === "time") {

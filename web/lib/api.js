@@ -162,6 +162,8 @@ export const api = {
   // Every open project with what samu-core computed: available, stuck;
   // those of another own scope marked `elsewhere`.
   projectStatuses: (scope) => get(scoped("/available/projects?elsewhere=true", scope)),
+  // The folders, tags and projects due for review, by date (ADR 0156 §4).
+  reviews: (scope) => get(scoped("/reviews", scope)),
   // The open habits the scope shows (ADR 0091 §4), with the history and
   // entries from `from` on.
   habits: (scope, from) => get(scoped(`/habits?from=${from}`, scope)),

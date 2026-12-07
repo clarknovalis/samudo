@@ -72,6 +72,7 @@ web-check:
 	node web/tests/transcript.mjs
 	node web/tests/handover.mjs
 	node web/tests/drawing.mjs
+	node web/tests/review.mjs
 	node web/tests/i18n.mjs
 	node web/tests/lang.mjs
 	node web/tests/table.mjs

@@ -146,6 +146,14 @@ const RUN = {
   drop: (s) =>
     picking() ? dropAll() : s && isOpen(s.task) && closeTasks([s.task.id], "dropped"),
   "review.done": (s) => {
+    // In the view Review, the group the selected row is in: a folder, tag
+    // or project (ADR 0156 §6).
+    if (shown().kind === "review") {
+      const group = document.querySelector("#list li.selected")?.closest("section.review")?.dataset.review;
+      if (!group) return false;
+      write(change.reviewed(group));
+      return;
+    }
     const project = s && !s.inbox ? s.task.project : shown().kind === "project" ? shown().project : null;
     if (!project) return false;
     write(change.reviewed(project));

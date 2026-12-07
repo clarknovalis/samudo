@@ -39,6 +39,8 @@ export const state = {
   statuses: [],
   // From /available/projects: one entry per open project the scope shows.
   projectStatuses: [],
+  // What is due for review: { kind, id, review }, by date (ADR 0156 §4).
+  reviews: [],
   // From /available/folders: the ids of the folders the scope shows.
   shownFolders: [],
   // Scopes (ADR 0035): the definitions from /changes, and which one this

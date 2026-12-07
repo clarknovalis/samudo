@@ -91,11 +91,10 @@ let flyout = null;
 // Projects the server found stuck (ADR 0006): active, no next action.
 export const stuckProjects = () => state.projectStatuses.filter((p) => p.stuck).map((p) => p.project);
 // The projects due for review, oldest date first (ADR 0088 §5).
-export const reviewProjects = () =>
-  state.projectStatuses
-    .filter((p) => p.review_due)
-    .sort((a, b) => (a.review < b.review ? -1 : a.review > b.review ? 1 : a.project.position - b.project.position));
-const reviewDue = (id) => state.projectStatuses.some((p) => p.project.id === id && p.review_due);
+// Folders, tags and projects due for review, by date, as samu-core has
+// them (ADR 0156 §4, §6).
+export const reviewItems = () => state.reviews;
+export const reviewDue = (id) => state.reviews.some((r) => r.id === id);
 
 export function forecastDay(status) {
   return dayOf(status.task.due) ?? dayOf(status.task.planned);
@@ -170,7 +169,7 @@ const forecastNow = () =>
 
 function count(view) {
   if (view.kind === "stuck") return stuckProjects().length;
-  if (view.kind === "review") return reviewProjects().length;
+  if (view.kind === "review") return reviewItems().length;
   if (view.kind === "forecast") return new Set(forecastNow().map((r) => r.status.task.id)).size;
   return state.statuses.filter((s) => inView(s, view) && isOpen(s.task) && s.available).length;
 }
@@ -440,7 +439,7 @@ function placeMenu(id, kind) {
                 menuItem(tr("Neuer Ordner hier"), () => startDraft({ mode: "new", kind: "folder", at: id })),
               ]
             : []),
-          ...(kind === "project" && reviewDue(id)
+          ...(reviewDue(id)
             ? [menuItem(tr("Geprüft"), () => api.write(change.reviewed(id)).catch((error) => update({ message: error.message })))]
             : []),
           // ADR 0155 §7: narrow every view to it, or widen again.
@@ -856,6 +855,7 @@ function folderRow(folder, depth, total, plain = false) {
         "place-row",
         "folder",
         folder.own_scope ? "scope-only" : null,
+        reviewDue(folder.id) ? "review-due" : null,
         menu?.id === folder.id ? "menu-open" : null,
         state.focus && focusPath(state.focus, state).has(folder.id) ? "focus-path" : null,
       ]
