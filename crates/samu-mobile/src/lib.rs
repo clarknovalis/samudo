@@ -942,8 +942,35 @@ impl Samu {
     }
 
     /// The tasks the chosen scope shows, its filter counted from `now` in
-    /// the account's zone (ADR 0043 §3); all of them without one.
+    /// the account's zone (ADR 0043 §3); all of them without one. Without
+    /// what a closed timebox hides (ADR 0157 §4): the lists ask for this,
+    /// the forecast and the calendar ask [`Self::visible_any_time`].
     fn visible(
+        cache: &Cache,
+        objects: &Objects,
+        evaluation: &Evaluation,
+        now: Timestamp,
+        settings: &Settings,
+    ) -> Result<Vec<Task>, MobileError> {
+        let snapshot = objects.snapshot();
+        let boxes =
+            samu_core::timebox::Boxes::new(&objects.timeboxes, &snapshot, now, &settings.zone);
+        Ok(
+            Self::visible_any_time(cache, objects, evaluation, now, settings)?
+                .into_iter()
+                .filter(|t| {
+                    evaluation
+                        .tasks
+                        .get(&t.id)
+                        .is_none_or(|state| boxes.hidden_by(t, state).is_empty())
+                })
+                .collect(),
+        )
+    }
+
+    /// The tasks the chosen scope shows, whatever the timeboxes say: for
+    /// views of times, not of now (ADR 0157 §4).
+    fn visible_any_time(
         cache: &Cache,
         objects: &Objects,
         evaluation: &Evaluation,
@@ -1806,10 +1833,11 @@ impl Samu {
         let names = Names::new(&objects);
         let wanted = tag_filter(tag.as_deref(), &objects.tags)?;
         let today = now.to_zoned(settings.zone.clone()).date();
-        let visible: HashSet<Id> = Self::visible(&cache, &objects, &evaluation, now, &settings)?
-            .iter()
-            .map(|t| t.id)
-            .collect();
+        let visible: HashSet<Id> =
+            Self::visible_any_time(&cache, &objects, &evaluation, now, &settings)?
+                .iter()
+                .map(|t| t.id)
+                .collect();
         let options = objects
             .settings
             .as_ref()
@@ -1957,7 +1985,7 @@ impl Samu {
         .into_iter()
         .filter(|a| a.status != samu_api::AppointmentStatus::Cancelled)
         .collect();
-        let tasks = Self::visible(&cache, &objects, &evaluation, now, &settings)?;
+        let tasks = Self::visible_any_time(&cache, &objects, &evaluation, now, &settings)?;
 
         // Everything at a time as a span of instants, with what it is.
         let mut timed: Vec<(Timestamp, Timestamp, Shown)> = Vec::new();
@@ -3290,14 +3318,21 @@ impl Samu {
             &settings.zone,
         );
         let evaluation = evaluate(&snapshot, now, &settings);
+        let boxes =
+            samu_core::timebox::Boxes::new(&objects.timeboxes, &snapshot, now, &settings.zone);
+        // Due and hidden by a closed timebox counts too (ADR 0157 §4).
         let count = objects
             .tasks
             .iter()
             .filter(|t| {
-                evaluation
-                    .tasks
-                    .get(&t.id)
-                    .is_some_and(|state| lens.due_outside(t, state))
+                evaluation.tasks.get(&t.id).is_some_and(|state| {
+                    lens.due_outside(t, state)
+                        || (lens.task(t, state)
+                            && t.completed_at.is_none()
+                            && t.dropped_at.is_none()
+                            && matches!(state.due, DueState::Overdue | DueState::Soon)
+                            && !boxes.hidden_by(t, state).is_empty())
+                })
             })
             .count();
         Ok(u32::try_from(count).unwrap_or(u32::MAX))

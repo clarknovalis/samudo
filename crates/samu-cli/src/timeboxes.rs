@@ -60,7 +60,7 @@ pub(crate) enum TimeboxCommand {
         #[arg(long, value_enum)]
         hide: Option<Switch>,
         /// The search, all of it, as one argument: `--search "@vibecoding"`.
-        /// An empty one matches every task.
+        /// A box with an empty one holds no task.
         #[arg(long, allow_hyphen_values = true)]
         search: Option<String>,
     },
@@ -91,6 +91,12 @@ fn find<'a>(timeboxes: &'a [Timebox], name: &str) -> Result<&'a Timebox> {
         .map(|t| (t, t.id))
         .collect();
     one(name, "timebox", &found)
+}
+
+/// A timebox's id by title or the start or end of its id, for `samu list
+/// --timebox`.
+pub(crate) fn named(client: &Client, name: &str) -> Result<Id> {
+    Ok(find(&snapshot(client)?.timeboxes, name)?.id)
 }
 
 /// Its search as the words that make it, `oder` between groups.

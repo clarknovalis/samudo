@@ -1544,6 +1544,53 @@ fn a_ring_recording_from_tasker_waits_offline_and_lands_in_the_inbox() {
     assert_eq!(samu.outbox_count().unwrap(), 0);
 }
 
+/// ADR 0157 §4 on the phone: a closed timebox that hides leaves its tasks
+/// out of the lists and counts the due ones for the hint; the forecast
+/// keeps them.
+#[test]
+fn a_closed_timebox_hides_its_tasks_on_the_phone() {
+    let server = Server::start();
+    let other = server.other_client();
+    let vibe = make_tag(&other, "vibecoding", None);
+    make_task(
+        &other,
+        "Prototyp",
+        json!({"tags": [{"tag": vibe, "position": 0}], "due": {"date": "2000-01-01"}}),
+    );
+    make_task(&other, "Steuer", json!({}));
+    // Without windows the box is never open.
+    let id = samu_api::Id::new().to_string();
+    let change = json!([{"op": "create", "object": id, "kind": "timebox",
+        "value": {"id": id, "created": "2026-12-07T08:00:00Z",
+                  "modified": "2026-12-07T08:00:00Z", "title": "Nie",
+                  "chips": [{"kind": "tag", "value": vibe}],
+                  "hide_outside": true, "position": 0},
+        "hlc": {"wall": 0, "counter": 0, "device": "x"}}]);
+    let outcomes = other
+        .call("POST", "/changes?stamp=server", Some(&change))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(outcomes[0]["outcome"], "applied", "{outcomes}");
+    let samu = phone(&server);
+    samu.sync().unwrap();
+    let shown: Vec<String> = samu
+        .available(None)
+        .unwrap()
+        .iter()
+        .flat_map(|s| s.rows.iter().map(|r| r.title.clone()))
+        .collect();
+    assert_eq!(shown, ["Steuer"]);
+    assert_eq!(samu.outside_due().unwrap(), 1);
+    let forecast: Vec<String> = samu
+        .forecast(None)
+        .unwrap()
+        .iter()
+        .flat_map(|d| d.rows.iter().map(|r| r.title.clone()))
+        .collect();
+    assert!(forecast.contains(&"Prototyp".to_string()), "{forecast:?}");
+}
+
 /// ADR 0035 on the phone: a scope made offline narrows every list, the
 /// projects and the widget at once; what is due outside is counted; the
 /// choice stays on the phone; the scope reaches the server on the next

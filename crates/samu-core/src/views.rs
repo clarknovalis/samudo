@@ -39,6 +39,9 @@ pub enum ViewError {
     /// A perspective the query names is not there (404, ADR 0090 §2).
     #[error("no perspective {0}")]
     NoPerspective(Id),
+    /// A timebox the query names is not there (404, ADR 0157 §3).
+    #[error("no timebox {0}")]
+    NoTimebox(Id),
     /// The task is not there or is no habit (404, ADR 0091 §4).
     #[error("no habit {0}")]
     NoHabit(Id),
@@ -121,6 +124,8 @@ pub struct AvailableFilter {
     /// Also what an own scope other than this one hides, marked
     /// `elsewhere` (ADR 0124 §2).
     pub elsewhere: bool,
+    /// Only the open tasks of this timebox, hidden or not (ADR 0157 §3).
+    pub timebox: Option<Id>,
 }
 
 /// How far back a history may reach: ten years.
@@ -143,7 +148,7 @@ pub fn habits(
     let statuses = available(objects, settings, now, &filter)?;
     Ok(statuses
         .iter()
-        .filter(|s| !s.outside)
+        .filter(|s| !s.outside && s.hidden_by.is_empty())
         .filter_map(|s| habit_of(objects, settings, now, &s.task, from))
         .collect())
 }
@@ -297,12 +302,23 @@ pub fn available(
     let all = filter.all || asked.as_ref().is_some_and(|a| a.all);
     let only_available = filter.available || asked.as_ref().is_some_and(|a| a.available);
     let inheritance = Inheritance::new(&objects.tasks, &objects.projects);
+    if let Some(id) = filter.timebox
+        && !objects.timeboxes.iter().any(|t| t.id == id)
+    {
+        return Err(ViewError::NoTimebox(id));
+    }
+    let boxes = crate::timebox::Boxes::new(&objects.timeboxes, &view, now, &settings.zone);
     let mut statuses = Vec::new();
     for task in &objects.tasks {
         let Some(computed) = evaluation.tasks.get(&task.id) else {
             continue;
         };
         if asked.as_ref().is_some_and(|a| !a.task(task, computed)) {
+            continue;
+        }
+        if let Some(id) = filter.timebox
+            && !boxes.of(task, computed).contains(&id)
+        {
             continue;
         }
         // Without a scope, too, what is scope_only stays out and counts
@@ -326,7 +342,7 @@ pub fn available(
         {
             continue;
         }
-        statuses.push(status_of(
+        let mut status = status_of(
             objects,
             &evaluation,
             &inheritance,
@@ -334,7 +350,13 @@ pub fn available(
             computed,
             (outside, elsewhere),
             (now, settings),
-        ));
+        );
+        // Hidden by a closed box (ADR 0157 §4): marked, left out by the
+        // lists; what lies outside the scope already is not asked.
+        if shown {
+            status.hidden_by = boxes.hidden_by(task, computed);
+        }
+        statuses.push(status);
     }
     statuses.sort_by_key(|s| {
         (
@@ -405,7 +427,7 @@ fn blocks_of(
     };
     let statuses: Vec<TaskStatus> = available(objects, settings, now, &everything)?
         .into_iter()
-        .filter(|s| !s.outside)
+        .filter(|s| !s.outside && s.hidden_by.is_empty())
         .collect();
     let view = objects.snapshot();
     let evaluation = evaluate(&view, now, settings);
@@ -473,6 +495,7 @@ fn status_of(
         group: group_summary(&objects.tasks, evaluation, task),
         outside,
         elsewhere,
+        hidden_by: Vec::new(),
         inbox: computed.inbox,
         inherited: inheritance.of(task),
         next_repeat: crate::repeat::preview(&objects.tasks, task, now, &settings.zone),
@@ -501,7 +524,7 @@ pub fn forecast(
         .as_ref()
         .map(Options::from)
         .unwrap_or_default();
-    let sections = forecast(
+    let mut sections = forecast(
         &view,
         &evaluation,
         &options,
@@ -510,6 +533,22 @@ pub fn forecast(
         |task, computed| lens.task(task, computed),
     );
     let today = now.to_zoned(settings.zone.clone()).date();
+    // A closed box that hides leaves its tasks out of today and the
+    // flagged, which are now; the overdue and the days after keep them
+    // (ADR 0157 §4).
+    let boxes = crate::timebox::Boxes::new(&objects.timeboxes, &view, now, &settings.zone);
+    if !boxes.hide_nothing() {
+        for (section, rows) in &mut sections {
+            if matches!(section, Section::Flagged) || *section == Section::Day(today) {
+                rows.retain(|row| {
+                    evaluation
+                        .tasks
+                        .get(&row.task.id)
+                        .is_none_or(|state| boxes.hidden_by(row.task, state).is_empty())
+                });
+            }
+        }
+    }
     let last = horizon(today, &options);
     let instances = if options.events {
         let only = scope.map(|s| s.calendars.clone()).unwrap_or_default();
@@ -1571,6 +1610,108 @@ mod tests {
             folders(&objects, &settings(), now(), Sight::scope(Some(missing))),
             Err(ViewError::NoScope(missing))
         );
+    }
+
+    /// A timebox on Tuesdays 17:00-19:00 UTC that hides what its free
+    /// text names.
+    fn evening_box(text: &str) -> crate::api::Timebox {
+        serde_json::from_value(serde_json::json!({
+            "id": Id::new(),
+            "created": now(),
+            "modified": now(),
+            "title": "Abends",
+            "windows": [{"days": ["tu"], "from": "17:00:00", "to": "19:00:00"}],
+            "text": text,
+            "hide_outside": true,
+            "position": 0
+        }))
+        .unwrap()
+    }
+
+    /// ADR 0157 §3, §4: `/available` marks what a closed box hides and
+    /// keeps it, for a search and the box's own list; blocks, habits and the
+    /// forecast's today leave it out, the days after keep it; `timebox=`
+    /// lists the box's tasks; an unknown box is an error.
+    #[test]
+    fn a_closed_timebox_hides_its_tasks_from_the_lists() {
+        let mut objects = Objects::default();
+        let mut today = task("Angebot heute", 0);
+        today.schedule.planned = Some(crate::api::When::Date(now().to_zoned(TimeZone::UTC).date()));
+        let mut later = task("Angebot morgen", 1);
+        later.schedule.planned = Some(crate::api::When::Date("2026-11-11".parse().unwrap()));
+        let mut plain = task("Steuer", 2);
+        plain.schedule.planned = today.schedule.planned.clone();
+        objects.tasks = vec![today, later, plain];
+        let tb = evening_box("Angebot");
+        objects.timeboxes = vec![tb.clone()];
+
+        // Tuesday 12:00 UTC: closed.
+        let statuses =
+            available(&objects, &settings(), now(), &AvailableFilter::default()).unwrap();
+        let hidden: Vec<&str> = statuses
+            .iter()
+            .filter(|s| s.hidden_by == vec![tb.id])
+            .map(|s| s.task.title.as_str())
+            .collect();
+        assert_eq!(hidden.len(), 2, "{hidden:?}");
+        assert!(
+            statuses
+                .iter()
+                .any(|s| s.task.title == "Steuer" && s.hidden_by.is_empty())
+        );
+
+        let boxed = AvailableFilter {
+            timebox: Some(tb.id),
+            ..AvailableFilter::default()
+        };
+        assert_eq!(
+            shown_in(&objects, &boxed),
+            vec!["Angebot heute", "Angebot morgen"]
+        );
+        let missing = Id::new();
+        assert_eq!(
+            available(
+                &objects,
+                &settings(),
+                now(),
+                &AvailableFilter {
+                    timebox: Some(missing),
+                    ..AvailableFilter::default()
+                }
+            ),
+            Err(ViewError::NoTimebox(missing))
+        );
+
+        let all = perspective(serde_json::json!({"filter": "all"}));
+        objects.perspectives = vec![all.clone()];
+        let sections =
+            blocks(&objects, &settings(), now(), Sight::default(), all.id, None).unwrap();
+        let titles: Vec<&str> = sections
+            .iter()
+            .flat_map(|b| b.tasks.iter().map(|s| s.task.title.as_str()))
+            .collect();
+        assert_eq!(titles, vec!["Steuer"]);
+
+        let days = forecast(&objects, &[], &settings(), now(), Sight::default()).unwrap();
+        let on = |date: &str| -> Vec<String> {
+            let date: Date = date.parse().unwrap();
+            days.iter()
+                .filter(|d| d.date == Some(date))
+                .flat_map(|d| d.rows.iter().map(|r| r.status.task.title.clone()))
+                .collect()
+        };
+        assert_eq!(on("2026-11-10"), vec!["Steuer"]);
+        assert_eq!(on("2026-11-11"), vec!["Angebot morgen"]);
+
+        // Tuesday 18:00 UTC: open, nothing hidden.
+        let open: Timestamp = "2026-11-10T18:00:00Z".parse().unwrap();
+        let statuses = available(&objects, &settings(), open, &AvailableFilter::default()).unwrap();
+        assert!(statuses.iter().all(|s| s.hidden_by.is_empty()));
+        // A box that does not hide hides nothing.
+        objects.timeboxes[0].hide_outside = false;
+        let statuses =
+            available(&objects, &settings(), now(), &AvailableFilter::default()).unwrap();
+        assert!(statuses.iter().all(|s| s.hidden_by.is_empty()));
     }
 
     fn perspective(value: serde_json::Value) -> crate::api::Perspective {

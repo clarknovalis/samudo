@@ -1626,6 +1626,8 @@ struct AvailableQuery {
     /// Also what another own scope hides, marked (ADR 0124 §2).
     #[serde(default)]
     elsewhere: bool,
+    /// Only the open tasks of this timebox (ADR 0157 §3).
+    timebox: Option<Id>,
     /// Without the tasks themselves: `BareStatus`, for a client that has
     /// them from `GET /changes` (ADR 0065).
     #[serde(default)]
@@ -1638,6 +1640,7 @@ impl From<ViewError> for Failure {
             ViewError::NoScope(_)
             | ViewError::NoFocus(_)
             | ViewError::NoPerspective(_)
+            | ViewError::NoTimebox(_)
             | ViewError::NoHabit(_) => Failure::not_found(error.to_string()),
             ViewError::BadRequest(message) => Failure::bad_request(message),
             ViewError::Unprocessable(message) => unprocessable(message),
@@ -1693,6 +1696,7 @@ async fn available(
         focus: query.focus,
         perspective: query.perspective,
         elsewhere: query.elsewhere,
+        timebox: query.timebox,
     };
     let statuses = views::available(&objects, &settings, Timestamp::now(), &filter)?;
     if query.bare {

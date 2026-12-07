@@ -18,7 +18,84 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use samu_api::{Id, Timebox, TimeboxOccurrence};
 
+use crate::availability::{Snapshot, TaskState};
+use crate::query::{Filter, text_matches};
 use crate::scope::{holds, window_days};
+use samu_api::Task;
+
+/// Which boxes an open task is in, and which hide it now (ADR 0157 §2, §4).
+/// Made once per view from the boxes, the snapshot and now.
+pub struct Boxes<'a> {
+    boxes: Vec<Held<'a>>,
+}
+
+struct Held<'a> {
+    id: Id,
+    hides: bool,
+    open: bool,
+    filter: Filter<'a>,
+    text: &'a str,
+}
+
+impl<'a> Boxes<'a> {
+    #[must_use]
+    pub fn new(
+        timeboxes: &'a [Timebox],
+        snapshot: &Snapshot<'a>,
+        now: Timestamp,
+        zone: &TimeZone,
+    ) -> Self {
+        let boxes = timeboxes
+            .iter()
+            // A box without a search holds no task.
+            .filter(|t| !t.chips.is_empty() || !t.text.trim().is_empty())
+            .map(|t| Held {
+                id: t.id,
+                hides: t.hide_outside,
+                open: is_open(t, now, zone),
+                filter: Filter::new(&t.chips, snapshot, now, zone),
+                text: &t.text,
+            })
+            .collect();
+        Self { boxes }
+    }
+
+    /// Whether no box could hide anything, so the views can skip asking.
+    #[must_use]
+    pub fn hide_nothing(&self) -> bool {
+        !self.boxes.iter().any(|b| b.hides)
+    }
+
+    /// The boxes an open task is in: those whose search matches it.
+    /// Completed and dropped tasks are in none.
+    #[must_use]
+    pub fn of(&self, task: &Task, state: &TaskState) -> Vec<Id> {
+        if task.completed_at.is_some() || task.dropped_at.is_some() {
+            return Vec::new();
+        }
+        self.boxes
+            .iter()
+            .filter(|b| b.filter.matches(task, state) && text_matches(b.text, task))
+            .map(|b| b.id)
+            .collect()
+    }
+
+    /// The boxes that leave the task out of the lists now: at least one box
+    /// that hides holds it and none of its boxes is open. Empty when it is
+    /// shown.
+    #[must_use]
+    pub fn hidden_by(&self, task: &Task, state: &TaskState) -> Vec<Id> {
+        if self.hide_nothing() {
+            return Vec::new();
+        }
+        let ids = self.of(task, state);
+        let held: Vec<&Held<'_>> = self.boxes.iter().filter(|b| ids.contains(&b.id)).collect();
+        if held.iter().any(|b| b.open) {
+            return Vec::new();
+        }
+        held.iter().filter(|b| b.hides).map(|b| b.id).collect()
+    }
+}
 
 /// Whether `timebox` is open at `now` (ADR 0157 §2).
 #[must_use]
@@ -281,6 +358,100 @@ mod tests {
             found[0].end.as_second() - found[0].start.as_second(),
             23 * 3600
         );
+    }
+
+    /// ADR 0157 §4: a box that hides leaves its tasks out while it is
+    /// closed; an open box of the task, or a box that does not hide, does
+    /// not; a closed task is in no box; a box without a search holds none.
+    #[test]
+    fn a_closed_box_that_hides_leaves_its_tasks_out() {
+        use crate::availability::evaluate;
+        use crate::overlay::Objects;
+        use samu_api::{ScopeChip, ScopeChipKind, Tag, Tagging};
+
+        let zone = zone();
+        let tag = |title: &str| -> Tag {
+            serde_json::from_value(serde_json::json!({
+                "id": Id::new(), "created": "2026-12-01T00:00:00Z",
+                "modified": "2026-12-01T00:00:00Z", "title": title,
+                "status": "active", "exclusive": false, "position": 0
+            }))
+            .unwrap()
+        };
+        let (vibe, read) = (tag("vibecoding"), tag("lesen"));
+        let task = |title: &str, tags: &[&Tag]| {
+            let mut t: Task = serde_json::from_value(serde_json::json!({
+                "id": Id::new(), "created": "2026-12-01T00:00:00Z",
+                "modified": "2026-12-01T00:00:00Z", "title": title,
+                "flagged": false, "sequential": false,
+                "complete_with_last_child": false, "position": 0
+            }))
+            .unwrap();
+            t.tags = tags
+                .iter()
+                .enumerate()
+                .map(|(i, g)| Tagging {
+                    tag: g.id,
+                    position: i64::try_from(i).unwrap(),
+                })
+                .collect();
+            t
+        };
+        let both = task("Prototyp lesen", &[&vibe, &read]);
+        let coding = task("Prototyp", &[&vibe]);
+        let other = task("Steuer", &[]);
+        let mut done = task("Alt", &[&vibe]);
+        done.completed_at = Some(at("2026-12-02T00:00:00Z"));
+        let chip = |t: &Tag| ScopeChip {
+            kind: ScopeChipKind::Tag,
+            value: t.id.to_string(),
+            not: false,
+            group: 0,
+        };
+        let mut evening = timebox(0, vec![window(&[Weekday::Mo], "17:00", "19:00")]);
+        evening.chips = vec![chip(&vibe)];
+        evening.hide_outside = true;
+        // Reading is open every morning and does not hide.
+        let mut reading = timebox(1, vec![window(&[Weekday::Mo], "08:00", "10:00")]);
+        reading.chips = vec![chip(&read)];
+        let empty = Timebox {
+            hide_outside: true,
+            ..timebox(2, vec![])
+        };
+        let objects = Objects {
+            tags: vec![vibe.clone(), read.clone()],
+            tasks: vec![both.clone(), coding.clone(), other.clone(), done.clone()],
+            ..Objects::default()
+        };
+        let snapshot = objects.snapshot();
+        let boxes = [evening.clone(), reading.clone(), empty];
+        let ask = |now: &str| {
+            let now = at(now);
+            let settings = crate::availability::Settings::new(zone.clone());
+            let evaluation = evaluate(&snapshot, now, &settings);
+            let b = Boxes::new(&boxes, &snapshot, now, &zone);
+            let hidden = |t: &Task| b.hidden_by(t, &evaluation.tasks[&t.id]);
+            (
+                hidden(&both),
+                hidden(&coding),
+                hidden(&other),
+                hidden(&done),
+                b.of(&both, &evaluation.tasks[&both.id]),
+            )
+        };
+        // Monday 12:00 Berlin: both boxes closed.
+        let (both_h, coding_h, other_h, done_h, of_both) = ask("2026-12-07T11:00:00Z");
+        assert_eq!(coding_h, vec![evening.id]);
+        assert_eq!(both_h, vec![evening.id], "reading is closed too");
+        assert!(other_h.is_empty() && done_h.is_empty());
+        assert_eq!(of_both, vec![evening.id, reading.id]);
+        // Monday 09:00 Berlin: reading is open, so a task in it shows.
+        let (both_h, coding_h, ..) = ask("2026-12-07T08:00:00Z");
+        assert!(both_h.is_empty());
+        assert_eq!(coding_h, vec![evening.id]);
+        // Monday 18:00 Berlin: the evening is open.
+        let (both_h, coding_h, ..) = ask("2026-12-07T17:00:00Z");
+        assert!(both_h.is_empty() && coding_h.is_empty());
     }
 
     #[test]

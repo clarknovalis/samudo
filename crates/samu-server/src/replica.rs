@@ -973,6 +973,8 @@ struct AvailableQuery {
     /// Also what another own scope hides, marked (ADR 0124 §2).
     #[serde(default)]
     elsewhere: bool,
+    /// Only the open tasks of this timebox (ADR 0157 §3).
+    timebox: Option<Id>,
     #[serde(default)]
     bare: bool,
 }
@@ -991,6 +993,7 @@ async fn available(
         focus: query.focus,
         perspective: query.perspective,
         elsewhere: query.elsewhere,
+        timebox: query.timebox,
     };
     let statuses = views::available(&objects, &settings, Timestamp::now(), &filter)?;
     if query.bare {

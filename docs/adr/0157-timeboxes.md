@@ -171,3 +171,12 @@ asked to (visibility), and say when the room is used up (the clock).
   `text` and `chips` of the timebox itself, as a perspective holds them,
   not in a field `query`; a name is unique without regard to case, as a
   perspective's.
+- 2026-12-07: settled in the build, §2–§4: a box without a search holds
+  no task, so it cannot hide everything. `/available` keeps a hidden task
+  and marks it with `hidden_by`; the lists, blocks and habits leave it
+  out, a search and `/available?timebox=` (the box's own list) show it.
+  Of the forecast, today and the flagged leave it out; the overdue and
+  the days after keep it. `samu list` leaves it out unless `--search`,
+  `--query` or `--timebox` is given. In the app the lists, today and the
+  widget leave it out; its forecast and calendar keep it on every day,
+  today too, for now.

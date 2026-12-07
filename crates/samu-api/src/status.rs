@@ -49,6 +49,12 @@ pub struct TaskStatus {
     /// (ADR 0094, ADR 0124 §2). Counted for a hint, shown in no view.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elsewhere: Option<Id>,
+    /// Since samu-api 0.1.79: the timeboxes that leave it out of the lists
+    /// now, closed boxes that hide and hold it while none of its boxes is
+    /// open (ADR 0157 §4). Shown in no list but a box's own and a search;
+    /// counted for the hint when due. Empty when it is shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_by: Vec<Id>,
     /// In the inbox: no project, or one that is not there (ADR 0036 §6).
     /// Group by this, not by `task.project`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -89,6 +95,9 @@ pub struct BareStatus {
     pub outside: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elsewhere: Option<Id>,
+    /// ADR 0157 §4, as on [`TaskStatus`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_by: Vec<Id>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inbox: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -113,6 +122,7 @@ impl From<TaskStatus> for BareStatus {
             group,
             outside,
             elsewhere,
+            hidden_by,
             inbox,
             inherited,
             next_repeat,
@@ -129,6 +139,7 @@ impl From<TaskStatus> for BareStatus {
             group,
             outside,
             elsewhere,
+            hidden_by,
             inbox,
             inherited,
             next_repeat,

@@ -6994,6 +6994,32 @@ fn timeboxes_are_made_listed_changed_and_deleted() {
         0
     );
 
+    // ADR 0157 §4: a box without windows is never open; with --hide its
+    // tasks leave the list, but its own list and a search find them.
+    ok(server.samu(&["add", "Prototyp @vibecoding"], None));
+    ok(server.samu(&["add", "Steuer"], None));
+    ok(server.samu(&["timebox", "add", "Nie", "--hide", "@vibecoding"], None));
+    let titles = |args: &[&str]| -> Vec<String> {
+        let mut all = vec!["list", "--format", "json"];
+        all.extend_from_slice(args);
+        let listed = json_out(&server.samu(&all, None));
+        let mut titles: Vec<String> = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["title"].as_str().unwrap_or_default().to_string())
+            .collect();
+        titles.sort();
+        titles
+    };
+    assert_eq!(titles(&[]), vec!["Steuer"]);
+    assert_eq!(titles(&["--timebox", "nie"]), vec!["Prototyp"]);
+    assert_eq!(titles(&["--search", "Prototyp"]), vec!["Prototyp"]);
+    assert_eq!(code(&server.samu(&["list", "--timebox", "Keine"], None)), 3);
+    ok(server.samu(&["timebox", "set", "Nie", "--hide", "off"], None));
+    assert_eq!(titles(&[]), vec!["Prototyp", "Steuer"]);
+    ok(server.samu(&["timebox", "delete", "Nie"], None));
+
     ok(server.samu(&["timebox", "delete", "Abends"], None));
     assert!(
         stdout(&ok(server.samu(&["timebox", "list"], None)))

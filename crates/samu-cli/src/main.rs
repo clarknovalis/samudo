@@ -571,6 +571,10 @@ enum Command {
         /// the scope (ADR 0090 §2).
         #[arg(long)]
         perspective: Option<String>,
+        /// Only the open tasks of this timebox, by name or the start or end
+        /// of its id, also while it is closed (ADR 0157 §3).
+        #[arg(long)]
+        timebox: Option<String>,
         /// Only the id and what the server computed, not the task itself
         /// (GET /available?bare=true, ADR 0065).
         #[arg(long, conflicts_with_all = ["inbox", "tag", "flagged", "search", "query", "columns"])]
@@ -2603,6 +2607,7 @@ fn run(args: Args) -> Result<()> {
             no_scope,
             lens,
             perspective,
+            timebox,
             bare,
             columns,
             quadrants,
@@ -2703,6 +2708,9 @@ fn run(args: Args) -> Result<()> {
             if let Some(project) = project {
                 query.push(format!("project={}", resolve_project(&client, &project)?));
             }
+            if let Some(name) = &timebox {
+                query.push(format!("timebox={}", timeboxes::named(&client, name)?));
+            }
             // A search names what another own scope hides (ADR 0124 §3).
             let words =
                 search.is_some() || asked.as_ref().is_some_and(|(_, free)| !free.is_empty());
@@ -2733,6 +2741,24 @@ fn run(args: Args) -> Result<()> {
             // Due outside the scope: a hint, never a row (ADR 0035 §6).
             let outside = statuses.iter().filter(|s| s.outside).count();
             statuses.retain(|s| !s.outside);
+            // Hidden by a closed timebox: out of the list, but a search and
+            // the box itself find it; what is due is a hint (ADR 0157 §4).
+            if search.is_none() && asked.is_none() && timebox.is_none() {
+                let hidden = statuses
+                    .iter()
+                    .filter(|s| {
+                        !s.hidden_by.is_empty()
+                            && matches!(
+                                s.due,
+                                samu_api::DueState::Overdue | samu_api::DueState::Soon
+                            )
+                    })
+                    .count();
+                statuses.retain(|s| s.hidden_by.is_empty());
+                if hidden > 0 {
+                    eprintln!("{hidden} due, hidden by a timebox that is closed");
+                }
+            }
             if outside > 0 {
                 // Without a scope, what has an own scope is the hidden
                 // (ADR 0069 §7, ADR 0094 §4).
