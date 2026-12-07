@@ -447,6 +447,14 @@ Browser; ‹ Heute › blättert.
   Regel, sagt es die Meldungszeile, und der Drop bleibt. Monat und Liste
   zeigen keine Bänder, und der Kalender zeigt auch ausgeblendete
   Aufgaben.
+- **Sonnenstand**: mit einem Ort in den Kalender-Einstellungen ist die
+  Stundenskala von Tag und Woche in drei Tönen hinterlegt, Nacht,
+  bürgerliche Dämmerung und Tag, nach dem ersten gezeigten Tag, und jede
+  Tagesspalte hat eine feine Linie bei Sonnenauf- und -untergang, hinter
+  allem anderen. Weit im Norden folgt die Skala der Polarnacht
+  (höchstens Dämmerung um Mittag), der Mitternachtssonne (durchgehend
+  Tag) und der weißen Nacht (Dämmerung statt Nacht). Ohne Ort ist nichts
+  hinterlegt; Monat und Liste zeigen davon nichts.
 - **Liste**: ab heute, nur die Tage, an denen etwas ist, mit denselben
   Einträgen wie im Monat; zuerst 30 Tage, „Mehr“ lädt die nächsten 30.
   Zum Lesen und Springen; bearbeitet wird über das Blatt.
@@ -471,7 +479,11 @@ Text stehen und unverändert, bis man sie ersetzt.
   **Tags** (Status; Ablauf und Standard-Ablauf; Taste und Notiz eines
   Zustands, siehe [Abläufe](concepts.md#abläufe-und-zustände)); **Forecast** (mit der Uhrzeit,
   zu der sich Erinnerungen an Daten ohne Uhrzeit melden).
-- **„Kalender“**: Quellen, Farben, der Standardkalender für neue Termine.
+- **„Kalender“**: Quellen, Farben, der Standardkalender für neue Termine
+  und der **Ort für den Sonnenstand** als „Breite, Länge“ in Grad (etwa
+  `52.52, 13.40`; leer für keinen). Er wird auf zwei Nachkommastellen
+  gehalten, etwa einen Kilometer, und steht im Konto, gilt also auf
+  jedem Gerät.
   Der Editor eines CalDAV-Kalenders bietet „Weitere Kalender von *Host*“:
   die übrigen Kalender auf diesem Server, gefunden und hinzugefügt mit
   Nutzer und Passwort, die dieser schon hat (sie verlassen den Server

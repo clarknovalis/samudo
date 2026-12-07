@@ -414,6 +414,14 @@ Day, Week, Month or List, switched in the head and kept in the browser;
   the block's rule, the message line says so and the drop stands. The
   month and the list show no bands, and the calendar shows hidden tasks
   as well.
+- **Daylight**: with a location in the calendar settings, the hour scale
+  of Day and Week is shaded in three tones, night, civil twilight and
+  day, after the first day shown, and each day's column has a fine line
+  at sunrise and at sunset, behind everything. Far north the shading
+  follows the polar night (twilight around noon at most), the midnight
+  sun (day all through) and the white night (twilight instead of
+  night). Without a location nothing is shaded; the month and the list
+  show nothing of it.
 - **List**: from today, only the days with something on them, the same
   items as in the month; 30 days first, "More" adds the next 30. For
   reading and jumping; editing goes through the sheet.
@@ -438,7 +446,10 @@ stays as text and unchanged until you replace it.
   note, see [workflows](concepts.md#workflows-and-states)); **Forecast** (with the hour at
   which reminders on dates without a time go off).
 - **"Calendar"**: sources, colours, the default calendar for new
-  appointments. The editor of a CalDAV calendar offers "More calendars
+  appointments, and the **location for daylight** as "latitude,
+  longitude" in degrees (like `52.52, 13.40`; empty for none). It is
+  kept to two decimals, about a kilometre, and stored in the account, so
+  it holds on every device. The editor of a CalDAV calendar offers "More calendars
   from *host*": the other calendars on that server, found and added with
   the user and password this one already has (they never leave the
   server), each with a colour; those already there are greyed out. A

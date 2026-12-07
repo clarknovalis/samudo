@@ -443,6 +443,8 @@ samu settings set due-soon P3D
 samu settings set matrix-important A   # A or B: from which priority on a task is important
 samu settings set matrix-urgent-tag today   # a tag by name or path, or none
 samu settings set matrix-flag on       # a flagged task is urgent
+samu settings set location 52.52,13.40   # latitude,longitude for daylight; none removes it
+samu sun --from 2026-12-21 --to 2026-12-27   # dawn, sunrise, sunset, dusk per day
 ```
 
 `samu list` leaves out what a closed timebox hides and says on stderr

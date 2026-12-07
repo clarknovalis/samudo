@@ -63,7 +63,8 @@ network or a dependency.
      (`{ "latitude": 52.52, "longitude": 13.40 }`, absent when none); `GET
      /sun?from&to` with one `SunDay { date, dawn, sunrise, sunset, dusk,
      polar }` per day, for clients without `samu-core`, like
-     `/timeboxes/occurrences` (0157 §7).
+     `/timeboxes/occurrences` (0157 §7). A restricted session (0095)
+     may not ask it, as the location is the account's.
    - `samu-store`: a numbered migration adds the column to `settings`.
    - CLI: `samu settings set location 52.52,13.40` (and `none`), `samu
      sun [--from --to]`.
@@ -88,3 +89,5 @@ network or a dependency.
 
 - 2026-12-07: drafted.
 - 2026-12-07: accepted as drafted.
+- 2026-12-07: built; §4 adds that a restricted session may not ask
+  `/sun`.

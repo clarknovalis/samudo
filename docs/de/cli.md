@@ -444,6 +444,8 @@ samu settings set due-soon P3D
 samu settings set matrix-important A   # A oder B: ab welcher Priorität eine Aufgabe wichtig ist
 samu settings set matrix-urgent-tag heute   # ein Tag per Name oder Pfad, oder none
 samu settings set matrix-flag on       # eine markierte Aufgabe ist dringend
+samu settings set location 52.52,13.40   # Breite,Länge für den Sonnenstand; none entfernt ihn
+samu sun --from 2026-12-21 --to 2026-12-27   # Dämmerung, Auf- und Untergang je Tag
 ```
 
 `samu list` lässt weg, was eine geschlossene Timebox ausblendet, und sagt

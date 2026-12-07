@@ -60,6 +60,7 @@ the account is 404.
 | `GET /alarms` | the reminders of tasks and appointments that go off in a window of at most seven days, by time; `tasks`, `appointments` and `timeboxes` (each `true` when missing) say which; the end of a timebox while a clock runs on one of its tasks carries `timebox` |
 | `GET /clocks/report`, `GET /report` | time and the report; `/report` takes `parts=done,worked,time,timeboxes`, and without `parts` has `timeboxes` (`[{timebox, planned, clocked, outside}]`, seconds) when the account has a box |
 | `GET /timeboxes/occurrences?from=&to=` | when the timeboxes are open on those days of the account's zone (at most a year): `[{timebox, start, end}]`, by start; a block (a timebox with `start` and `end`) is one occurrence, and a template's occurrence that a block with `template` and `replaces` moves or skips is the block's |
+| `GET /sun?from=&to=` | the sun at the account's `location` on those days of its zone (at most a year): `[{date, dawn, sunrise, sunset, dusk, polar}]`, one per day; civil twilight, an instant the day lacks is absent and `polar` (`night`, `midnight_sun`, `white_night`) says why; `[]` without a location |
 | `GET /scopes/scheduled` | which scope the schedules choose now, and until when |
 | `GET /blobs/{sha256}` | the file behind an attachment |
 | `GET /export` | the whole account (see [Self-hosting](self-hosting.md#export-and-restore)) |
