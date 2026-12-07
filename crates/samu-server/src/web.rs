@@ -418,6 +418,7 @@ pub(crate) const FILES: &[(&str, &str, &str)] = &[
         include_str!("../../../web/lib/timeboxes.js"),
         JS,
     ),
+    ("lib/sun.js", include_str!("../../../web/lib/sun.js"), JS),
     (
         "lib/matrix.js",
         include_str!("../../../web/lib/matrix.js"),

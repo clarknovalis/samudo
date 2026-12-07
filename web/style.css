@@ -1048,6 +1048,30 @@ table.report tr.openable:hover { background: var(--select); }
    title only; the time stands at the grid and in the tooltip. A tall one
    drops it when not even the time fits. Not while it is dragged. */
 .cal .block { container-type: inline-size; }
+/* Daylight (ADR 0158 §3): the hour scale in three tones after the first
+   day shown, and a fine line at sunrise and sunset in each column, in the
+   twilight's colour, behind everything. */
+:root {
+  --sun-night: color-mix(in srgb, var(--blue-dot) 24%, var(--bg));
+  --sun-twilight: color-mix(in srgb, var(--orange-dot) 24%, var(--bg));
+  --sun-day: color-mix(in srgb, var(--yellow-dot) 10%, var(--bg));
+  --sun-line: color-mix(in srgb, var(--orange-dot) 50%, transparent);
+}
+/* Dark: the night stays near the page, the day is the lighter tone. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sun-night: color-mix(in srgb, var(--blue-dot) 7%, var(--bg));
+    --sun-twilight: color-mix(in srgb, var(--orange-dot) 20%, var(--bg));
+    --sun-day: color-mix(in srgb, var(--yellow-dot) 22%, var(--bg));
+  }
+}
+:root[data-theme="dark"] {
+  --sun-night: color-mix(in srgb, var(--blue-dot) 7%, var(--bg));
+  --sun-twilight: color-mix(in srgb, var(--orange-dot) 20%, var(--bg));
+  --sun-day: color-mix(in srgb, var(--yellow-dot) 22%, var(--bg));
+}
+.cal-grid .hours.sunlit span { color: var(--muted); }
+.cal .sunline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--sun-line); z-index: 0; pointer-events: none; }
 /* A timebox's band (ADR 0157 §3): tinted behind the blocks, the whole
    width of the day; clicks and drops go through to the column, only its
    title takes one. */

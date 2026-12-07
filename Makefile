@@ -88,6 +88,7 @@ web-check:
 	node web/tests/local.mjs
 	node web/tests/calendar.mjs
 	node web/tests/calendardrop.mjs
+	node web/tests/sun.mjs
 	node web/tests/drawn.mjs
 	node web/tests/checklist.mjs
 	node web/tests/text.mjs

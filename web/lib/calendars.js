@@ -18,6 +18,7 @@ import { api, change } from "./api.js";
 import { el, uuidv7 } from "./dom.js";
 import { EXAMPLES, LINK_TEMPLATES } from "./addresses.js";
 import { byId, state, update } from "./state.js";
+import { locationText, parseLocation } from "./sun.js";
 import { locale, tr } from "./i18n.js";
 
 const fields = new Map();
@@ -224,6 +225,7 @@ function list() {
     el("button", { type: "button", class: chosen === "new" ? "current" : null, text: tr("+ Kalender"), onclick: () => { chosen = "new"; update({}); } }),
     el("button", { type: "button", class: chosen === "discover" ? "current" : null, text: tr("Auf CalDAV-Server finden"), onclick: () => { chosen = "discover"; update({}); } }),
     defaultChoice(),
+    locationChoice(),
   ]);
 }
 
@@ -255,6 +257,39 @@ function defaultChoice() {
         ...writable.map((c) => el("option", { value: c.id, text: c.title, selected: c.id === current })),
       ],
     ),
+  ]);
+}
+
+// The account's location for the sun of the calendar (ADR 0158 §1, §4):
+// both degrees at once, empty for none.
+function locationChoice() {
+  const s = state.accountSettings;
+  if (!s) return null;
+  return el("div", { class: "default-calendar" }, [
+    el("label", { class: "field", for: "location", text: tr("Ort für den Sonnenstand") }),
+    el("input", {
+      id: "location",
+      type: "text",
+      inputmode: "decimal",
+      autocomplete: "off",
+      placeholder: "52.52, 13.40",
+      value: locationText(s.location),
+      onchange: async (event) => {
+        const value = parseLocation(event.target.value);
+        if (value === undefined) {
+          update({ message: tr("Breite und Länge in Grad, durch ein Komma getrennt, etwa 52.52, 13.40.") });
+          return;
+        }
+        try {
+          await api.write([change.set(s.id, "location", value)]);
+          s.location = value ?? undefined;
+          update({ message: null });
+        } catch (error) {
+          update({ message: error.message });
+        }
+      },
+    }),
+    el("p", { class: "quiet", text: tr("Breite, Länge in Grad, zwei Nachkommastellen reichen. Tag und Woche zeigen damit links Nacht, Dämmerung und Tag und im Raster Sonnenauf- und -untergang. Leer zeigt nichts.") }),
   ]);
 }
 

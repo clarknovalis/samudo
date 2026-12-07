@@ -177,6 +177,8 @@ export const api = {
     get(`/alarms?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&tasks=${tasks}&appointments=${appointments}&timeboxes=${timeboxes}`),
   // ADR 0157 §2: when the timeboxes are open, days in the account's zone.
   timeboxOccurrences: (from, to) => get(`/timeboxes/occurrences?from=${from}&to=${to}`),
+  // ADR 0158 §4: the sun at the account's location, days in its zone.
+  sun: (from, to) => get(`/sun?from=${from}&to=${to}`),
   // An edit or a delete of an appointment or of occurrences of its
   // repetition (ADR 0068 §5); samu-core makes the changes.
   async editAppointment(id, edit) {

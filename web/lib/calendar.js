@@ -33,6 +33,7 @@ import { appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay
 import { el, replace } from "./dom.js";
 import { isOpen, state, statusOf, update } from "./state.js";
 import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
+import { gradient, lines as sunLines, phases, sunDays, timeline } from "./sun.js";
 import { blockDialog, boxOccurrences, deleteBlock, editBlock, fitsRule, isTemplate, moveOccurrence, newBlock, skipOccurrence } from "./timeboxes.js";
 import { addDays, shortDay, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
@@ -715,9 +716,14 @@ function ruleWord(tasks, at) {
   }
 }
 
-function column(day, blocks, bands = []) {
+// A fine line at sunrise and at sunset (ADR 0158 §3), behind everything.
+const sunLine = (line) =>
+  el("div", { class: `sunline ${line.key}`, "aria-hidden": "true", style: `top: ${(line.minute / 60) * HOUR}px` });
+
+function column(day, blocks, bands = [], sun = []) {
   const parts = lanes(blocks.map((b) => onDay(b, day)).filter(Boolean));
   const children = [
+    ...sunLines(sun, day).map(sunLine),
     ...bands.map((b) => onDay(b, day)).filter(Boolean).map(timeboxBand),
     ...parts.map((part) => place(part.kind === "task" ? taskBlock(part) : appointmentBlock(part), part)),
   ];
@@ -1338,15 +1344,19 @@ function calendarView() {
     ),
   ]);
 
+  // ADR 0158 §3: the scale in the sun's three tones, after the first
+  // day shown; nothing without a location.
+  const sun = timeline(sunDays(addDays(days[0], -1), addDays(days[days.length - 1], 1)));
+  const sunlit = gradient(phases(sun, days[0]));
   const hours = el(
     "div",
-    { class: "hours", "aria-hidden": "true" },
+    { class: sunlit ? "hours sunlit" : "hours", "aria-hidden": "true", style: sunlit ? `background: ${sunlit}` : null },
     Array.from({ length: 24 }, (_, h) => el("span", { text: h ? `${pad(h)}:00` : "" })),
   );
   const body = el(
     "div",
     { class: "cal-body", onscroll: (event) => (scrolled = event.target.scrollTop) },
-    el("div", { class: "cal-grid", style: `${columns}; --hour: ${HOUR}px` }, [hours, ...days.map((day) => column(day, blocks, bands))]),
+    el("div", { class: "cal-grid", style: `${columns}; --hour: ${HOUR}px` }, [hours, ...days.map((day) => column(day, blocks, bands, sun))]),
   );
   // Drawn into the page by the caller; then the hours go back where they were.
   queueMicrotask(() => {
