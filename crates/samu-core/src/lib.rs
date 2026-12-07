@@ -47,6 +47,7 @@ pub mod repeat;
 pub mod report;
 pub mod scope;
 pub mod share;
+pub mod sun;
 pub mod table;
 pub mod tagfields;
 pub mod timebox;
