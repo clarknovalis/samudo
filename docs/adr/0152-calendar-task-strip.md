@@ -73,8 +73,16 @@ this builds on.
    minutes. The edge writes the field the length comes from:
    `planned_duration` when the task has one, else `estimate`, so the
    block always follows the pointer. A block that stands there only by
-   `due` cannot be dragged. Appointments stay as they are: they are
-   edited in their sheet only (0068 §11).
+   `due` cannot be dragged.
+
+   An appointment in a writable calendar is moved the same way, on the
+   same grid, and its lower edge writes its end (0068 §11). Into the band
+   it becomes one of whole days, as many as it lay on; a bar of whole
+   days dropped into the hours becomes one of an hour. In the month a
+   line moves to another day with its time of day. One of a series asks
+   after the drop which occurrences, "Only this" chosen, and Esc takes
+   the move back. What the sheet cannot edit, an ICS subscription or an
+   invitation (0068 §2), cannot be dragged.
 
    A task's line in the month can be moved to another day, or back onto
    the strip. On another day a time of day stays what it was, with the
@@ -105,3 +113,5 @@ this builds on.
 - 2026-12-01: §4 named only blocks; the lines of the month are moved as
   well. §3 made every drop in the month a whole day, which would have
   taken the time from a task moved from one day to another.
+- 2026-12-07: §4 left appointments to their sheet; they are moved and
+  stretched in the grid, the band and the month as well.

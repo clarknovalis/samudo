@@ -127,8 +127,12 @@ the first round.
       "Delete", for series with the choice "Only this / This and
       following / All". In the calendar view a click on free space creates
       an appointment (one hour), a click on a day's header an all-day one;
-      in the forecast a day's header creates an all-day one. Dragging
-      appointments comes with the second round of the view.
+      in the forecast a day's header creates an all-day one. In the
+      calendar an appointment's block, bar or line is moved and its lower
+      edge stretched (ADR 0152 §4); for a series a menu after the drop
+      asks "Only this / This and following / All". Clients send "all"
+      with the series' own start, moved by as much as the occurrence
+      was: §4 sets the patch's start on the series.
     - **App:** the same sheet with "Edit". "Open in calendar app" and
       `ACTION_INSERT` from ADR 0049 stay, for invitations and as an
       alternative.
@@ -170,3 +174,7 @@ the first round.
 - 2026-11-13 (ADR 0097 §3): §6 followed redirects to any host.
 - 2026-11-13 (ADR 0101): §3 did not name `alarms`; §12 excluded VALARM
   altogether.
+- 2026-12-07: §11 left dragging appointments for later; the web
+  calendar now moves and stretches them (ADR 0152 §4). The sheet sent
+  "all" with the start of the occurrence shown, which made a later
+  occurrence the first of its series.
