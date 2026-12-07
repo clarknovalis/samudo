@@ -87,6 +87,10 @@ export const showsBlocks = () => Boolean(blocksShown());
 // block of a block perspective has its own.
 const filtered = () => !["today", "forecast", "calendar", "stuck", "review", "time"].includes(shown().kind) && !blocksShown();
 
+// Whether the list's filter keeps a task of the open view: what the tags
+// pane counts (ADR 0159 §2).
+export const filterKeeps = (status) => !filtered() || matches(status);
+
 // Completing goes through the inspector, which first sends what it holds
 // (e72d21c3).
 export { setDone };

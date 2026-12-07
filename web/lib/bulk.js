@@ -285,6 +285,23 @@ export function dropTasks(project) {
   if (list.length) moveMany(list, project, null);
 }
 
+// Tasks dropped on an entry of the pane or the bar (ADR 0159 §4): a tag
+// added, the flag set, `planned` set to a day.
+function takeDragged() {
+  const ids = dragged ?? [];
+  dragged = null;
+  return ids.map((id) => statusOf(id)?.task).filter(Boolean);
+}
+
+export function dropTag(tag) {
+  const list = takeDragged().filter((t) => !(t.tags ?? []).some((x) => x.tag === tag));
+  return write(list.map((t) => change.addTag(t.id, tag)));
+}
+
+export const dropFlag = () => write(takeDragged().filter((t) => !t.flagged).map((t) => change.set(t.id, "flagged", true)));
+
+export const dropPlanned = (day) => write(takeDragged().map((t) => change.set(t.id, "planned", { date: day })));
+
 export function forgetDrag() {
   dragged = null;
 }

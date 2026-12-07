@@ -1400,4 +1400,7 @@ export const EN = {
   // The bar and its pane (ADR 0159).
   "Projekte nach Status": "Projects by status",
   "Spalte der Ansicht": "Pane of the view",
+  "Tags": "Tags",
+  "Keine Tags mit Treffern": "No tags with matches",
+  "Titel in der Leiste zeigen": "Show titles in the bar",
 };

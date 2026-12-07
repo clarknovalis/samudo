@@ -319,7 +319,12 @@ button.danger { background: var(--overdue-bg); border-color: var(--overdue); col
 #pane .tree-head { display: flex; align-items: center; gap: 4px; }
 #pane .tree-head h2 { flex: 1; }
 /* The bar's menu button lies over the count's place, so titles keep their room. */
-#views .place-row > button.more { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: var(--side); }
+#views .place-row > button.more { display: none; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: var(--side); visibility: visible; }
+#views .place-row:hover > button.more, #views .place-row:focus-within > button.more, #views .place-row.menu-open > button.more { display: block; }
+#views .place-row:hover .count, #views .place-row:focus-within .count, #views .place-row.menu-open .count { visibility: hidden; }
+#pane .empty { padding: 4px 10px; font-size: 13px; color: var(--muted); }
+#pane .fold-room { flex: none; width: 20px; }
+#pane .place-row > button.view { flex: 1; min-width: 0; }
 #pane .pane-status { font-size: 12px; padding: 1px 4px; max-width: 8.5em; }
 #sidebar .brand { padding: 14px 18px 10px; line-height: 0; }
 #sidebar .brand .logo { height: 56px; width: auto; }
@@ -1293,7 +1298,8 @@ body[data-bar-titles="off"] #sidebar .brand { flex-direction: column; padding: 1
 body[data-bar-titles="off"] #sidebar .brand .logo { display: none; }
 body[data-bar-titles="off"] #sidebar .brand .broom { display: block; }
 body[data-bar-titles="off"] #sidebar .side-scroll { padding: 6px 6px 12px; gap: 10px; }
-body[data-bar-titles="off"] #views button.more { display: none; }
+body[data-bar-titles="off"] #views .place-row > button.more { display: none !important; }
+body[data-bar-titles="off"] #views .place-row .count { visibility: visible !important; }
 body[data-bar-titles="off"] #sidebar .view .emoji-icon { width: 20px; font-size: 18px; }
 body[data-bar-titles="off"] #sidebar li > button.view { position: relative; justify-content: center; padding: 8px 0; }
 body[data-bar-titles="off"] #sidebar .view .icon { width: 20px; height: 20px; color: var(--fg); }

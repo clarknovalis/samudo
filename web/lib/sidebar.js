@@ -8,7 +8,7 @@
 // moves and folds projects and folders (ADR 0041).
 
 import { api, change } from "./api.js";
-import { draggedTasks, dropTasks, forgetDrag } from "./bulk.js";
+import { draggedTasks, dropFlag, dropPlanned, dropTag, dropTasks, forgetDrag } from "./bulk.js";
 import { $, el, icon, replace } from "./dom.js";
 import { openPlacePalette } from "./palette.js";
 import { byPosition, createPlace, movePlace, placeOf, renamePlace, subtree } from "./placeops.js";
@@ -31,6 +31,7 @@ import { openSettings } from "./settings.js";
 import { matcher } from "./query.js";
 import { byId, chooseFocus, isOpen, onlyIn, searching, shown, state, toggleFold, update } from "./state.js";
 import { focusPath } from "./jump.js";
+import { filterKeeps } from "./list.js";
 import { addDays, dayOf, today } from "./words.js";
 import { canHandOver, handOver } from "./handover.js";
 import { tr } from "./i18n.js";
@@ -299,7 +300,7 @@ function item(view, title, glyph = null) {
     "li",
     {
       class: ["place-row", current ? "current" : null, menu?.id === key ? "menu-open" : null].filter(Boolean).join(" "),
-      ...entryTarget(key, view.kind === "inbox" ? taskTarget(null) : null),
+      ...entryTarget(key, barDrop(view.kind)),
     },
     [
       viewButton(view, title, n, glyph, (event) => barClick(key, key === PERSPECTIVES ? null : view, event)),
@@ -309,6 +310,15 @@ function item(view, title, glyph = null) {
         : null,
     ],
   );
+}
+
+// What a task dropped on an entry of the bar does (ADR 0159 §4): Inbox
+// takes it out of its project, Flagged flags it, Today plans it for today.
+function barDrop(kind) {
+  if (kind === "inbox") return taskTarget(null);
+  if (kind === "flagged") return taskTarget(null, dropFlag);
+  if (kind === "today") return taskTarget(null, () => dropPlanned(today()));
+  return null;
 }
 
 // --- Dragging in the upper list (ADR 0142 §3) ---------------------------
@@ -774,7 +784,8 @@ function drawPerspectives(step) {
 // --- Dragging (ADR 0041 §6) --------------------------------------------
 
 // Tasks from the list drop on a project or the inbox (ADR 0052 §5).
-function taskTarget(project) {
+// `drop`: what a drop does instead, on a tag, the flag or a day (ADR 0159 §4).
+function taskTarget(project, drop = () => dropTasks(project)) {
   return {
     ondragover: (event) => {
       if (!draggedTasks()) return;
@@ -792,7 +803,7 @@ function taskTarget(project) {
       clearDrop();
       if (!draggedTasks()) return;
       event.preventDefault();
-      dropTasks(project);
+      drop();
     },
   };
 }
@@ -1067,6 +1078,90 @@ function projectRow(project, depth, plain = false) {
   );
 }
 
+// --- The panes besides projects and perspectives (ADR 0159 §2) -----------
+
+function drawPaneBody() {
+  const body = $("pane-body");
+  if (pane.shown && pane.kind === "tags") replace(body, tagPane());
+  else replace(body);
+}
+
+// A row of a pane that picks: `id` is what it picks, `depth` its indent.
+function pickRow(id, label, n, { depth = 0, fold = null, drop = null, extra = null } = {}) {
+  const picked = pickedNow().includes(id);
+  return el(
+    "li",
+    {
+      class: ["place-row", picked ? "current" : null].filter(Boolean).join(" "),
+      style: depth ? `padding-left: ${depth * 14}px` : null,
+      ...(drop ? taskTarget(null, drop) : {}),
+    },
+    [
+      fold,
+      el("button", { type: "button", class: "view", "aria-pressed": String(picked), onclick: (event) => pickClick(id, event) }, [
+        el("span", { class: "label", text: label }),
+        extra,
+        n ? el("span", { class: "count", text: String(n) }) : null,
+      ]),
+    ],
+  );
+}
+
+function foldButton(id, title, hasChildren) {
+  if (!hasChildren) return el("span", { class: "fold-room" });
+  const folded = state.folded.has(id);
+  return el("button", {
+    type: "button",
+    class: "fold",
+    "aria-expanded": folded ? "false" : "true",
+    "aria-label": folded ? tr("{title} aufklappen", { title }) : tr("{title} zuklappen", { title }),
+    text: folded ? "▸" : "▾",
+    onclick: () => toggleFold(id),
+  });
+}
+
+// The tag tree, only the tags with tasks the list of the open view shows,
+// each with their count; a tag counts what its tags below have.
+function tagPane() {
+  const view = shown();
+  const tags = new Map(state.tags.map((t) => [t.id, t]));
+  const under = new Map();
+  for (const s of state.statuses) {
+    if (!viewHolds(s, view) || !filterKeeps(s)) continue;
+    for (const { tag } of s.task.tags ?? []) {
+      const seen = new Set();
+      for (let id = tag; id && !seen.has(id); id = tags.get(id)?.parent) {
+        seen.add(id);
+        if (!under.has(id)) under.set(id, new Set());
+        under.get(id).add(s.task.id);
+      }
+    }
+  }
+  const children = (parent) =>
+    state.tags.filter((t) => (t.parent ?? null) === parent && t.status !== "dropped" && under.has(t.id)).sort(byPosition);
+  const rows = [];
+  const walk = (parent, depth, seen) => {
+    for (const tag of children(parent)) {
+      if (seen.has(tag.id)) continue;
+      seen.add(tag.id);
+      const below = children(tag.id).length > 0;
+      rows.push(
+        pickRow(tag.id, tag.title, under.get(tag.id).size, {
+          depth,
+          fold: foldButton(tag.id, tag.title, below),
+          drop: () => dropTag(tag.id),
+        }),
+      );
+      if (below && !state.folded.has(tag.id)) walk(tag.id, depth + 1, seen);
+    }
+  };
+  walk(null, 0, new Set());
+  return [
+    el("div", { class: "tree-head" }, el("h2", { text: tr("Tags") })),
+    el("ul", { class: "pane-list" }, rows.length ? rows : el("li", { class: "empty", text: tr("Keine Tags mit Treffern") })),
+  ];
+}
+
 // Building the rows moves the draft field into a new row, which takes its
 // focus: while drawing, its blur is not a leaving.
 export function renderSidebar() {
@@ -1137,6 +1232,7 @@ function drawSidebar() {
     }
     if (!plain && drafting("project", folder)) into.push(draftRow(depth));
   };
+  drawPaneBody();
   if (!pane.shown || pane.kind !== "projects") {
     replace($("tree-head"));
     replace($("tree"));

@@ -20,6 +20,7 @@ import {
   toPerspectives,
 } from "./arrange.js";
 import { el } from "./dom.js";
+import { keepPane, paneKept } from "./panes.js";
 import { perspectiveOf, perspectives } from "./perspectives.js";
 import { update } from "./state.js";
 import { tr } from "./i18n.js";
@@ -158,5 +159,17 @@ export function sidebarPane() {
       text: tr("Alle wieder zeigen"),
       onclick: () => save(showAll(a)),
     }),
+    // ADR 0159 §6: the bar with its titles or as icons beside the pane.
+    el("label", { class: "check" }, [
+      el("input", {
+        type: "checkbox",
+        checked: paneKept().titles,
+        onchange: (event) => {
+          keepPane({ ...paneKept(), titles: event.target.checked });
+          update({});
+        },
+      }),
+      el("span", { text: tr("Titel in der Leiste zeigen") }),
+    ]),
   ]);
 }
