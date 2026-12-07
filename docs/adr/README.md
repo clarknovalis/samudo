@@ -84,3 +84,4 @@ its citations in the code have no target.
 | [0154](0154-watches.md) | accepted | Watches: the Android app answers a small contract of lists and actions to other apps on the phone, each kind of watch is an adapter app of its own; no vendor library in samudo |
 | [0155](0155-focus.md) | accepted | Focus: narrow every view to one folder, project or tag inside the chosen scope, kept per device, shown under the logo |
 | [0156](0156-reviewing-folders-and-tags.md) | accepted | Reviewing folders and tags: an interval per folder and tag, none by default; a folder reviewed with its projects, a tag with its open tasks |
+| [0157](0157-timeboxes.md) | draft | Timeboxes: fixed rooms in the day for what a search names; a band in the calendar, a switch per box that hides its tasks outside its times, an alarm when the room is over, budget against actual in the report |
