@@ -18,7 +18,7 @@ use crate::api::{
     CaptureRequest, CaptureResponse, Change, ClockReport, ClockReportBy, DueState, Folder,
     ForecastKind, ForecastRow, ForecastSection, ForecastWhy, Hlc, Id, Inline, LinkClass,
     LinkedObject, ObjectKind, Project, ProjectAvailability, ProjectStatus, Report, ReportPart,
-    ReportWorked, ScheduledScope, Scope, Tagging, Task, TaskStatus,
+    ReportWorked, ReviewItem, ReviewKind, ScheduledScope, Scope, Tagging, Task, TaskStatus,
 };
 use crate::availability::{Evaluation, Settings, TaskState, evaluate, group_summary};
 use crate::overlay::Objects;
@@ -953,6 +953,42 @@ pub fn folders(
     Ok(out)
 }
 
+/// `GET /reviews`: the folders, tags and projects due for review that
+/// the scope and focus show, by review date (ADR 0156 §4). A folder by
+/// what [`Lens::folder`] keeps, a tag by [`Lens::tag`], a project as
+/// `GET /available/projects?review=true` has it.
+pub fn reviews(
+    objects: &Objects,
+    settings: &Settings,
+    now: Timestamp,
+    sight: Sight,
+) -> Result<Vec<ReviewItem>, ViewError> {
+    let view = objects.snapshot();
+    let lens = lens_of(objects, &view, sight, now, settings)?;
+    let today = now.to_zoned(settings.zone.clone()).date();
+    let zone = &settings.zone;
+    let mut out: Vec<(ReviewItem, u8, i64)> = Vec::new();
+    let mut push = |kind, rank, id, position, review: Option<Date>| {
+        if let Some(review) = review.filter(|date| *date <= today) {
+            out.push((ReviewItem { kind, id, review }, rank, position));
+        }
+    };
+    for folder in objects.folders.iter().filter(|f| lens.folder(f)) {
+        let review = crate::availability::folder_review_date(folder, zone);
+        push(ReviewKind::Folder, 0, folder.id, folder.position, review);
+    }
+    for tag in objects.tags.iter().filter(|t| lens.tag(t)) {
+        let review = crate::availability::tag_review_date(tag, zone);
+        push(ReviewKind::Tag, 1, tag.id, tag.position, review);
+    }
+    for project in objects.projects.iter().filter(|p| lens.project(p)) {
+        let review = crate::availability::review_date(project, zone);
+        push(ReviewKind::Project, 2, project.id, project.position, review);
+    }
+    out.sort_by_key(|(item, rank, position)| (item.review, *rank, *position, item.id));
+    Ok(out.into_iter().map(|(item, _, _)| item).collect())
+}
+
 /// `GET /scopes/scheduled`: what the schedules of the scopes say now
 /// (ADR 0043 §7).
 #[must_use]
@@ -1466,7 +1502,7 @@ fn capture_edit(
 #[allow(clippy::unwrap_used, reason = "tests may unwrap")]
 mod tests {
     use super::*;
-    use crate::api::{ProjectStatus, Schedule};
+    use crate::api::{ProjectStatus, Schedule, Tag};
     use jiff::tz::TimeZone;
 
     fn now() -> Timestamp {
@@ -2319,5 +2355,126 @@ mod tests {
         button.template = Some("01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e80".parse().unwrap());
         let made = capture(&objects, &settings(), &button, now(), &stamp, &mut Id::new).unwrap();
         assert_eq!(made.answer.reminders.len(), 2);
+    }
+
+    /// A folder, tag or project from its JSON form, active and created
+    /// on 1 November unless `value` says otherwise.
+    fn with_defaults(value: &serde_json::Value) -> serde_json::Value {
+        let mut base = serde_json::json!({
+            "id": Id::new(),
+            "created": "2026-11-01T08:00:00Z",
+            "modified": "2026-11-01T08:00:00Z",
+            "status": "active",
+        });
+        if let (Some(base), Some(more)) = (base.as_object_mut(), value.as_object()) {
+            base.extend(more.clone());
+        }
+        base
+    }
+
+    macro_rules! object {
+        ($value:expr) => {
+            serde_json::from_value(with_defaults(&$value)).unwrap()
+        };
+    }
+
+    fn reviewed(objects: &Objects, sight: Sight) -> Vec<(ReviewKind, Id, Date)> {
+        reviews(objects, &settings(), now(), sight)
+            .unwrap()
+            .into_iter()
+            .map(|item| (item.kind, item.id, item.review))
+            .collect()
+    }
+
+    /// ADR 0156 §1, §2, §4: a folder or tag with an interval comes up as a
+    /// project does, `next_review` first; none without an interval, none
+    /// dropped; a tag on hold comes up; all by date.
+    #[test]
+    fn folders_and_tags_come_up_for_review_by_date() {
+        let mut objects = Objects::default();
+        let week = |extra: serde_json::Value| {
+            let mut value = serde_json::json!({ "title": "x", "review_interval": "P1W" });
+            if let (Some(value), Some(extra)) = (value.as_object_mut(), extra.as_object()) {
+                value.extend(extra.clone());
+            }
+            value
+        };
+        let folder: Folder = object!(week(serde_json::json!({})));
+        let quiet: Folder = object!(serde_json::json!({ "title": "no interval" }));
+        let gone: Folder = object!(week(serde_json::json!({ "status": "dropped" })));
+        let held: Tag = object!(week(serde_json::json!({
+            "status": "on_hold",
+            "next_review": "2026-11-03",
+        })));
+        let later: Tag = object!(week(serde_json::json!({
+            "last_reviewed": "2026-11-09T08:00:00Z",
+        })));
+        let project: Project = object!(week(serde_json::json!({ "kind": "parallel" })));
+        let (f, h, p) = (folder.id, held.id, project.id);
+        objects.folders = vec![folder, quiet, gone];
+        objects.tags = vec![held, later];
+        objects.projects = vec![project];
+
+        let nov8 = jiff::civil::date(2026, 11, 8);
+        assert_eq!(
+            reviewed(&objects, Sight::default()),
+            [
+                (ReviewKind::Tag, h, jiff::civil::date(2026, 11, 3)),
+                (ReviewKind::Folder, f, nov8),
+                (ReviewKind::Project, p, nov8),
+            ]
+        );
+    }
+
+    /// ADR 0156 §4: a focus narrows the review; a tag or folder that names
+    /// another own scope is not in this one.
+    #[test]
+    fn the_review_goes_through_scope_and_focus() {
+        let mut objects = Objects::default();
+        let scope: Scope = serde_json::from_value(serde_json::json!({
+            "id": Id::new(),
+            "created": "2026-11-01T08:00:00Z",
+            "modified": "2026-11-01T08:00:00Z",
+            "title": "Arbeit",
+            "mode": "except",
+            "members": [],
+            "position": 0,
+        }))
+        .unwrap();
+        let interval =
+            |title: &str| serde_json::json!({ "title": title, "review_interval": "P1W" });
+        let home: Folder = object!(interval("Haus"));
+        let mut own: Folder = object!(interval("Büro"));
+        own.own_scope = Some(scope.id);
+        let parent: Tag = object!(interval("Orte"));
+        let mut child: Tag = object!(interval("Keller"));
+        child.parent = Some(parent.id);
+        let other: Tag = object!(interval("Warten"));
+        let (home_id, own_id) = (home.id, own.id);
+        let (parent_id, child_id, other_id) = (parent.id, child.id, other.id);
+        let scope_id = scope.id;
+        objects.scopes = vec![scope];
+        objects.folders = vec![home, own];
+        objects.tags = vec![parent, child, other];
+        let ids = |sight| -> Vec<Id> {
+            reviewed(&objects, sight)
+                .into_iter()
+                .map(|(_, id, _)| id)
+                .collect()
+        };
+
+        assert_eq!(
+            ids(Sight::default()),
+            [home_id, parent_id, child_id, other_id]
+        );
+        assert_eq!(
+            ids(Sight::scope(Some(scope_id))),
+            [home_id, own_id, parent_id, child_id, other_id]
+        );
+        let focus = Sight {
+            scope: None,
+            focus: Some(parent_id),
+        };
+        assert_eq!(ids(focus), [parent_id, child_id]);
     }
 }

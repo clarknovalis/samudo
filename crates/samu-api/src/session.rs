@@ -254,6 +254,10 @@ pub const ROUTES: &[Route] = &[
     },
     Route {
         method: "GET",
+        path: "/reviews",
+    },
+    Route {
+        method: "GET",
         path: "/blocks",
     },
     Route {

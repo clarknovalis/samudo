@@ -42,6 +42,7 @@ pub(crate) fn restriction(route: &Route) -> Option<Rule> {
         | ("GET", "/blocks")
         | ("GET", "/available/projects")
         | ("GET", "/available/folders")
+        | ("GET", "/reviews")
         | ("GET", "/forecast")
         | ("GET", "/clocks/report")
         | ("GET", "/report")

@@ -15,7 +15,7 @@ use jiff::tz::TimeZone;
 use jiff::{Span, Timestamp, ToSpan, Zoned};
 
 use crate::api::{
-    Clock, Folder, FolderStatus, GroupSummary, Id, Link, LinkKind, Project, ProjectKind,
+    Clock, Folder, FolderStatus, GroupSummary, Id, Link, LinkKind, Period, Project, ProjectKind,
     ProjectStatus, Scope, Tag, TagStatus, Tagging, Task, When,
 };
 
@@ -151,21 +151,70 @@ pub struct ProjectState {
 /// a project that is neither active nor on hold.
 #[must_use]
 pub fn review_date(project: &Project, zone: &TimeZone) -> Option<Date> {
-    let interval = project.review_interval?;
-    if !matches!(
+    let fields = ReviewFields {
+        interval: project.review_interval,
+        next: project.next_review,
+        last: project.last_reviewed,
+        created: project.created,
+    };
+    let reviewed = matches!(
         project.status,
         ProjectStatus::Active | ProjectStatus::OnHold
-    ) {
-        return None;
+    );
+    reviewed.then(|| fields.date(zone)).flatten()
+}
+
+/// The date a folder is next up for review (ADR 0156 §2): as for a
+/// project, for an active folder.
+#[must_use]
+pub fn folder_review_date(folder: &Folder, zone: &TimeZone) -> Option<Date> {
+    let fields = ReviewFields {
+        interval: folder.review_interval,
+        next: folder.next_review,
+        last: folder.last_reviewed,
+        created: folder.created,
+    };
+    (folder.status == FolderStatus::Active)
+        .then(|| fields.date(zone))
+        .flatten()
+}
+
+/// The date a tag is next up for review (ADR 0156 §2): as for a project,
+/// for an active tag or one on hold.
+#[must_use]
+pub fn tag_review_date(tag: &Tag, zone: &TimeZone) -> Option<Date> {
+    let fields = ReviewFields {
+        interval: tag.review_interval,
+        next: tag.next_review,
+        last: tag.last_reviewed,
+        created: tag.created,
+    };
+    matches!(tag.status, TagStatus::Active | TagStatus::OnHold)
+        .then(|| fields.date(zone))
+        .flatten()
+}
+
+/// The review fields every reviewed kind has (ADR 0088, ADR 0156 §1).
+struct ReviewFields {
+    interval: Option<Period>,
+    next: Option<Date>,
+    last: Option<Timestamp>,
+    created: Timestamp,
+}
+
+impl ReviewFields {
+    fn date(&self, zone: &TimeZone) -> Option<Date> {
+        let interval = self.interval?;
+        if let Some(date) = self.next {
+            return Some(date);
+        }
+        self.last
+            .unwrap_or(self.created)
+            .to_zoned(zone.clone())
+            .date()
+            .checked_add(interval.0)
+            .ok()
     }
-    if let Some(date) = project.next_review {
-        return Some(date);
-    }
-    let base = project.last_reviewed.unwrap_or(project.created);
-    base.to_zoned(zone.clone())
-        .date()
-        .checked_add(interval.0)
-        .ok()
 }
 
 /// The result for a whole snapshot.

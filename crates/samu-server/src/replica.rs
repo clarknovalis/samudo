@@ -76,6 +76,7 @@ pub(crate) fn locality(route: &Route) -> Option<Where> {
         | ("GET", "/blocks")
         | ("GET", "/available/projects")
         | ("GET", "/available/folders")
+        | ("GET", "/reviews")
         | ("GET", "/scopes/scheduled")
         | ("GET", "/forecast")
         | ("GET", "/alarms")
@@ -1112,6 +1113,24 @@ async fn available_folders(
     .into_response())
 }
 
+/// `GET /reviews` from the mirror (ADR 0156 §4).
+async fn reviews(
+    State(replica): State<Arc<Replica>>,
+    Query(query): Query<ScopeQuery>,
+) -> Result<Response, Failure> {
+    let (objects, settings) = replica.read()?;
+    Ok(Json(views::reviews(
+        &objects,
+        &settings,
+        Timestamp::now(),
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
+    )?)
+    .into_response())
+}
+
 async fn scheduled_scope(State(replica): State<Arc<Replica>>) -> Result<Response, Failure> {
     let (objects, settings) = replica.read()?;
     Ok(Json(views::scheduled(&objects, &settings, Timestamp::now())).into_response())
@@ -1634,6 +1653,7 @@ pub(crate) fn router(replica: Arc<Replica>) -> Router {
         .route("/habits/{id}", get(habit))
         .route("/available/projects", get(available_projects))
         .route("/available/folders", get(available_folders))
+        .route("/reviews", get(reviews))
         .route("/scopes/scheduled", get(scheduled_scope))
         .route("/forecast", get(forecast))
         .route("/alarms", get(alerts))

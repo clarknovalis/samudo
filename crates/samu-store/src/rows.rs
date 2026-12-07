@@ -62,6 +62,10 @@ const FOLDER: &[Column] = &[
     col("icon", Ty::Text),
     // ADR 0094; `scope_only` is derived from it when read.
     col("own_scope", Ty::Uuid),
+    // ADR 0156.
+    col("review_interval", Ty::Text),
+    col("next_review", Ty::Text),
+    col("last_reviewed", Ty::Text),
     col("position", Ty::Int),
 ];
 
@@ -125,6 +129,10 @@ const TAG: &[Column] = &[
     col("key", Ty::Text),
     col("ask_note", Ty::Bool),
     col("default_workflow", Ty::Bool),
+    // ADR 0156.
+    col("review_interval", Ty::Text),
+    col("next_review", Ty::Text),
+    col("last_reviewed", Ty::Text),
     col("position", Ty::Int),
 ];
 

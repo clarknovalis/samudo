@@ -1851,6 +1851,74 @@ fn review_marks_a_due_project_reviewed() {
     assert_ne!(code(&server.samu(&["review"], None)), 0);
 }
 
+/// `samu reviews` lists due folders, tags and projects by date (ADR 0156
+/// §4, §7): a folder's interval comes with the folder, a tag's through
+/// `samu set`; `samu review` takes a folder by title and a tag by id, and
+/// both leave the list, while the project stays.
+#[test]
+fn reviews_lists_folders_tags_and_projects_by_date() {
+    let server = signed_in_server();
+    let folder = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6a78";
+    let tag = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6d78";
+    let project = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6b77";
+    let stamp = r#""created":"2020-01-01T08:00:00Z","modified":"2020-01-01T08:00:00Z""#;
+    let creates = [
+        format!(
+            r#"{{"op":"create","object":"{folder}","kind":"folder","value":{{"id":"{folder}",{stamp},"title":"Gesundheit","status":"active","review_interval":"P1M","next_review":"2020-02-01","position":0}},"hlc":{{"wall":1,"counter":0,"device":"test"}}}}"#
+        ),
+        format!(
+            r#"{{"op":"create","object":"{tag}","kind":"tag","value":{{"id":"{tag}",{stamp},"title":"Warten","status":"active","exclusive":false,"position":0}},"hlc":{{"wall":2,"counter":0,"device":"test"}}}}"#
+        ),
+        format!(
+            r#"{{"op":"create","object":"{project}","kind":"project","value":{{"id":"{project}",{stamp},"title":"Keller","kind":"parallel","status":"active","review_interval":"P1W","next_review":"2020-03-01","flagged":false,"position":0}},"hlc":{{"wall":3,"counter":0,"device":"test"}}}}"#
+        ),
+    ];
+    for create in &creates {
+        assert_eq!(code(&server.samu(&["apply", "-"], Some(create))), 0);
+    }
+    let none = json_out(&server.samu(&["reviews", "--format", "json"], None));
+    assert_eq!(
+        none.as_array().unwrap().len(),
+        2,
+        "no interval, no review: {none:#}"
+    );
+    for (field, value) in [("review_interval", "P1W"), ("next_review", "2020-01-15")] {
+        assert_eq!(code(&server.samu(&["set", tag, field, value], None)), 0);
+    }
+
+    let due = json_out(&server.samu(&["reviews", "--format", "json"], None));
+    let kinds: Vec<(&str, &str, &str)> = due
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r["kind"].as_str().unwrap(),
+                r["review"].as_str().unwrap(),
+                r["title"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("tag", "2020-01-15", "Warten"),
+            ("folder", "2020-02-01", "Gesundheit"),
+            ("project", "2020-03-01", "Keller"),
+        ]
+    );
+    let tsv = stdout(&server.samu(&["reviews", "--format", "tsv"], None));
+    assert!(tsv.contains("folder\t2020-02-01\tGesundheit"), "{tsv}");
+
+    assert_eq!(code(&server.samu(&["review", "gesundheit", tag], None)), 0);
+    let due = json_out(&server.samu(&["reviews", "--format", "json"], None));
+    assert_eq!(due.as_array().unwrap().len(), 1, "{due:#}");
+    assert_eq!(due[0]["kind"], "project");
+    let shown = json_out(&server.samu(&["show", folder, "--format", "json"], None));
+    assert!(shown[0]["object"]["last_reviewed"].is_string(), "{shown:#}");
+    assert!(shown[0]["object"].get("next_review").is_none(), "{shown:#}");
+}
+
 /// `samu set` and `samu unset` take a project by title, like `samu review`;
 /// a reference that is neither an id nor a title is still not found.
 #[test]

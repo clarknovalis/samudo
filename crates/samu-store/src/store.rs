@@ -3422,7 +3422,8 @@ pub(crate) mod tests {
                 "0029_checklist",
                 "0030_hit_children",
                 "0031_matrix",
-                "0032_handover"
+                "0032_handover",
+                "0033_review_folders_tags"
             ]
         );
         drop(store);
@@ -3474,7 +3475,8 @@ pub(crate) mod tests {
                     "0029_checklist",
                     "0030_hit_children",
                     "0031_matrix",
-                    "0032_handover"
+                    "0032_handover",
+                    "0033_review_folders_tags"
                 ]
             );
             // The settings object, made on opening (ADR 0045 §4).
@@ -3488,7 +3490,7 @@ pub(crate) mod tests {
         let history: i64 = conn
             .query_row("SELECT count(*) FROM schema_history", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(history, 32);
+        assert_eq!(history, 33);
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
@@ -3604,7 +3606,8 @@ pub(crate) mod tests {
                 "0029_checklist",
                 "0030_hit_children",
                 "0031_matrix",
-                "0032_handover"
+                "0032_handover",
+                "0033_review_folders_tags"
             ]
         );
         let id: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -3707,7 +3710,8 @@ pub(crate) mod tests {
                 "0029_checklist",
                 "0030_hit_children",
                 "0031_matrix",
-                "0032_handover"
+                "0032_handover",
+                "0033_review_folders_tags"
             ]
         );
         let reminder: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e22".parse().unwrap();
@@ -3813,7 +3817,8 @@ pub(crate) mod tests {
                 "0029_checklist",
                 "0030_hit_children",
                 "0031_matrix",
-                "0032_handover"
+                "0032_handover",
+                "0033_review_folders_tags"
             ]
         );
 
@@ -4019,7 +4024,8 @@ pub(crate) mod tests {
                 "0029_checklist",
                 "0030_hit_children",
                 "0031_matrix",
-                "0032_handover"
+                "0032_handover",
+                "0033_review_folders_tags"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -4133,7 +4139,8 @@ pub(crate) mod tests {
                 "0029_checklist",
                 "0030_hit_children",
                 "0031_matrix",
-                "0032_handover"
+                "0032_handover",
+                "0033_review_folders_tags"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();

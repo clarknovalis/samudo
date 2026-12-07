@@ -2346,6 +2346,25 @@ async fn available_folders(
     )?))
 }
 
+/// `GET /reviews`: the folders, tags and projects due for review, by
+/// date (ADR 0156 §4).
+async fn reviews(
+    State(state): State<Arc<AppState>>,
+    Extension(session): Extension<Session>,
+    Query(query): Query<FoldersQuery>,
+) -> Result<Json<Vec<samu_store::core::api::ReviewItem>>, Failure> {
+    let (objects, settings) = read(&state, &session)?;
+    Ok(Json(views::reviews(
+        &objects,
+        &settings,
+        Timestamp::now(),
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
+    )?))
+}
+
 /// More objects than this in one notice become a reset (catastr ADR 0095 §3).
 const NOTICE_LIMIT: usize = 500;
 
@@ -2507,6 +2526,7 @@ pub(crate) fn router(state: Arc<AppState>) -> Router {
         .route("/habits/{id}", get(habit))
         .route("/available/projects", get(available_projects))
         .route("/available/folders", get(available_folders))
+        .route("/reviews", get(reviews))
         .route("/scopes/scheduled", get(scheduled_scope))
         .route("/forecast", get(forecast))
         .route("/alarms", get(alerts))

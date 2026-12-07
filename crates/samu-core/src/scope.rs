@@ -248,6 +248,21 @@ impl<'a> Lens<'a> {
             && (self.focus.is_empty() || self.covers_folder(&self.focus, Some(folder.id)))
     }
 
+    /// Whether a review shows this tag (ADR 0156 §4): unless it or a tag
+    /// above it names another own scope; with a focus, only when the focus
+    /// is the tag or one above it. A scope's members do not narrow tags.
+    #[must_use]
+    pub fn tag(&self, tag: &Tag) -> bool {
+        let itself = [Tagging {
+            tag: tag.id,
+            position: 0,
+        }];
+        let mut hit = HashSet::new();
+        self.tags_own(&itself, &mut hit);
+        self.own_here(&hit).is_some()
+            && (self.focus.is_empty() || self.covers_tags(&self.focus, &itself))
+    }
+
     /// What the own scopes hit say here (ADR 0094 §3): none when this
     /// lens must not show it; otherwise whether it counts as ticked, which
     /// it does in its own scope with `only`.

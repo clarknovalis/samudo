@@ -53,7 +53,7 @@ use samu_api::{
     CaptureResponse, CaptureWarning, Change, ChangeOutcome, ChangesPage, DeleteRequest,
     DeleteResponse, Hlc, HookChange, HookChangeResponse, HookDelivery, HookFormat, HookView, Id,
     LogEntry, Login, ObjectKind, PairCode, PairCodeRequest, PairRequest, ProjectAvailability,
-    RenderResponse, SessionInfo, TaskFate, TaskStatus,
+    RenderResponse, ReviewItem, SessionInfo, TaskFate, TaskStatus,
 };
 use serde_json::{Value, json};
 
@@ -607,10 +607,23 @@ enum Command {
         #[command(flatten)]
         lens: focus::FocusArgs,
     },
-    /// Mark projects reviewed (ADR 0088 §3): `last_reviewed` now and
-    /// `next_review` cleared, so the next review counts from today.
+    /// What is due for review, folders, tags and projects, by date
+    /// (GET /reviews, ADR 0156 §4).
+    Reviews {
+        /// Through this scope instead of the one chosen here (ADR 0035).
+        #[arg(long, conflicts_with = "no_scope")]
+        scope: Option<String>,
+        /// Without a scope, whatever is chosen here.
+        #[arg(long)]
+        no_scope: bool,
+        #[command(flatten)]
+        lens: focus::FocusArgs,
+    },
+    /// Mark folders, tags or projects reviewed (ADR 0088 §3, ADR 0156 §3):
+    /// `last_reviewed` now and `next_review` cleared, so the next review
+    /// counts from today.
     Review {
-        /// Projects by id, `samu:` URI or title.
+        /// Folders, tags or projects by id, `samu:` URI or title.
         #[arg(required = true)]
         projects: Vec<String>,
     },
@@ -820,6 +833,7 @@ const COVERAGE: &[(&str, &str, &str)] = &[
     ("GET", "/blocks", "list"),
     ("GET", "/available/projects", "projects"),
     ("GET", "/available/folders", "folder list"),
+    ("GET", "/reviews", "reviews"),
     ("GET", "/scopes/scheduled", "scope now"),
     ("GET", "/forecast", "forecast"),
     ("GET", "/alarms", "alarms"),
@@ -1541,6 +1555,73 @@ fn next_repeat_text(status: &TaskStatus) -> String {
         .next()
         .map(when_text)
         .unwrap_or_default()
+}
+
+/// What `samu review` takes (ADR 0156 §7): an object as [`resolve`]
+/// finds it, else an active folder, a tag or an open project by its
+/// exact title (any case), else a project as [`resolve_project`] finds it.
+fn resolve_reviewed(client: &Client, reference: &str) -> Result<Id> {
+    match resolve(client, reference) {
+        Err(error) if matches!(error.downcast_ref::<Failure>(), Some(Failure::NotFound(_))) => {}
+        found => return found,
+    }
+    let page: ChangesPage =
+        serde_json::from_value(client.call("GET", "/changes?after=0", None)?.json()?)?;
+    let wanted = reference.to_lowercase();
+    let hits: Vec<Id> = page
+        .objects
+        .iter()
+        .filter_map(|object| match object {
+            AnyObject::Folder(f)
+                if f.status == samu_api::FolderStatus::Active
+                    && f.title.to_lowercase() == wanted =>
+            {
+                Some(f.id)
+            }
+            AnyObject::Tag(t)
+                if t.status != samu_api::TagStatus::Dropped && t.title.to_lowercase() == wanted =>
+            {
+                Some(t.id)
+            }
+            AnyObject::Project(p)
+                if matches!(
+                    p.status,
+                    samu_api::ProjectStatus::Active | samu_api::ProjectStatus::OnHold
+                ) && p.title.to_lowercase() == wanted =>
+            {
+                Some(p.id)
+            }
+            _ => None,
+        })
+        .collect();
+    match hits.as_slice() {
+        [id] => Ok(*id),
+        [] => resolve_project(client, reference),
+        many => bail!(
+            "{reference:?} is the title of {} objects: {}",
+            many.len(),
+            many.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+/// The title of every folder, tag and project, by id.
+fn object_titles(client: &Client) -> Result<std::collections::HashMap<Id, String>> {
+    let page: ChangesPage =
+        serde_json::from_value(client.call("GET", "/changes?after=0", None)?.json()?)?;
+    Ok(page
+        .objects
+        .iter()
+        .filter_map(|object| match object {
+            AnyObject::Folder(f) => Some((f.id, f.title.clone())),
+            AnyObject::Tag(t) => Some((t.id, t.title.clone())),
+            AnyObject::Project(p) => Some((p.id, p.title.clone())),
+            _ => None,
+        })
+        .collect())
 }
 
 /// A project by id, `samu:` URI, title (exact, else a unique start, any
@@ -2789,12 +2870,48 @@ fn run(args: Args) -> Result<()> {
                 &["short", "status", "stuck", "review", "title", "reasons"],
             )?;
         }
+        Command::Reviews {
+            scope,
+            no_scope,
+            lens,
+        } => {
+            let client = signed_in(&config)?;
+            let mut query = vec![];
+            if let Some(scope) = scopes::query_scope(&client, &config, scope.as_deref(), no_scope)?
+            {
+                query.push(format!("scope={scope}"));
+            }
+            if let Some(focus) = focus::query_focus(&client, &config, &lens)? {
+                query.push(format!("focus={focus}"));
+            }
+            let path = if query.is_empty() {
+                "/reviews".to_string()
+            } else {
+                format!("/reviews?{}", query.join("&"))
+            };
+            let items: Vec<ReviewItem> =
+                serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
+            let titles = object_titles(&client)?;
+            let records: Vec<Value> = items
+                .iter()
+                .map(|item| {
+                    json!({
+                        "short": short(&item.id),
+                        "kind": item.kind,
+                        "id": item.id,
+                        "review": item.review.to_string(),
+                        "title": titles.get(&item.id).cloned().unwrap_or_default(),
+                    })
+                })
+                .collect();
+            emit(args.format, &records, &["short", "kind", "review", "title"])?;
+        }
         Command::Review { projects } => {
             let client = signed_in(&config)?;
             let now = json!(jiff::Timestamp::now().to_string());
             let mut changes = Vec::new();
             for reference in &projects {
-                let id = resolve_project(&client, reference)?;
+                let id = resolve_reviewed(&client, reference)?;
                 for (field, value) in [("last_reviewed", now.clone()), ("next_review", Value::Null)]
                 {
                     changes.push(Change::Set {
