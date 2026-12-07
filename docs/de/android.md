@@ -296,6 +296,12 @@ ihre Suche trifft und was in ihrer Zeit geplant ist, auch was sie gerade
 ausblendet; ein Tipp auf eine öffnet sie. Boxen und Blöcke entstehen und
 wandern im Web.
 
+**Tageslicht**: Mit dem Ort des Kontos (Einstellungen › „Kalender“, als
+„Breite, Länge“, dasselbe Feld wie in den Einstellungen im Web und auf
+jedem Gerät) zeigt die Stundenskala von Tag und Woche Nacht, Dämmerung
+und Tag des ersten gezeigten Tages, und jede Tagesspalte eine feine Linie
+bei Sonnenauf- und -untergang. Ohne Ort ist nichts getönt.
+
 ## Sprache
 
 Einstellungen › „Sprache“: „System“, „Deutsch“ oder „English“, nur auf

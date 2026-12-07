@@ -270,6 +270,12 @@ title lists the box's tasks, those its search matches and those planned
 in its time, also the ones it hides now; a tap on one opens it. Boxes and
 blocks are made and moved in the web.
 
+**Daylight**: with the account's location (Settings › "Calendar", as
+"latitude, longitude", the same field as in the web's settings and on
+every device), the hour scale of the day and week views shows night,
+twilight and day of the first day shown, and each day's column a fine
+line at sunrise and sunset. Without a location nothing is shaded.
+
 ## Language
 
 Settings › "Language": "System", "Deutsch" or "English", on this phone

@@ -91,3 +91,6 @@ network or a dependency.
 - 2026-12-07: accepted as drafted.
 - 2026-12-07: built; §4 adds that a restricted session may not ask
   `/sun`.
+- 2026-12-07: the app follows §3 in its day and week views and takes the
+  location in its calendar settings; samu-mobile lays the sun onto the
+  days, so the app draws without counting.
