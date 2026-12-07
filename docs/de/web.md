@@ -14,9 +14,10 @@ das Konto gelöscht wird, wenn es bis dahin nicht benutzt wird.
 
 ## Aufbau
 
-Drei Spalten: links die Seitenleiste, in der Mitte die Liste, rechts die
-Details der gewählten Aufgabe. Unter 800 px Breite stapeln sie sich, und
-die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
+Links die Seitenleiste: eine Leiste der Ansichten und daneben die Spalte
+der offenen Ansicht; in der Mitte die Liste; rechts die Details der
+gewählten Aufgabe. Unter 800 px Breite liegt die Leiste unten, der Rest
+stapelt sich, und die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
 
 ### Obere Leiste
 
@@ -46,7 +47,7 @@ die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
   sagt, welche.
 - **Fokus**: Solange ein [Fokus](concepts.md#fokus) gesetzt ist, steht
   unter dem Logo ein blauer Abschnitt „Fokus: …“; sein Name öffnet Ordner,
-  Projekt oder Tag, ✕ hebt ihn auf. Die schmale Seitenleiste zeigt nur 🎯,
+  Projekt oder Tag, ✕ hebt ihn auf. Eine Leiste ohne Titel zeigt nur 🎯,
   das ihn aufhebt. `F` wählt einen Fokus unter allen Ordnern, Projekten und
   Tags, „Fokussieren“ im Menü eines Ordners oder Projekts der Seitenleiste
   setzt ihn dort, `W` hebt ihn auf. Die Ordner über dem Fokus bleiben grau
@@ -54,9 +55,37 @@ die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
 
 ### Seitenleiste
 
-Das Kontomenü, die Ansichten (Inbox, Alle Projekte, Heute, Forecast,
-Kalender, Markiert, Stuck, Review, Bericht), die eigenen Perspektiven,
-dann Ordner und Projekte mit der Zahl verfügbarer Aufgaben.
+Die Seitenleiste hat zwei Spalten ([ADR 0159](../adr/0159-a-bar-and-a-pane-per-view.md)).
+Die **Leiste** hält die Ansichten (Inbox, Projekte, Heute, Forecast,
+Kalender, Markiert, Stuck, Review, Bericht, Perspektiven) und die
+Perspektiven, die man dorthin geholt hat, jede mit ihrer Zahl, unten das
+Kontomenü. Die **Spalte** daneben zeigt, was zur offenen Ansicht passt:
+
+| Spalte | zeigt | für |
+|---|---|---|
+| Projekte | Ordner und Projekte, mit Statusfilter (verbleibend, aktiv, ruht, erledigt, verworfen, alle) | Projekte, Stuck, Perspektiven nach Projekt oder Ordner gruppiert |
+| Tags | den Tag-Baum, nur Tags mit Aufgaben, die die Liste zeigt | Heute, Markiert, übrige Perspektiven, Block-Perspektiven |
+| Tage | überfällig, heute, die nächsten Tage, später | Forecast |
+| Kalender | einen kleinen Monat zum Springen und die Kalender mit je einem Schalter | Kalender |
+| Review | was zum Review fällig ist, nach Art | Review |
+| Perspektiven | alle Perspektiven, mit ihrem Menü und „+“ | Perspektiven |
+
+Inbox und Bericht haben keine Spalte. In der Projekte-Spalte von
+„Projekte“ öffnet ein Klick das Projekt; in jeder anderen Spalte
+**schränkt ein Klick die Liste ein** auf das Gewählte (ein Projekt oder
+Ordner, ein Tag samt seinen Unter-Tags, ein Datum in Forecast, ein
+Objekt zum Review), Strg-Klick (Cmd auf dem Mac) wählt mehrere, ein Klick auf das
+Gewählte oder Escape hebt es auf. Eine andere Ansicht beginnt ohne Wahl.
+
+Aufgaben aus der Liste, auf ein Projekt gezogen, wandern dorthin, auf
+einen Tag bekommen sie ihn, auf ein Datum werden sie dafür geplant. In
+der Leiste nimmt Inbox sie aus ihrem Projekt, Markiert markiert sie,
+Heute plant sie für heute.
+
+Ein zweiter Klick auf die offene Ansicht klappt ihre Spalte weg, ein
+dritter holt sie zurück; das bleibt je Ansicht im Browser. Unter 800 px
+öffnet ein Tipp auf die offene Ansicht ihre Spalte als Seite über der
+Liste, und eine Wahl schließt sie wieder.
 
 Das **Kontomenü** nennt, wer angemeldet ist; eine
 [beschränkte Sitzung](cli.md#agenten) zeigt dazu ihre Freigabe
@@ -68,10 +97,11 @@ Einstellungen), die Darstellung (System, Hell, Dunkel), die
 Tagen, an denen sie begann und abläuft; „Beenden“ beendet eine. Die
 eigene endet mit „Abmelden“.
 
-`[` schaltet die Seitenleiste durch voll, schmal (Symbole, und Kacheln mit
-zwei Initialen oder dem Emoji eines Ordners oder Projekts) und weg. Ordner und Projekte lassen sich hier anlegen,
-umbenennen, verschieben und zuklappen, und Aufgaben lassen sich auf ein
-Projekt oder die Inbox ziehen.
+`[` schaltet die Seitenleiste durch Leiste mit Spalte, nur Leiste (nur
+Symbole) und weg. Einstellungen → Seitenleiste hat „Titel in der Leiste
+zeigen“; ohne sie steht die Leiste als Symbole neben der Spalte. Ordner
+und Projekte werden in der Projekte-Spalte angelegt, umbenannt,
+verschoben und zugeklappt.
 
 Der Inspektor lässt sich schließen, seine Spalte bekommt dann die Mitte:
 `i` schließt und öffnet ihn. Solange er zu ist, wählt ein Klick auf eine
@@ -80,7 +110,7 @@ einen Block im Kalender holen den Inspektor für diese Aufgabe, und Escape
 nimmt ihn wieder weg. Doppelklick und `]` öffnen die Aufgabe wie bisher
 über die ganze Breite. Der Knopf mit den drei Spalten in der Kopfzeile
 (`w`) stellt beide Seiten auf einmal: *Alles*, *Ohne Inspektor*, *Ohne
-Leiste*, *Nur Mitte*; eine schmale Leiste bleibt schmal. Die Wahl bleibt
+Leiste*, *Nur Mitte*; eine Leiste allein bleibt allein. Die Wahl bleibt
 im Browser, je Art der Ansicht, damit der Kalender ohne Inspektor stehen
 kann und die Listen mit ihm: Listen und Tabellen, das Board, die Matrix,
 der Kalender und der Bericht haben je ihre eigene
@@ -99,7 +129,7 @@ wirkt weiter als Block einer Block-Perspektive. Ein angepasstes „Heute“
 ist so eine Block-Perspektive an der Stelle von „Heute“, mit „Heute“
 ausgeblendet. Die Anordnung gilt nur in diesem Browser.
 
-„+“ bei Perspektiven legt eine Perspektive oder eine
+„+“ in der Spalte Perspektiven legt eine Perspektive oder eine
 [Block-Perspektive](concepts.md#perspektiven) an; „Blöcke …“ im Menü
 einer Block-Perspektive listet ihre Blöcke: Perspektiven, die Ansichten
 Inbox, Heute und Markiert, eine eigene Suche oder die Notiz eines
@@ -567,7 +597,7 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | ← → Enter | in der Tabelle: Zelle wählen, bearbeiten (Esc bricht ab) |
 | `1` `2` `3` `4`, `0` | in der Matrix: die Aufgabe in einen Quadranten einordnen (erledigen, planen, abgeben, lassen) oder zurück zu „Nicht eingeordnet“ |
 | `p` | im Kalender mit dem Streifen der Aufgaben: die ausgewählten Aufgaben für den gezeigten Tag planen, oder einen anderen |
-| `[` | Seitenleiste: voll, schmal, weg |
+| `[` | Seitenleiste: Leiste mit Spalte, nur Leiste, weg |
 | `]` | Aufgabe über die ganze Breite |
 | `i` | Inspektor: auf, zu |
 | `w` | Fenster: wählen, was von Leiste und Inspektor zu sehen ist |

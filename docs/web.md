@@ -14,9 +14,10 @@ account is deleted unless it is used before.
 
 ## Layout
 
-Three columns: the sidebar on the left, the list in the middle, the
-inspector of the selected task on the right. Below 800 px width they stack,
-and the task replaces the list ("‹ List" goes back).
+On the left the sidebar: a bar of views and, beside it, the pane of the
+open view; in the middle the list; on the right the inspector of the
+selected task. Below 800 px width the bar lies at the bottom, the rest
+stacks, and the task replaces the list ("‹ List" goes back).
 
 ### Top bar
 
@@ -43,16 +44,43 @@ and the task replaces the list ("‹ List" goes back).
   hides; its tooltip says which.
 - **Focus**: while a [focus](concepts.md#focus) is set, a blue section
   "Focus: …" stands under the logo; its name opens the folder, project or
-  tag, ✕ widens. The narrow sidebar shows only 🎯, which widens. `F`
+  tag, ✕ widens. A bar without titles shows only 🎯, which widens. `F`
   chooses a focus among all folders, projects and tags, "Focus" in the
   menu of a folder or project in the sidebar sets it there, `W` widens.
   The folders above the focus stay in the sidebar, greyed, as its path.
 
 ### Sidebar
 
-The account menu, the views (Inbox, All projects, Today, Forecast,
-Calendar, Flagged, Stuck, Review, Report), your perspectives, then
-folders and projects with the number of available tasks.
+The sidebar has two columns ([ADR 0159](adr/0159-a-bar-and-a-pane-per-view.md)).
+The **bar** holds the views (Inbox, Projects, Today, Forecast, Calendar,
+Flagged, Stuck, Review, Report, Perspectives) and the perspectives you
+moved there, each with its count, and the account menu at its foot. The
+**pane** beside it shows what fits the open view:
+
+| Pane | Shows | For |
+|---|---|---|
+| projects | folders and projects, with a status filter (remaining, active, on hold, completed, dropped, all) | Projects, Stuck, perspectives grouped by project or folder |
+| tags | the tag tree, only tags with tasks the list shows | Today, Flagged, other perspectives, block perspectives |
+| days | overdue, today, the next days, later | Forecast |
+| calendar | a small month to jump to a day, and the calendars with a switch each | Calendar |
+| review | what is due for review, by kind | Review |
+| perspectives | every perspective, with its menu and "+" | Perspectives |
+
+Inbox and Report have no pane. In the projects pane of Projects a click
+opens the project; in every other pane a click **narrows the list** to
+what it picks (a project or folder, a tag and those below it, a day, an
+object to review), Ctrl-click (Cmd on a Mac) picks several, and a click
+on the picked one or Escape clears it. Another view starts without a
+pick.
+
+Tasks dragged from the list onto a project move there, onto a tag get
+it, onto a day are planned for it. In the bar, Inbox takes them out of
+their project, Flagged flags them and Today plans them for today.
+
+A second click on the open view folds its pane away, a third brings it
+back; this is kept per view in the browser. Below 800 px a tap on the
+open view opens its pane as a page over the list, and a pick closes it
+again.
 
 The **account menu** names who is signed in; a
 [restricted session](cli.md#agents) also shows its grant ("Grant: tec/ai
@@ -63,9 +91,10 @@ a phone" and "Sign out". A person's session of the whole account also has
 the days it began and runs out; "End" ends one. The current one ends with
 "Sign out".
 
-`[` cycles the sidebar through full, narrow (icons, and tiles with two
-initials or the emoji of a folder or project) and hidden. Folders and projects can be created, renamed, moved
-and folded here, and tasks can be dragged onto a project or the inbox.
+`[` cycles the sidebar through bar and pane, the bar alone (icons only)
+and hidden. Settings → Sidebar has "Show titles in the bar"; without
+them the bar is icons beside the pane. Folders and projects are created,
+renamed, moved and folded in the projects pane.
 
 The inspector can be closed, which gives its column to the middle: `i`
 closes and opens it. While it is closed, a click on a row only selects
@@ -73,8 +102,8 @@ the task; Enter, "Open" in the menu or a click on a block in the calendar
 brings the inspector for that task, and Escape takes it away again. A
 double click and `]` open the task across the full width as before. The
 button with the three columns in the header (`w`) sets both sides at
-once: *Everything*, *No inspector*, *No sidebar*, *Middle only*; a narrow
-sidebar stays narrow. The choice is kept in the browser for each kind of
+once: *Everything*, *No inspector*, *No sidebar*, *Middle only*; a bar
+alone stays alone. The choice is kept in the browser for each kind of
 view, so the calendar can stand without the inspector and the lists with
 it: lists and tables, the board, the matrix, the calendar and the report
 each have their own
@@ -92,7 +121,7 @@ still works as a block of a block perspective. So a customised Today is
 a block perspective moved to the place of Today, with Today hidden. The
 arrangement is kept in this browser only.
 
-"+" at Perspectives makes a perspective or a
+"+" in the pane Perspectives makes a perspective or a
 [block perspective](concepts.md#perspectives); "Blocks …" in a block
 perspective's menu lists its blocks: add perspectives, the views Inbox,
 Today and Flagged, a search of its own, or a project's note; give one a heading of its
@@ -532,7 +561,7 @@ server stay English.
 | ← → Enter | in the table: choose a cell, edit it (Escape cancels) |
 | `1` `2` `3` `4`, `0` | in the matrix: sort the task into a quadrant (do, schedule, delegate, drop), or back to "Not sorted" |
 | `p` | in the calendar with the strip of tasks: plan the selected tasks for the day shown, or another |
-| `[` | sidebar: full, narrow, hidden |
+| `[` | sidebar: bar and pane, bar alone, hidden |
 | `]` | task across the full width |
 | `i` | inspector: open, closed |
 | `w` | window: choose which of sidebar and inspector show |

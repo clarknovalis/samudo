@@ -79,4 +79,6 @@ with a handle to drag and a switch to hide, per device.
 
 ## Changes
 
-None yet.
+- 2026-12-07: the upper list is now the bar of 0159; the section
+  "Perspectives" below it became the bar's entry "Perspectives" and its
+  pane.
