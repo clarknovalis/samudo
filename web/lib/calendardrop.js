@@ -163,3 +163,125 @@ export function sourceOf(kept, perspectives) {
   const all = sources(perspectives);
   return all.find((view) => sourceKey(view) === kept) ?? all[0];
 }
+
+// --- Appointments (ADR 0068 §11, ADR 0152 §4) ---------------------------------
+//
+// An appointment's block, bar or line moved or stretched: what its start
+// and end become, as the edit route takes them. Each answers
+// { start, end } (end only when the appointment has one), or null when
+// nothing would change.
+
+const ZONE = /\[([^\]]+)\]$/;
+const msOf = (when) => new Date(when.at.replace(ZONE, "")).getTime();
+const zoneOf = (when) => ZONE.exec(when?.at ?? "")?.[1] ?? null;
+const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const dayAfter = (day, days) => new Date((dayNumber(day) + days) * DAY_MS).toISOString().slice(0, 10);
+// The day a time of the wire is written on, in its own zone.
+const dateOf = (when) => when.date ?? when.at.slice(0, 10);
+// The wall time of a time of the wire, in its own zone, as milliseconds
+// counted as if it were UTC: what a shift on the clock is measured in.
+const wallOf = (when) => Date.parse(`${when.at.slice(0, 19)}Z`);
+
+// How many days an appointment of whole days covers, at least one.
+function daysLong(o) {
+  if (!o.end?.date) return 1;
+  return Math.max(1, dayNumber(o.end.date) - dayNumber(o.start.date));
+}
+
+// The local days a time lies on in this browser, as the grid draws it.
+const shownDay = (when) => dayOfDate(new Date(msOf(when)));
+
+// A time from `ms` in the zone the appointment is written in, else the
+// account's, else this browser's.
+function zonedFrom(ms, o, zone) {
+  for (const z of [zoneOf(o.start), zone, ownZone()]) {
+    if (!z) continue;
+    const at = atInstant(ms, z);
+    if (at) return { at };
+  }
+  return null;
+}
+
+// An appointment dropped at `minute` of `day` of the grid (a local day and
+// time of this browser): its length stays; one of whole days becomes one
+// of an hour, like a new one (ADR 0068 §11).
+export function appointmentAt(o, day, minute, zone) {
+  const first = new Date(`${day}T${pad(Math.floor(minute / 60))}:${pad(minute % 60)}:00`).getTime();
+  if (Number.isNaN(first)) return null;
+  const start = zonedFrom(first, o, zone);
+  if (!start) return null;
+  if (o.start.at && msOf(o.start) === first) return null;
+  const length = o.start.date ? 60 * 60000 : o.end?.at ? msOf(o.end) - msOf(o.start) : null;
+  if (length === null) return { start };
+  const end = zonedFrom(first + length, o, zone);
+  return end ? { start, end } : null;
+}
+
+// An appointment dropped on a day of the band: whole days from `day` on,
+// as many as it covered (one with a time: the days it lies on).
+export function appointmentOnDay(o, day) {
+  let days;
+  if (o.start.date) {
+    if (o.start.date === day) return null;
+    days = daysLong(o);
+  } else {
+    const first = shownDay(o.start);
+    const last = o.end?.at && msOf(o.end) > msOf(o.start) ? dayOfDate(new Date(msOf(o.end) - 1)) : first;
+    days = dayNumber(last) - dayNumber(first) + 1;
+  }
+  return { start: { date: day }, end: { date: dayAfter(day, days) } };
+}
+
+// An appointment taken to another day of the month: whole days move as
+// a whole, a time keeps its time of day in its zone, with the offset the
+// zone has there, and its length. The month draws it on its day in this
+// browser's zone; the move is the number of days between that and `day`.
+export function appointmentToDay(o, day) {
+  if (o.start.date) {
+    const days = dayNumber(day) - dayNumber(o.start.date);
+    if (!days) return null;
+    return { start: { date: day }, ...(o.end?.date ? { end: { date: dayAfter(o.end.date, days) } } : {}) };
+  }
+  const days = dayNumber(day) - dayNumber(shownDay(o.start));
+  if (!days) return null;
+  const start = onDay(o.start, dayAfter(dateOf(o.start), days));
+  if (!start?.at) return null;
+  if (!o.end?.at) return { start };
+  const end = zonedFrom(msOf(start) + msOf(o.end) - msOf(o.start), o, null);
+  return end ? { start, end } : null;
+}
+
+// An appointment's block stretched at its lower edge to `minutes`: the
+// nearest step, at least one, as for a task.
+export function appointmentStretched(o, minutes) {
+  if (!o.start.at) return null;
+  const length = Math.max(STEP, Math.round(minutes / STEP) * STEP);
+  if (o.end?.at && msOf(o.end) - msOf(o.start) === length * 60000) return null;
+  const end = zonedFrom(msOf(o.start) + length * 60000, o, null);
+  return end ? { start: o.start, end } : null;
+}
+
+// What `times`, the new start and end of the occurrence `o`, are for the
+// whole series `main` (range "all", ADR 0068 §4): samu-core sets the
+// series' start to the patch's, so the occurrence's move is laid onto
+// the series' own start, by the same days and the same time on the
+// clock; the length is the occurrence's new one. Without that an edit of
+// the fifth occurrence made it the first.
+export function seriesTimes(main, o, times) {
+  const shift = dayNumber(dateOf(times.start)) - dayNumber(dateOf(o.start));
+  const mainDay = dayAfter(dateOf(main.start), shift);
+  let start;
+  if (times.start.date) start = { date: mainDay };
+  else if (o.start.at && main.start.at) {
+    const wall = new Date(wallOf(main.start) + wallOf(times.start) - wallOf(o.start));
+    const day = wall.toISOString().slice(0, 10);
+    const zone = zoneOf(main.start) ?? zoneOf(times.start) ?? ownZone();
+    start = onDay({ at: `${day}T${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}:00Z[${zone}]` }, day);
+  } else start = onDay(times.start, mainDay);
+  if (!start) return times;
+  if (!times.end) return { start };
+  if (start.date) return { start, end: { date: dayAfter(start.date, dayNumber(times.end.date) - dayNumber(times.start.date)) } };
+  if (!start.at || !times.end.at) return { start };
+  const end = zonedFrom(msOf(start) + msOf(times.end) - msOf(times.start), { start }, null);
+  return end ? { start, end } : { start };
+}

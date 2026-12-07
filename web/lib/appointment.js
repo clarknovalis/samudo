@@ -18,6 +18,7 @@ import { alarmChoice, alarmWords } from "./alarms.js";
 import { byId, state, update } from "./state.js";
 import { addDays, shortDay } from "./words.js";
 import { tr } from "./i18n.js";
+import { seriesTimes } from "./calendardrop.js";
 
 // --- Time on the wire ---------------------------------------------------
 
@@ -86,13 +87,58 @@ function readOnly(occurrence) {
   return null;
 }
 
+// Whether an occurrence can be moved in the calendar: as it can be edited
+// in the sheet (ADR 0152 §4).
+export const movable = (occurrence) => !occurrence.draft && occurrence.status !== "cancelled" && readOnly(occurrence) === null;
+
 // Whether the occurrence belongs to a repetition: then an edit asks which
 // occurrences it is about (§4).
-function inSeries(occurrence) {
+export function inSeries(occurrence) {
   const a = byId(state.appointments, occurrence.appointment);
   if (!a) return false;
   if (a.recurrence_id) return true;
   return Boolean(a.rrule || a.rdate?.length);
+}
+
+// The series an occurrence belongs to: its appointment, or for a changed
+// instance the one of the same calendar and UID without `recurrence_id`.
+function mainOf(occurrence) {
+  const a = byId(state.appointments, occurrence.appointment);
+  if (!a?.recurrence_id) return a ?? null;
+  return state.appointments.find((m) => m.calendar === a.calendar && m.uid === a.uid && !m.recurrence_id) ?? null;
+}
+
+// A patch for the occurrence as one for the edit route: for "all" its
+// times are laid onto the series' start (calendardrop.js, seriesTimes).
+function forRange(occurrence, patch, range) {
+  if (range !== "all" || !(patch.start || patch.end) || !inSeries(occurrence)) return patch;
+  const main = mainOf(occurrence);
+  if (!main?.start) return patch;
+  const times = seriesTimes(main, occurrence, { start: patch.start ?? occurrence.start, end: patch.end ?? occurrence.end });
+  const out = { ...patch, start: times.start };
+  if (times.end) out.end = times.end;
+  return out;
+}
+
+// Writes new times of an occurrence, moved or stretched in the calendar
+// (ADR 0152 §4): `range` for one of a series, as the sheet's buttons.
+export async function moveAppointment(occurrence, times, range = "this") {
+  const series = inSeries(occurrence);
+  const patch = forRange(occurrence, { ...times }, series ? range : "all");
+  try {
+    await api.editAppointment(occurrence.appointment, {
+      instance: series ? occurrence.start : undefined,
+      range: series ? range : "all",
+      patch,
+    });
+  } catch (error) {
+    update({ message: error.message });
+    return;
+  }
+  if (form?.for === occurrence) stopEditing();
+  if (state.appointment !== occurrence) update({ message: null });
+  else if (series) update({ appointment: null, pane: "list", message: null });
+  else update({ appointment: { ...occurrence, ...shownPatch(patch) }, message: null });
 }
 
 // --- The form ---------------------------------------------------------------
@@ -284,7 +330,7 @@ function save(range) {
     await api.editAppointment(occurrence.appointment, {
       instance: series ? occurrence.start : undefined,
       range: series ? range : "all",
-      patch,
+      patch: forRange(occurrence, patch, series ? range : "all"),
     });
     stopEditing();
     // One occurrence of a repetition may now be another object; the view
@@ -323,7 +369,7 @@ function remove(range) {
 const STATUS = { tentative: tr("vorläufig"), cancelled: tr("abgesagt") };
 
 // The choice for a repetition (§11), or one button for the rest.
-const RANGES = [
+export const RANGES = [
   ["this", tr("Nur dieser")],
   ["following", tr("Dieser und folgende")],
   ["all", tr("Alle")],

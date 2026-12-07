@@ -999,6 +999,8 @@ table.report tr.openable:hover { background: var(--select); }
 .cal .block .edge { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; touch-action: none; }
 .cal .block:hover .edge, .cal .block.resizing .edge { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .cal .block.resizing { z-index: 3; outline: 2px solid var(--accent); }
+/* After a series' occurrence is let go: which of them (ADR 0152 §4). */
+.range-menu li { display: block; }
 .cal-month .cell.drop-into { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--select); }
 @media (max-width: 800px) {
   .cal-frame { flex-direction: column; gap: 8px; }

@@ -28,8 +28,8 @@
 // this browser's zone, as Forecast draws them.
 
 import { api, change, together } from "./api.js";
-import { clock, dayOfDate, instant, startNew, tinted, writableCalendars } from "./appointment.js";
-import { dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
+import { RANGES, clock, dayOfDate, inSeries, instant, movable as canMove, moveAppointment, startNew, tinted, writableCalendars } from "./appointment.js";
+import { appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, resized, snap, STEP, sourceKey, sourceOf, sources, spanOf, stripShows } from "./calendardrop.js";
 import { el, replace } from "./dom.js";
 import { isOpen, state, statusOf, update } from "./state.js";
 import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
@@ -328,7 +328,7 @@ export function linesByDay(list, statuses, days, due = false) {
       let when = null;
       if (start && !continued) when = clock(start);
       else if (start) when = end && day === on.last && dayOfDate(end) === day ? tr("bis {day}", { day: clock(end) }) : tr("ganzer Tag");
-      lines.get(day).push({ kind: "appointment", occurrence: a, allDay: !start, when, order: start && !continued ? start.getTime() : -1 });
+      lines.get(day).push({ kind: "appointment", occurrence: a, day, first: on.first, allDay: !start, when, order: start && !continued ? start.getTime() : -1 });
     }
   }
   for (const status of statuses) {
@@ -389,10 +389,12 @@ function lineNode(line, drags = false) {
     );
   }
   const a = line.occurrence;
+  const moves = drags && canMove(a);
   const node = el(
-    "button",
+    moves ? "div" : "button",
     {
-      type: "button",
+      // Taken by another day than its first, it keeps that many days to it.
+      ...(moves ? { ...pressed, ...appointmentDrag(a, () => ({ days: dayNumber(line.day) - dayNumber(line.first) })) } : { type: "button" }),
       class: `line appointment${line.allDay ? " allday" : ""}${a.status === "tentative" ? " tentative" : ""}${state.appointment === a ? " selected" : ""}`,
       title: [[line.when, a.title].filter(Boolean).join(" "), a.location].filter(Boolean).join(" · "),
       onclick: (event) => {
@@ -429,7 +431,7 @@ function monthView(days, lines) {
         onclick: (event) => {
           if (event.target === event.currentTarget && canMake()) startNew({ day });
         },
-        ...dayDrop(() => day, null, moveToDay),
+        ...dayDrop(() => day, null, moveToDay, appointmentToDay),
       },
       [
         el("button", {
@@ -490,19 +492,26 @@ const chooseAppointment = (occurrence) => update({ appointment: occurrence, sele
 function appointmentBlock(part) {
   const a = part.occurrence;
   const tentative = a.status === "tentative";
+  // Its first day is where it is moved from; the days after only show it.
+  const moves = canMove(a) && !part.continued;
   const node = el(
-    "button",
+    moves ? "div" : "button",
     {
-      type: "button",
+      ...(moves ? { ...pressed, ...appointmentDrag(a, (event) => ({ grab: grabbed(event) })) } : { type: "button" }),
       class: `block appointment${tentative ? " tentative" : ""}${state.appointment === a ? " selected" : ""}`,
       // The time as well: a narrow block shows only the title.
       title: [`${startWords(part)} ${a.title ?? ""}`.trim(), a.location].filter(Boolean).join(" · "),
-      onclick: () => chooseAppointment(a),
+      onclick: (event) => {
+        // Letting go of the edge is no click on the block.
+        if (!event.target.closest?.(".edge")) chooseAppointment(a);
+      },
     },
     [
       el("span", { class: "when", text: startWords(part) }),
       el("span", { class: "what", text: a.title }),
       a.location ? el("span", { class: "where", text: a.location }) : null,
+      // The edge only where the block ends on its day.
+      moves && dayOfDate(part.end) === dayOfDate(part.start) ? edge(part, (part.end - part.start) / 60000, (length, event) => stretchAppointment(a, length, event)) : null,
     ],
   );
   return tinted(node, a.calendar);
@@ -525,9 +534,9 @@ const pressed = {
 const movable = (part) => Boolean(hands) && !part.deadline && isOpen(part.status.task);
 
 // The lower edge of a block, dragged: the block follows on the grid and
-// says when it ends; let go, the length is written.
-function edge(part) {
-  const task = part.status.task;
+// says when it ends; let go, `write(length, event)` writes the length
+// that `start` was and says whether it does.
+function edge(part, start, write) {
   return el("div", {
     class: "edge",
     "aria-hidden": "true",
@@ -540,7 +549,6 @@ function edge(part) {
       const when = block.querySelector(".when");
       const words = when.textContent;
       const top = block.getBoundingClientRect().top;
-      const start = lengthOf(task);
       let length = start;
       // The block is not to be moved while its edge is held.
       block.draggable = false;
@@ -558,9 +566,7 @@ function edge(part) {
         handle.removeEventListener("pointercancel", up);
         block.draggable = true;
         block.classList.remove("resizing");
-        const written = e.type === "pointerup" && length !== start ? resized(task, length) : null;
-        if (written) send([written]);
-        else {
+        if (!(e.type === "pointerup" && length !== start && write(length, e))) {
           when.textContent = words;
           update({});
         }
@@ -592,7 +598,7 @@ function taskBlock(part) {
       part.due ? el("span", { class: "why", text: tr("fällig") }) : null,
       // The box stands with the title: a narrow block drops the time.
       el("span", { class: "what", text: part.deadline ? task.title : `☐ ${task.title ?? ""}` }),
-      moves && !part.continued ? edge(part) : null,
+      moves && !part.continued ? edge(part, lengthOf(task), (length) => stretchTask(task, length)) : null,
     ],
   );
 }
@@ -617,6 +623,147 @@ function column(day, blocks) {
     children.push(line);
   }
   return el("div", { class: `col${day === today() ? " today" : ""}${canMake() ? " makes" : ""}`, onclick: (event) => makeAt(event, day), ...timeDrop(day) }, children);
+}
+
+// A task's block stretched: the field its length comes from.
+function stretchTask(task, length) {
+  const written = resized(task, length);
+  if (written) send([written]);
+  return Boolean(written);
+}
+
+// --- Moving appointments (ADR 0068 §11, ADR 0152 §4) -------------------------
+
+const DAY_MS = 24 * 60 * 60000;
+const dayNumber = (day) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / DAY_MS;
+
+// The appointment being dragged: { occurrence, grab, days }, with grab the
+// minutes below its start and days the days after its first where it was
+// taken hold of. Null when none is.
+let moving = null;
+// While a series asks which of its occurrences: the ghost stays.
+let asking = false;
+
+// How far below a block's top the pointer took hold of it, in minutes.
+const grabbed = (event) => Math.max(0, minuteAt(event.clientY - event.currentTarget.getBoundingClientRect().top, HOUR));
+
+// What makes an appointment's block, bar or line something to drag;
+// `hold(event)` says where it was taken hold of.
+function appointmentDrag(occurrence, hold) {
+  return {
+    draggable: "true",
+    ondragstart: (event) => {
+      event.stopPropagation();
+      event.dataTransfer.effectAllowed = "move";
+      // Firefox drags nothing without data.
+      event.dataTransfer.setData("text/plain", occurrence.title ?? "");
+      moving = { occurrence, grab: 0, days: 0, ...hold(event) };
+      grab = moving.grab;
+      from = "appointment";
+    },
+    ondragend: () => {
+      moving = null;
+      from = null;
+      grab = 0;
+      if (!asking) unghost();
+    },
+  };
+}
+
+// An appointment's length in minutes as the grid draws it: one of whole
+// days becomes an hour there.
+function minutesOf(o) {
+  if (!o.start.at || !o.end?.at) return o.start.at ? 0 : 60;
+  return Math.max(0, (instant(o.end.at) - instant(o.start.at)) / 60000);
+}
+
+// Ends a drag of an appointment at a drop: the occurrence, or null.
+function takenAppointment(event) {
+  const o = moving?.occurrence;
+  if (!o) return null;
+  event.preventDefault();
+  event.stopPropagation();
+  moving = null;
+  from = null;
+  grab = 0;
+  return o;
+}
+
+// Writes the new times of an occurrence; one of a series first asks which
+// occurrences at the place it was let go, and Esc takes the move back.
+async function putAppointment(occurrence, times, event) {
+  if (!times) {
+    unghost();
+    return;
+  }
+  let range = "all";
+  if (inSeries(occurrence)) {
+    asking = true;
+    range = await askRange(event.clientX, event.clientY);
+    asking = false;
+    if (!range) {
+      unghost();
+      update({});
+      return;
+    }
+  }
+  await together(() => moveAppointment(occurrence, times, range));
+}
+
+function stretchAppointment(occurrence, length, event) {
+  const times = appointmentStretched(occurrence, length);
+  if (!times) return false;
+  putAppointment(occurrence, times, event);
+  return true;
+}
+
+// The small menu after a drop of a series' occurrence: "Only this" first
+// and chosen, as in the sheet; Esc or a click elsewhere answers null.
+function askRange(x, y) {
+  return new Promise((resolve) => {
+    let index = 0;
+    const items = RANGES.map(([, text], i) =>
+      el("li", { role: "menuitem", text, onpointerenter: () => show((index = i)), onclick: () => done(RANGES[i][0]) }),
+    );
+    const box = el("div", { class: "menu range-menu" }, el("ul", { role: "menu" }, [el("li", { class: "head", text: tr("Welche Termine der Serie?") }), ...items]));
+    function show() {
+      items.forEach((li, i) => li.classList.toggle("current", i === index));
+    }
+    function key(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") return done(null);
+      if (event.key === "Enter" || event.key === " ") return done(RANGES[index][0]);
+      if (event.key === "ArrowDown" || event.key === "j") index = (index + 1) % items.length;
+      if (event.key === "ArrowUp" || event.key === "k") index = (index + items.length - 1) % items.length;
+      show();
+      return null;
+    }
+    // A click elsewhere only closes the menu.
+    function outside(event) {
+      if (box.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      done(null);
+    }
+    function swallow(event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    function done(range) {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", outside, true);
+      box.remove();
+      resolve(range);
+    }
+    document.body.append(box);
+    box.style.left = `${Math.max(4, Math.min(x, window.innerWidth - box.offsetWidth - 4))}px`;
+    box.style.top = `${Math.max(4, Math.min(y, window.innerHeight - box.offsetHeight - 4))}px`;
+    show();
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", outside, true);
+  });
 }
 
 // --- Dragging tasks into the day (ADR 0152 §3) -------------------------------
@@ -709,28 +856,30 @@ const minuteUnder = (event) => snap(minuteAt(event.clientY - event.currentTarget
 function timeDrop(day) {
   return {
     ondragover: (event) => {
-      const tasks = draggedNow();
-      if (!tasks?.length) return;
+      const tasks = moving ? null : draggedNow();
+      if (!moving && !tasks?.length) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
       const minute = minuteUnder(event);
-      const length = spanOf(tasks);
+      const length = moving ? minutesOf(moving.occurrence) : spanOf(tasks);
       if (ghost?.parentNode !== event.currentTarget || !ghost.classList.contains("block")) {
         unghost();
-        ghost = el("div", { class: "block task ghost", "aria-hidden": "true" }, [el("span", { class: "when" }), el("span", { class: "what" })]);
+        ghost = el("div", { class: `block ${moving ? "appointment" : "task"} ghost`, "aria-hidden": "true" }, [el("span", { class: "when" }), el("span", { class: "what" })]);
         event.currentTarget.append(ghost);
       }
       ghost.style.top = `${(minute / 60) * HOUR}px`;
       ghost.style.height = `${(Math.max(length, SHORTEST) / 60) * HOUR - 2}px`;
       ghost.classList.toggle("short", length < 50);
       ghost.firstChild.textContent = `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
-      ghost.lastChild.textContent = tasks.length > 1 ? tr("{n} Aufgaben", { n: tasks.length }) : (tasks[0].title ?? "");
+      ghost.lastChild.textContent = moving ? (moving.occurrence.title ?? "") : tasks.length > 1 ? tr("{n} Aufgaben", { n: tasks.length }) : (tasks[0].title ?? "");
     },
     ondragleave: (event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) unghost();
     },
     ondrop: (event) => {
       const minute = minuteUnder(event);
+      const o = takenAppointment(event);
+      if (o) return putAppointment(o, appointmentAt(o, day, minute, accountZone()), event);
       const tasks = taken(event);
       if (tasks) send(dropAt(tasks, day, minute, accountZone()));
     },
@@ -740,10 +889,10 @@ function timeDrop(day) {
 // A day of the month, or the band with `dayAt(event)` saying which of
 // its days: a drop plans for the whole day, in the month with the time
 // of day a task had (`write`).
-function dayDrop(dayAt, mark = null, write = dropOnDay) {
+function dayDrop(dayAt, mark = null, write = dropOnDay, writeAppointment = appointmentOnDay) {
   return {
     ondragover: (event) => {
-      if (!draggedNow()?.length) return;
+      if (!moving && !draggedNow()?.length) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
       if (mark) mark(event);
@@ -754,6 +903,9 @@ function dayDrop(dayAt, mark = null, write = dropOnDay) {
     },
     ondrop: (event) => {
       const day = dayAt(event);
+      const days = moving?.days ?? 0;
+      const o = takenAppointment(event);
+      if (o) return putAppointment(o, writeAppointment(o, addDays(day, -days)), event);
       const tasks = taken(event);
       if (tasks) send(write(tasks, day));
     },
@@ -1004,10 +1156,12 @@ function calendarView() {
       { class: `bars${canMake() ? " makes" : ""}`, title: canMake() ? tr("Klick: ganztägiger Termin") : null, onclick: (event) => makeAllDay(event, days), ...dayDrop((event) => days[bandIndex(event, days)], (event) => bandMark(event, days)) },
       bars.map((bar) => {
         const a = bar.occurrence;
+        const moves = canMove(a);
         const node = el(
-          "button",
+          moves ? "div" : "button",
           {
-            type: "button",
+            // Taken by a later day of the bar, it keeps that many days to it.
+            ...(moves ? { ...pressed, ...appointmentDrag(a, (event) => ({ days: dayNumber(days[bandIndex({ currentTarget: event.currentTarget.parentNode, clientX: event.clientX }, days)]) - dayNumber(a.start.date) })) } : { type: "button" }),
             class: `bar${a.status === "tentative" ? " tentative" : ""}${bar.cutBefore ? " cut-before" : ""}${bar.cutAfter ? " cut-after" : ""}${state.appointment === a ? " selected" : ""}`,
             title: [a.title, a.location].filter(Boolean).join(" · "),
             text: a.title,

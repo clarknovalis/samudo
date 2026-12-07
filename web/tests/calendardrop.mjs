@@ -11,7 +11,7 @@
 process.env.TZ = "Europe/Berlin";
 
 const root = new URL("../../", import.meta.url);
-const { STEP, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, period, resized, snap, sourceKey, sourceOf, sources, spanOf, stripShows } = await import(
+const { STEP, appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay, dropAt, dropBack, dropOnDay, lengthOf, minuteAt, moveToDay, period, resized, snap, sourceKey, sourceOf, sources, seriesTimes, spanOf, stripShows } = await import(
   new URL("web/lib/calendardrop.js", root)
 );
 const { atInstant } = await import(new URL("web/lib/zoned.js", root));
@@ -180,7 +180,86 @@ check("nothing kept is today", sourceOf(undefined, perspectives), { kind: "today
 check("a perspective that is gone is today", sourceOf("p9", perspectives), { kind: "today" });
 check("a block perspective is no source", sourceOf("pb", perspectives), { kind: "today" });
 
-if (checked < 54) {
+// --- Appointments moved and stretched (ADR 0068 §11, ADR 0152 §4) ----------
+
+const B = "Europe/Berlin";
+const meeting = { start: { at: `2026-12-02T10:00:00+01:00[${B}]` }, end: { at: `2026-12-02T11:30:00+01:00[${B}]` } };
+check("into the grid it keeps its length and zone", appointmentAt(meeting, "2026-12-03", 14 * 60 + 15, B), {
+  start: { at: `2026-12-03T14:15:00+01:00[${B}]` },
+  end: { at: `2026-12-03T15:45:00+01:00[${B}]` },
+});
+check("on its own place nothing changes", appointmentAt(meeting, "2026-12-02", 600, B), null);
+check("in its own zone, not the account's", appointmentAt({ start: { at: "2026-12-02T10:00:00-05:00[America/New_York]" } }, "2026-12-02", 600, B), {
+  start: { at: "2026-12-02T04:00:00-05:00[America/New_York]" },
+});
+check("across the change of the offset the length stays", appointmentAt(meeting, "2026-03-29", 60, B), {
+  start: { at: `2026-03-29T01:00:00+01:00[${B}]` },
+  end: { at: `2026-03-29T03:30:00+02:00[${B}]` },
+});
+const holiday = { start: { date: "2026-12-24" }, end: { date: "2026-12-27" } };
+check("a whole day into the grid is an hour", appointmentAt(holiday, "2026-12-24", 9 * 60, B), {
+  start: { at: `2026-12-24T09:00:00+01:00[${B}]` },
+  end: { at: `2026-12-24T10:00:00+01:00[${B}]` },
+});
+check("whole days onto the band keep how many", appointmentOnDay(holiday, "2026-12-28"), { start: { date: "2026-12-28" }, end: { date: "2026-12-31" } });
+check("on their own day nothing changes", appointmentOnDay(holiday, "2026-12-24"), null);
+check("a time onto the band is that day", appointmentOnDay(meeting, "2026-12-05"), { start: { date: "2026-12-05" }, end: { date: "2026-12-06" } });
+check(
+  "one over midnight is both days",
+  appointmentOnDay({ start: { at: `2026-12-02T22:00:00+01:00[${B}]` }, end: { at: `2026-12-03T02:00:00+01:00[${B}]` } }, "2026-12-05"),
+  { start: { date: "2026-12-05" }, end: { date: "2026-12-07" } },
+);
+check("to another day of the month the time stays", appointmentToDay(meeting, "2026-12-09"), {
+  start: { at: `2026-12-09T10:00:00+01:00[${B}]` },
+  end: { at: `2026-12-09T11:30:00+01:00[${B}]` },
+});
+check("with the offset of the new day", appointmentToDay(meeting, "2026-07-01").start, { at: `2026-07-01T10:00:00+02:00[${B}]` });
+check("on its own day of the month nothing", appointmentToDay(meeting, "2026-12-02"), null);
+check("whole days move as a whole", appointmentToDay(holiday, "2026-12-30"), { start: { date: "2026-12-30" }, end: { date: "2027-01-02" } });
+check("stretched to the next step", appointmentStretched(meeting, 50), { start: meeting.start, end: { at: `2026-12-02T10:45:00+01:00[${B}]` } });
+check("at least a step", appointmentStretched(meeting, 3).end, { at: `2026-12-02T10:15:00+01:00[${B}]` });
+check("to its own length nothing", appointmentStretched(meeting, 92), null);
+check("a whole day has no edge", appointmentStretched(holiday, 60), null);
+
+// --- "All" of a series: the series' own start moves (ADR 0068 §4) ---------
+
+const series = { start: { at: `2026-11-04T10:00:00+01:00[${B}]` }, end: { at: `2026-11-04T11:00:00+01:00[${B}]` } };
+const fifth = { start: { at: `2026-12-02T10:00:00+01:00[${B}]` }, end: { at: `2026-12-02T11:00:00+01:00[${B}]` } };
+check(
+  "the fifth an hour later moves the first an hour later, not to the fifth's day",
+  seriesTimes(series, fifth, { start: { at: `2026-12-02T11:00:00+01:00[${B}]` }, end: { at: `2026-12-02T12:30:00+01:00[${B}]` } }),
+  { start: { at: `2026-11-04T11:00:00+01:00[${B}]` }, end: { at: `2026-11-04T12:30:00+01:00[${B}]` } },
+);
+check(
+  "a day later moves the series a day",
+  seriesTimes(series, fifth, appointmentToDay(fifth, "2026-12-03")),
+  { start: { at: `2026-11-05T10:00:00+01:00[${B}]` }, end: { at: `2026-11-05T11:00:00+01:00[${B}]` } },
+);
+const summer = { start: { at: `2026-10-07T10:00:00+02:00[${B}]` }, end: { at: `2026-10-07T11:00:00+02:00[${B}]` } };
+check(
+  "on the clock across the change of the offset",
+  seriesTimes(summer, fifth, { start: { at: `2026-12-02T09:00:00+01:00[${B}]` }, end: { at: `2026-12-02T10:00:00+01:00[${B}]` } }),
+  { start: { at: `2026-10-07T09:00:00+02:00[${B}]` }, end: { at: `2026-10-07T10:00:00+02:00[${B}]` } },
+);
+check(
+  "onto the band: the series' day becomes a whole one",
+  seriesTimes(series, fifth, appointmentOnDay(fifth, "2026-12-04")),
+  { start: { date: "2026-11-06" }, end: { date: "2026-11-07" } },
+);
+const days = { start: { date: "2026-11-04" }, end: { date: "2026-11-05" } };
+check(
+  "whole days into the grid: the series' day at that time",
+  seriesTimes(days, { start: { date: "2026-12-02" }, end: { date: "2026-12-03" } }, { start: { at: `2026-12-02T09:00:00+01:00[${B}]` }, end: { at: `2026-12-02T10:00:00+01:00[${B}]` } }),
+  { start: { at: `2026-11-04T09:00:00+01:00[${B}]` }, end: { at: `2026-11-04T10:00:00+01:00[${B}]` } },
+);
+check(
+  "stretched: the series keeps its start and gets the length",
+  seriesTimes(series, fifth, appointmentStretched(fifth, 45)),
+  { start: { at: `2026-11-04T10:00:00+01:00[${B}]` }, end: { at: `2026-11-04T10:45:00+01:00[${B}]` } },
+);
+check("the first occurrence is the series itself", seriesTimes(series, series, appointmentAt(series, "2026-11-04", 12 * 60, B)), appointmentAt(series, "2026-11-04", 12 * 60, B));
+
+if (checked < 80) {
   console.error(`only ${checked} checks: the file is not what it should be`);
   process.exit(1);
 }
