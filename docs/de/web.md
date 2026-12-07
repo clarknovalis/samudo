@@ -405,11 +405,24 @@ Browser; ‹ Heute › blättert.
     nimmt das geplante Datum weg. Am unteren Rand gezogen, ändert sich
     seine Länge: das ändert die geplante Dauer, wenn die Aufgabe eine
     hat, sonst die Schätzung. Ein Block, der nur eine Fälligkeit zeigt,
-    lässt sich nicht ziehen, ein Termin auch nicht.
+    lässt sich nicht ziehen.
   - Das Ziehen ändert nur „Geplant“ und die Länge, nie „Fällig“ oder
     „Start“.
   - `p` fragt nach dem geplanten Tag der ausgewählten Zeilen, der
     gezeigte Tag steht schon darin: Enter nimmt ihn.
+- **Termine verschieben**: In einem beschreibbaren Kalender lässt sich
+  der Block eines Termins auf eine andere Zeit oder einen anderen Tag
+  ziehen, und sein unterer Rand bestimmt, wann er endet, beides auf die
+  Viertelstunde. Ins Band gezogen wird er ganztägig, ein ganztägiger
+  Balken in den Stunden ein Termin von einer Stunde; ein Balken behält
+  die Zahl seiner Tage. Im Monat geht eine Zeile auf einen anderen Tag
+  und behält ihre Uhrzeit. Bei einem Termin einer Serie fragt nach dem
+  Loslassen ein kleines Menü „Nur dieser“, „Dieser und folgende“ oder
+  „Alle“, „Nur dieser“ ist gewählt; Esc nimmt den Zug zurück. „Alle“
+  verschiebt die ganze Serie ab ihrem ersten Termin um so viel, wie das
+  Vorkommen verschoben wurde. Termine nur lesbarer Kalender
+  (ICS-Abos) und Einladungen lassen sich nicht ziehen, so wie sie sich
+  im Blatt nicht bearbeiten lassen.
 - **Liste**: ab heute, nur die Tage, an denen etwas ist, mit denselben
   Einträgen wie im Monat; zuerst 30 Tage, „Mehr“ lädt die nächsten 30.
   Zum Lesen und Springen; bearbeitet wird über das Blatt.

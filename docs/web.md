@@ -375,11 +375,23 @@ Day, Week, Month or List, switched in the head and kept in the browser;
     band, or back onto the strip, which takes the planned date away.
     Dragging its lower edge sets how long it is: that changes the planned
     duration if the task has one, otherwise the estimate. A block that
-    only marks a due time cannot be dragged, nor can an appointment.
+    only marks a due time cannot be dragged.
   - Dragging changes "Planned" and the length only, never "Due" or
     "Defer".
   - `p` asks for the planned day of the selected rows, with the day shown
     filled in: Enter takes it.
+- **Moving appointments**: in a writable calendar an appointment's
+  block can be dragged to another time or day, and its lower edge sets
+  when it ends, both on the quarter of an hour. Dragged into the band it
+  becomes an all-day appointment, an all-day bar dragged into the hours
+  one of an hour; a bar keeps its number of days. In the month a line
+  goes to another day and keeps its time. For an appointment of a series
+  a small menu asks "Only this one", "This and following" or "All" once
+  you let go, with "Only this one" chosen; Esc takes the move back. "All"
+  moves the whole series by as much as the occurrence moved, from its
+  own first date. Appointments of read-only calendars (ICS
+  subscriptions) and invitations cannot be dragged, as they cannot be
+  edited in the sheet.
 - **List**: from today, only the days with something on them, the same
   items as in the month; 30 days first, "More" adds the next 30. For
   reading and jumping; editing goes through the sheet.
