@@ -3428,6 +3428,59 @@ fn calendar_view_lays_out_appointments_and_planned_tasks() {
     assert!(samu.calendar(Some("morgen".into()), false).is_err());
 }
 
+/// ADR 0158 §5: the sun in the app's calendar. Without a location the
+/// days carry none; with one, set offline through the outbox, each day of
+/// the day and the week views carries night, twilight and day over its
+/// whole length and the minutes of sunrise and sunset, which bound its
+/// day.
+#[test]
+fn calendar_view_carries_the_sun_at_the_accounts_location() {
+    let server = Server::start();
+    let samu = phone(&server);
+    samu.sync().unwrap();
+    let shown = || samu.calendar(Some("2026-12-07".into()), false).unwrap();
+    assert_eq!(samu.location().unwrap(), None);
+    let d = &shown().days[0];
+    assert!(d.sun.is_empty() && d.sunrise.is_none() && d.sunset.is_none());
+
+    assert!(matches!(
+        samu.set_location("52.52".into()),
+        Err(MobileError::Input { .. })
+    ));
+    assert!(matches!(
+        samu.set_location("95,13".into()),
+        Err(MobileError::Input { .. })
+    ));
+    samu.set_location(" 52.5163, 13.3777 ".into()).unwrap();
+    assert_eq!(samu.location().unwrap().as_deref(), Some("52.52,13.38"));
+
+    let d = &shown().days[0];
+    let phases: Vec<_> = d.sun.iter().map(|p| p.phase.as_str()).collect();
+    assert_eq!(phases, ["night", "twilight", "day", "twilight", "night"]);
+    assert_eq!(d.sun[0].top, 0);
+    assert_eq!(d.sun[4].bottom, 24 * 60);
+    assert!(d.sun.windows(2).all(|w| w[0].bottom == w[1].top));
+    assert_eq!(d.sunrise, Some(d.sun[2].top));
+    assert_eq!(d.sunset, Some(d.sun[2].bottom));
+    // A December day in Berlin: about eight hours of daylight.
+    let light = d.sun[2].bottom - d.sun[2].top;
+    assert!((7 * 60..9 * 60).contains(&light), "{light} minutes");
+
+    let week = samu.calendar(Some("2026-12-07".into()), true).unwrap();
+    assert!(
+        week.days
+            .iter()
+            .all(|d| d.sun.len() == 5 && d.sunrise.is_some())
+    );
+
+    samu.sync().unwrap();
+    assert_eq!(samu.outbox_count().unwrap(), 0, "the server took it");
+    assert_eq!(samu.location().unwrap().as_deref(), Some("52.52,13.38"));
+    samu.set_location(String::new()).unwrap();
+    assert_eq!(samu.location().unwrap(), None);
+    assert!(shown().days[0].sun.is_empty());
+}
+
 /// A mirror pulled by an app built against an older samu-api lost the kinds
 /// that one did not know (the phone of 09.11.2026 had no calendars or
 /// appointments after the update). The next sync of a newer app loads

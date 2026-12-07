@@ -29,6 +29,7 @@ mod props;
 mod remind;
 mod rowfields;
 mod search;
+mod sun;
 mod views;
 mod watch;
 
@@ -388,6 +389,12 @@ pub struct CalendarDay {
     /// The timeboxes' occurrences on this day, drawn behind the blocks
     /// (ADR 0157 §3, §9), ordered by start.
     pub bands: Vec<Band>,
+    /// Night, twilight and day over the whole day, for the hour scale
+    /// (ADR 0158 §3, §5); empty when the account has no location.
+    pub sun: Vec<sun::SunPart>,
+    /// The minute of sunrise and of sunset, for a fine line in the grid.
+    pub sunrise: Option<u32>,
+    pub sunset: Option<u32>,
 }
 
 /// A timebox's occurrence on one day of the calendar (ADR 0157 §3, §9):
@@ -2006,6 +2013,19 @@ impl Samu {
         .collect();
         let tasks = Self::visible_any_time(&cache, &objects, &evaluation, now, &settings)?;
         let occurrences = samu_core::timebox::occurrences(&objects.timeboxes, first, last, &zone);
+        // ADR 0158 §5: a day more on each side, as dusk may fall after
+        // midnight.
+        let turns = match objects.settings.as_ref().and_then(|s| s.location) {
+            Some(location) => {
+                let around = first.yesterday().unwrap_or(first);
+                let beyond = last.tomorrow().unwrap_or(last);
+                sun::timeline(
+                    &samu_core::sun::days(around, beyond, location, &zone),
+                    |d| d.to_zoned(zone.clone()).ok().map(|z| z.timestamp()),
+                )
+            }
+            None => Vec::new(),
+        };
 
         // Everything at a time as a span of instants, with what it is.
         let mut timed: Vec<(Timestamp, Timestamp, Shown)> = Vec::new();
@@ -2119,7 +2139,11 @@ impl Samu {
                     }
                 })
                 .collect();
+            let (sunrise, sunset) = sun::lines(&turns, from, to, minute_of);
             days.push(CalendarDay {
+                sun: sun::parts(&turns, from, to, minute_of),
+                sunrise,
+                sunset,
                 date: date.to_string(),
                 today: date == today,
                 start_ms: from.as_millisecond(),
