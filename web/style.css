@@ -843,8 +843,24 @@ span.prop-value { cursor: text; }
   .scopes, .members { grid-template-columns: 1fr; }
   .kbd-hint { display: none; }
   #search:has(> .kbd-hint) { padding-right: 6px; }
-  #sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
-  :is(#sidebar, #pane) .side-scroll { max-height: 30vh; }
+  /* The bar at the bottom like the app's, the pane a page over the list
+     (ADR 0159 §7). */
+  #app { padding-bottom: 60px; }
+  #sidebar { position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: 60px; flex-direction: row; align-items: stretch; border-right: 0; border-top: 1px solid var(--line); }
+  body #sidebar .brand, body #sidebar .focus-bar { display: none; }
+  #sidebar .side-scroll { flex: 1; min-width: 0; padding: 0 4px; overflow-x: auto; overflow-y: hidden; flex-direction: row; scrollbar-width: none; }
+  #sidebar #views { flex-direction: row; gap: 2px; height: 100%; }
+  #sidebar #views li { flex: none; }
+  #sidebar #views li > button.view { position: relative; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 64px; height: 100%; padding: 4px 2px; }
+  #sidebar #views .view .label { font-size: 10px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+  #sidebar #views .view .icon { width: 20px; height: 20px; }
+  #sidebar #views .count { position: absolute; top: 4px; right: 10px; min-width: 14px; padding: 1px 3px; border-radius: 7px; background: var(--side); font-size: 10px; line-height: 1.2; text-align: center; font-weight: 600; visibility: visible; }
+  #sidebar #views button.more { display: none !important; }
+  #sidebar .account { flex: none; display: flex; align-items: center; padding: 0 8px; border-top: 0; }
+  #sidebar #account-button .names, #sidebar #account-button > svg { display: none; }
+  #account-menu { left: auto; right: 8px; }
+  #pane { position: fixed; z-index: 11; left: 0; right: 0; top: 0; bottom: 60px; border-right: 0; overflow: auto; }
+  #statusbar { bottom: 60px; }
   #middle { padding: 16px; }
   .row { min-height: 44px; }
   body[data-pane="list"] #detail, body[data-pane="detail"] #middle { display: none; }

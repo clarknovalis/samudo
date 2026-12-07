@@ -87,6 +87,9 @@ let chosenEntry = null;
 let chosenFor = null;
 // What is picked in the pane (§3); never kept.
 let pick = NO_PICK;
+// Up to 800 px the pane is a page of its own over the list (§7), open
+// after a tap on the open entry until a pick, another entry or Escape.
+let pagedOpen = false;
 
 const viewText = (view) => JSON.stringify(view ?? null);
 
@@ -96,18 +99,23 @@ function paneOf(order, step) {
   if (pick.entry !== entry) pick = NO_PICK;
   const p = entry?.startsWith("perspective:") ? perspectiveOf(entry.slice(12)) : null;
   const kind = paneKind(entry, p);
-  return { entry, kind, shown: step === "full" && kind !== "none" && !isFolded(paneKept(), entry) };
+  if (small.matches) return { entry, kind, shown: kind !== "none" && pagedOpen && step !== "hidden", picks: kind !== "none" };
+  const shown = step === "full" && kind !== "none" && !isFolded(paneKept(), entry);
+  return { entry, kind, shown, picks: shown };
 }
 
 export const paneNow = () => pane;
-// A folded pane picks nothing: what it picked is not on screen.
-export const pickedNow = () => (pane.shown ? pickedIn(pick, pane.entry) : []);
+// A folded pane picks nothing: what it picked is not on screen. Up to
+// 800 px the pick stays when its page closes.
+export const pickedNow = () => (pane.picks ? pickedIn(pick, pane.entry) : []);
 
 // What the pane of `kind` picked, for the list of Forecast and Review.
 export const pickedOf = (kind) => (pane.kind === kind ? pickedNow() : []);
 
 function pickClick(id, event) {
-  pick = pickOf(pick, pane.entry, id, event.ctrlKey || event.metaKey);
+  const many = event.ctrlKey || event.metaKey;
+  pick = pickOf(pick, pane.entry, id, many);
+  if (!many) pagedOpen = false;
   update({});
 }
 
@@ -149,6 +157,12 @@ function barClick(key, view, event) {
     chooseView(view);
     return;
   }
+  if (same && small.matches) {
+    pagedOpen = !pagedOpen && pane.kind !== "none";
+    update({});
+    return;
+  }
+  pagedOpen = false;
   if (same && sidebarStep() === "full" && pane.kind !== "none") {
     keepPane(withFolded(paneKept(), key, !isFolded(paneKept(), key)));
     update({});
@@ -390,6 +404,7 @@ function entryTarget(key, tasks = null) {
 }
 
 export function chooseView(view) {
+  pagedOpen = false;
   // A perspective brings its search into the field (ADR 0090 §6).
   const p = view.kind === "perspective" ? perspectiveOf(view.perspective) : null;
   const search = p ? searchOf(p) : { search: "", searchChips: [] };
@@ -1405,6 +1420,10 @@ export function wireSidebar() {
     if (menu && event.key === "Escape") {
       event.stopPropagation();
       closeMenu();
+    } else if (pagedOpen && event.key === "Escape") {
+      event.stopPropagation();
+      pagedOpen = false;
+      update({});
     } else if (pickedNow().length && event.key === "Escape" && !event.target.closest?.("input, textarea, select, [contenteditable]")) {
       event.stopPropagation();
       clearPick();
