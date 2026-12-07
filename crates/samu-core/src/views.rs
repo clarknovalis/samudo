@@ -828,8 +828,9 @@ pub fn report_parts(text: Option<&str>) -> Result<Vec<ReportPart>, ViewError> {
             "done" => Ok(ReportPart::Done),
             "worked" => Ok(ReportPart::Worked),
             "time" => Ok(ReportPart::Time),
+            "timeboxes" => Ok(ReportPart::Timeboxes),
             _ => Err(ViewError::BadRequest(format!(
-                "parts: {p:?} is none of done, worked, time"
+                "parts: {p:?} is none of done, worked, time, timeboxes"
             ))),
         })
         .collect()
@@ -853,7 +854,9 @@ pub fn report(
         ));
     }
     if query.parts.contains(&ReportPart::Unknown) {
-        return Err(ViewError::BadRequest("parts: done, worked or time".into()));
+        return Err(ViewError::BadRequest(
+            "parts: done, worked, time or timeboxes".into(),
+        ));
     }
     let (from, to) = report_days(settings, now, query)?;
     let (author, rest) =
@@ -890,7 +893,7 @@ pub fn report(
     };
     // A filter tests tasks; a project counts only without one.
     let keep_project = |project: &Project| filter.is_empty() && lens.project(project);
-    Ok(crate::report::compute(
+    let mut report = crate::report::compute(
         &view,
         events,
         &ask,
@@ -898,7 +901,20 @@ pub fn report(
         now,
         &keep_task,
         &keep_project,
-    ))
+    );
+    // ADR 0157 §5: asked for, or with every part when there is a box.
+    if query.parts.contains(&ReportPart::Timeboxes) || (all && !objects.timeboxes.is_empty()) {
+        report.timeboxes = Some(crate::timebox::report(
+            &objects.timeboxes,
+            &view,
+            &evaluation,
+            (from, to),
+            &settings.zone,
+            now,
+            &keep_task,
+        ));
+    }
+    Ok(report)
 }
 
 /// What `GET /available/projects` filters by.

@@ -1,0 +1,13 @@
+{
+  "from": "2026-12-07",
+  "to": "2026-12-13",
+  "by": "task",
+  "timeboxes": [
+    {
+      "timebox": "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6f72",
+      "planned": 36000,
+      "clocked": 10800,
+      "outside": 3600
+    }
+  ]
+}

@@ -95,7 +95,7 @@ pub use register::{
 };
 pub use report::{
     ClockReport, ClockReportBy, ClockReportRow, Report, ReportGroup, ReportList, ReportPart,
-    ReportReason, ReportReasonCount, ReportRow, ReportWorked,
+    ReportReason, ReportReasonCount, ReportRow, ReportTimebox, ReportWorked,
 };
 pub use session::{
     Access, ApiError, ErrorCode, Grant, Login, ROUTES, ReplicaState, Route, SessionInfo,

@@ -173,6 +173,7 @@ pub fn compute(
         done: None,
         worked: None,
         time: None,
+        timeboxes: None,
     };
     let tasks: HashMap<Id, &Task> = snapshot.tasks.iter().map(|t| (t.id, t)).collect();
     let projects: HashMap<Id, &Project> = snapshot.projects.iter().map(|p| (p.id, p)).collect();

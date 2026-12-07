@@ -81,6 +81,24 @@ pub struct Report {
     /// The time clocked, as `GET /clocks/report` with the same filter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<ClockReport>,
+    /// Since samu-api 0.1.79: each timebox's planned time against the time
+    /// clocked on its tasks (ADR 0157 §5), in the order of the boxes. Asked
+    /// for, or without `parts` when the account has a box.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeboxes: Option<Vec<ReportTimebox>>,
+}
+
+/// One timebox in a report (ADR 0157 §5), in seconds within the span.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportTimebox {
+    pub timebox: Id,
+    /// The length of its occurrences.
+    pub planned: i64,
+    /// The time clocked on its tasks, by its search at the time of the
+    /// report.
+    pub clocked: i64,
+    /// Of `clocked`, what lay outside its occurrences.
+    pub outside: i64,
 }
 
 /// The rows of one part, latest first, and with `by` other than `task`
@@ -176,6 +194,8 @@ pub enum ReportPart {
     Done,
     Worked,
     Time,
+    /// ADR 0157 §5.
+    Timeboxes,
     /// A part from a newer samu (ADR 0015). Read, never asked for.
     #[serde(other)]
     Unknown,

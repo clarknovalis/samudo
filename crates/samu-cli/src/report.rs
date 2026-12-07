@@ -37,7 +37,8 @@ pub(crate) struct ReportArgs {
     /// Groups by task (none), project, folder, tag or day.
     #[arg(long, value_enum, default_value_t = By::Task)]
     by: By,
-    /// Only these parts; all three without it.
+    /// Only these parts; without it all, and the timeboxes when there are
+    /// any (ADR 0157 §5).
     #[arg(long, value_enum)]
     part: Vec<Part>,
     /// Dropped tasks among the done ones, marked.
@@ -58,6 +59,7 @@ pub(crate) enum Part {
     Done,
     Worked,
     Time,
+    Timeboxes,
 }
 
 impl Part {
@@ -66,6 +68,7 @@ impl Part {
             Self::Done => "done",
             Self::Worked => "worked",
             Self::Time => "time",
+            Self::Timeboxes => "timeboxes",
         }
     }
 }
@@ -229,6 +232,25 @@ pub(crate) fn records(
             r
         }));
     }
+    // Planned against clocked per box (ADR 0157 §5).
+    for row in report.timeboxes.iter().flatten() {
+        out.push(json!({
+            "part": "timeboxes",
+            "id": row.timebox,
+            "short": short(&row.timebox),
+            "what": names.get(&row.timebox),
+            "reasons": format!(
+                "planned {}, outside {}",
+                length(row.planned),
+                length(row.outside)
+            ),
+            "planned": row.planned,
+            "clocked": row.clocked,
+            "outside": row.outside,
+            "seconds": row.clocked,
+            "length": length(row.clocked),
+        }));
+    }
     out
 }
 
@@ -239,7 +261,15 @@ pub(crate) fn run(config: &Config, format: Format, args: &ReportArgs) -> Result<
     let focus = crate::focus::query_focus(&client, config, &args.lens)?;
     let path = crate::focus::with_focus(format!("/report?{}", query(args, today, scope)?), focus);
     let report: Report = serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
-    let names = titles(&client)?;
+    let mut names = titles(&client)?;
+    if report.timeboxes.is_some() {
+        names.extend(
+            scopes::snapshot(&client)?
+                .timeboxes
+                .into_iter()
+                .map(|t| (t.id, t.title)),
+        );
+    }
     emit(
         format,
         &records(&report, &names),

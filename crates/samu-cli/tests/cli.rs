@@ -7083,6 +7083,59 @@ fn timeboxes_are_made_listed_changed_and_deleted() {
     ok(server.samu(&["clock", "out"], None));
     ok(server.samu(&["timebox", "delete", "Kurz"], None));
 
+    // ADR 0157 §5: a day's report, planned against clocked. The box is
+    // all of Monday 2026-12-07, so the answer does not hang on the
+    // account's zone: the clock's share in the day lies inside it.
+    ok(server.samu(
+        &[
+            "timebox",
+            "add",
+            "Tag",
+            "--window",
+            "mo 00:00-00:00",
+            "@vibecoding",
+        ],
+        None,
+    ));
+    ok(server.samu(
+        &[
+            "clock",
+            "add",
+            &prototyp,
+            "--start",
+            "2026-12-06T23:00:00Z",
+            "--end",
+            "2026-12-07T12:00:00Z",
+        ],
+        None,
+    ));
+    let report = json_out(&server.samu(
+        &[
+            "report",
+            "--from",
+            "2026-12-07",
+            "--to",
+            "2026-12-07",
+            "--part",
+            "timeboxes",
+            "--format",
+            "json",
+        ],
+        None,
+    ));
+    let row = report
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["what"] == "Tag")
+        .cloned()
+        .unwrap_or_else(|| panic!("{report}"));
+    assert_eq!(row["part"], "timeboxes");
+    assert_eq!(row["planned"].as_i64(), Some(24 * 3600), "{row}");
+    assert!(row["clocked"].as_i64().unwrap() > 0, "{row}");
+    assert_eq!(row["outside"], 0, "{row}");
+    ok(server.samu(&["timebox", "delete", "Tag"], None));
+
     ok(server.samu(&["timebox", "delete", "Abends"], None));
     assert!(
         stdout(&ok(server.samu(&["timebox", "list"], None)))

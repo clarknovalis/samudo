@@ -188,3 +188,8 @@ asked to (visibility), and say when the room is used up (the clock).
   box's title, the clocked task as `owner`, and the occurrence as `start`
   and `end`. On the phone the notice is the box's, without "Done". The
   note on clocking in outside the box is printed by `samu clock in`.
+- 2026-12-07: settled in the build, §5: the report's part `timeboxes`
+  is asked for with `parts=timeboxes`; without `parts` it comes when the
+  account has a box. A box's time counts the clocks on the tasks its
+  search matches now, completed ones too, as far as the scope and the
+  report's filter keep them.

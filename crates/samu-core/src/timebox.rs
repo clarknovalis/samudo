@@ -73,6 +73,13 @@ impl<'a> Boxes<'a> {
         if task.completed_at.is_some() || task.dropped_at.is_some() {
             return Vec::new();
         }
+        self.matching(task, state)
+    }
+
+    /// The boxes whose search matches a task, open or not: what its time
+    /// counts for in a report.
+    #[must_use]
+    pub fn matching(&self, task: &Task, state: &TaskState) -> Vec<Id> {
         self.boxes
             .iter()
             .filter(|b| b.filter.matches(task, state) && text_matches(b.text, task))
@@ -186,6 +193,94 @@ pub fn occurrences(
     }
     found.sort_by_key(|(o, position)| (o.start, *position, o.timebox));
     found.into_iter().map(|(o, _)| o).collect()
+}
+
+/// Each box's planned time against the time clocked on its tasks, in the
+/// local days `from` to `to` in `zone` (ADR 0157 §5), in the order of the
+/// boxes. A clock counts with its share inside the span, a running one up
+/// to `now`; `keep` says which tasks count (scope and filter). Which box a
+/// task is in is its search now, not when the clock ran.
+#[must_use]
+#[allow(clippy::too_many_arguments, reason = "the parts of one report")]
+pub fn report(
+    timeboxes: &[Timebox],
+    snapshot: &Snapshot<'_>,
+    evaluation: &crate::availability::Evaluation,
+    (from, to): (Date, Date),
+    zone: &TimeZone,
+    now: Timestamp,
+    keep: &dyn Fn(&Task) -> bool,
+) -> Vec<samu_api::ReportTimebox> {
+    let day = |d: Date| d.to_zoned(zone.clone()).ok().map(|z| z.timestamp());
+    let (Some(begin), Some(end)) = (day(from), to.tomorrow().ok().and_then(day)) else {
+        return Vec::new();
+    };
+    let boxes = Boxes::new(timeboxes, snapshot, now, zone);
+    let mut ordered: Vec<&Timebox> = timeboxes.iter().collect();
+    ordered.sort_by_key(|t| (t.position, t.id));
+    ordered
+        .into_iter()
+        .map(|timebox| {
+            let rooms: Vec<(Timestamp, Timestamp)> =
+                occurrences(std::slice::from_ref(timebox), from, to, zone)
+                    .into_iter()
+                    .map(|o| (o.start.max(begin), o.end.min(end)))
+                    .filter(|(s, e)| s < e)
+                    .collect();
+            let rooms = merged(rooms);
+            let planned = rooms.iter().map(|(s, e)| seconds(*s, *e)).sum();
+            let (mut clocked, mut outside) = (0, 0);
+            for clock in snapshot.clocks {
+                let Some(task) = snapshot.tasks.iter().find(|t| t.id == clock.owner) else {
+                    continue;
+                };
+                let held = evaluation
+                    .tasks
+                    .get(&task.id)
+                    .is_some_and(|state| boxes.matching(task, state).contains(&timebox.id));
+                if !held || !keep(task) {
+                    continue;
+                }
+                let (s, e) = (clock.start.max(begin), clock.end.unwrap_or(now).min(end));
+                if s >= e {
+                    continue;
+                }
+                let whole = seconds(s, e);
+                let inside: i64 = rooms
+                    .iter()
+                    .map(|(rs, re)| {
+                        let (a, b) = (s.max(*rs), e.min(*re));
+                        if a < b { seconds(a, b) } else { 0 }
+                    })
+                    .sum();
+                clocked += whole;
+                outside += whole - inside;
+            }
+            samu_api::ReportTimebox {
+                timebox: timebox.id,
+                planned,
+                clocked,
+                outside,
+            }
+        })
+        .collect()
+}
+
+fn seconds(start: Timestamp, end: Timestamp) -> i64 {
+    end.as_second() - start.as_second()
+}
+
+/// Intervals sorted and overlapping ones joined.
+fn merged(mut rooms: Vec<(Timestamp, Timestamp)>) -> Vec<(Timestamp, Timestamp)> {
+    rooms.sort();
+    let mut out: Vec<(Timestamp, Timestamp)> = Vec::new();
+    for (s, e) in rooms {
+        match out.last_mut() {
+            Some(last) if s <= last.1 => last.1 = last.1.max(e),
+            _ => out.push((s, e)),
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -452,6 +547,89 @@ mod tests {
         // Monday 18:00 Berlin: the evening is open.
         let (both_h, coding_h, ..) = ask("2026-12-07T17:00:00Z");
         assert!(both_h.is_empty() && coding_h.is_empty());
+    }
+
+    /// ADR 0157 §5: planned is the length of the occurrences in the span,
+    /// clocked the time on the box's tasks, outside what lay beyond them;
+    /// a completed task still counts, another task does not.
+    #[test]
+    fn a_report_sets_planned_against_clocked() {
+        use crate::availability::evaluate;
+        use crate::overlay::Objects;
+        use samu_api::Clock;
+
+        let zone = TimeZone::UTC;
+        let task = |title: &str| -> Task {
+            serde_json::from_value(serde_json::json!({
+                "id": Id::new(), "created": "2026-12-01T00:00:00Z",
+                "modified": "2026-12-01T00:00:00Z", "title": title,
+                "flagged": false, "sequential": false,
+                "complete_with_last_child": false, "position": 0
+            }))
+            .unwrap()
+        };
+        let clock = |owner: Id, start: &str, end: &str| Clock {
+            id: Id::new(),
+            created: at(start),
+            modified: at(start),
+            owner,
+            start: at(start),
+            end: Some(at(end)),
+            note: None,
+        };
+        let mut coding = task("Prototyp");
+        coding.completed_at = Some(at("2026-12-08T20:00:00Z"));
+        let other = task("Steuer");
+        let mut evening = timebox(
+            0,
+            vec![window(&[Weekday::Mo, Weekday::Tu], "17:00", "19:00")],
+        );
+        evening.text = "Prototyp".into();
+        let objects = Objects {
+            tasks: vec![coding.clone(), other.clone()],
+            clocks: vec![
+                // Monday 16:00-18:00: one hour before, one inside.
+                clock(coding.id, "2026-12-07T16:00:00Z", "2026-12-07T18:00:00Z"),
+                // Tuesday 17:30-18:30: inside.
+                clock(coding.id, "2026-12-08T17:30:00Z", "2026-12-08T18:30:00Z"),
+                // Not a task of the box.
+                clock(other.id, "2026-12-07T17:00:00Z", "2026-12-07T19:00:00Z"),
+                // Before the span.
+                clock(coding.id, "2026-12-06T17:00:00Z", "2026-12-06T19:00:00Z"),
+            ],
+            ..Objects::default()
+        };
+        let snapshot = objects.snapshot();
+        let now = at("2026-12-09T12:00:00Z");
+        let evaluation = evaluate(
+            &snapshot,
+            now,
+            &crate::availability::Settings::new(zone.clone()),
+        );
+        let rows = report(
+            std::slice::from_ref(&evening),
+            &snapshot,
+            &evaluation,
+            (date("2026-12-07"), date("2026-12-08")),
+            &zone,
+            now,
+            &|_| true,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].planned, 4 * 3600);
+        assert_eq!(rows[0].clocked, 3 * 3600);
+        assert_eq!(rows[0].outside, 3600);
+        // Kept out by scope or filter: nothing clocked.
+        let rows = report(
+            std::slice::from_ref(&evening),
+            &snapshot,
+            &evaluation,
+            (date("2026-12-07"), date("2026-12-08")),
+            &zone,
+            now,
+            &|_| false,
+        );
+        assert_eq!((rows[0].planned, rows[0].clocked), (4 * 3600, 0));
     }
 
     #[test]
