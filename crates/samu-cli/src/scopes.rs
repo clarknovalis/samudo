@@ -282,7 +282,7 @@ pub(crate) fn only_mark(
 }
 
 /// A member by name: a folder, a project or a tag.
-fn find_member(snapshot: &Snapshot, name: &str) -> Result<Id> {
+pub(crate) fn find_member(snapshot: &Snapshot, name: &str) -> Result<Id> {
     let (kinds, name) = match name.split_once(':') {
         Some(("folder", rest)) => (["folder"].as_slice(), rest),
         Some(("project", rest)) => (["project"].as_slice(), rest),
@@ -316,7 +316,7 @@ fn find_member(snapshot: &Snapshot, name: &str) -> Result<Id> {
 }
 
 /// The kind and title of a member; `gone` for one deleted since.
-fn describe(snapshot: &Snapshot, id: Id) -> (&'static str, String) {
+pub(crate) fn describe(snapshot: &Snapshot, id: Id) -> (&'static str, String) {
     if let Some(f) = snapshot.folders.iter().find(|f| f.id == id) {
         return ("folder", f.title.clone());
     }

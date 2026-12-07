@@ -96,6 +96,8 @@ pub(crate) enum ClockCommand {
         /// Without a scope, whatever is chosen here.
         #[arg(long)]
         no_scope: bool,
+        #[command(flatten)]
+        lens: crate::focus::FocusArgs,
     },
 }
 
@@ -389,6 +391,7 @@ pub(crate) fn run(config: &Config, format: Format, command: ClockCommand) -> Res
             to,
             scope,
             no_scope,
+            lens,
         } => {
             let mut query = vec![format!("by={}", by_name(by.wire()))];
             for (name, value) in [("from", &from), ("to", &to)] {
@@ -401,6 +404,9 @@ pub(crate) fn run(config: &Config, format: Format, command: ClockCommand) -> Res
             }
             if let Some(id) = scopes::query_scope(&client, config, scope.as_deref(), no_scope)? {
                 query.push(format!("scope={id}"));
+            }
+            if let Some(id) = crate::focus::query_focus(&client, config, &lens)? {
+                query.push(format!("focus={id}"));
             }
             let path = format!("/clocks/report?{}", query.join("&"));
             let report: ClockReport =

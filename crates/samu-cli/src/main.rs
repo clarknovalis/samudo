@@ -21,6 +21,7 @@ mod comments;
 mod complete;
 mod config;
 mod export;
+mod focus;
 mod forecast;
 mod full;
 mod grant;
@@ -559,6 +560,8 @@ enum Command {
         /// Without a scope, whatever is chosen here.
         #[arg(long)]
         no_scope: bool,
+        #[command(flatten)]
+        lens: focus::FocusArgs,
         /// What this perspective shows, by name or the start or end of its id, inside
         /// the scope (ADR 0090 §2).
         #[arg(long)]
@@ -601,6 +604,8 @@ enum Command {
         /// Without a scope, whatever is chosen here.
         #[arg(long)]
         no_scope: bool,
+        #[command(flatten)]
+        lens: focus::FocusArgs,
     },
     /// Mark projects reviewed (ADR 0088 §3): `last_reviewed` now and
     /// `next_review` cleared, so the next review counts from today.
@@ -666,6 +671,20 @@ enum Command {
         /// Without a scope, whatever is chosen here.
         #[arg(long)]
         no_scope: bool,
+        #[command(flatten)]
+        lens: focus::FocusArgs,
+    },
+    /// Narrow every view here to one folder, project or tag inside the
+    /// scope, or widen again (ADR 0155); with neither, print the focus.
+    Focus {
+        /// A folder, project or tag by title or the start or end of its id;
+        /// `folder:`, `project:` or `tag:` in front decides between equal
+        /// titles.
+        #[arg(conflicts_with = "widen")]
+        name: Option<String>,
+        /// Clear the focus here.
+        #[arg(long)]
+        widen: bool,
     },
     /// The account's settings (ADR 0045 §4); `set <key> <value>` changes one.
     Settings {
@@ -2346,8 +2365,15 @@ fn run(args: Args) -> Result<()> {
             !no_tasks,
             !no_appointments,
         )?,
-        Command::Forecast { scope, no_scope } => {
-            forecast::run(&config, args.format, scope.as_deref(), no_scope)?;
+        Command::Forecast {
+            scope,
+            no_scope,
+            lens,
+        } => {
+            forecast::run(&config, args.format, scope.as_deref(), no_scope, &lens)?;
+        }
+        Command::Focus { name, widen } => {
+            focus::run(&config, args.format, name.as_deref(), widen)?;
         }
         Command::Settings { command } => forecast::settings(&config, args.format, command)?,
         Command::Remind(remind) => {
@@ -2487,6 +2513,7 @@ fn run(args: Args) -> Result<()> {
             query: asked,
             scope,
             no_scope,
+            lens,
             perspective,
             bare,
             columns,
@@ -2516,6 +2543,10 @@ fn run(args: Args) -> Result<()> {
             if let Some(scope) = scoped {
                 query.push(format!("scope={scope}"));
             }
+            let focused = focus::query_focus(&client, &config, &lens)?;
+            if let Some(focus) = focused {
+                query.push(format!("focus={focus}"));
+            }
             if let Some(perspective) = perspective {
                 let found = perspectives::resolve(&client, &perspective)?;
                 if !found.blocks.is_empty() {
@@ -2528,6 +2559,9 @@ fn run(args: Args) -> Result<()> {
                     let mut path = format!("/blocks?perspective={}", found.id);
                     if let Some(scope) = scoped {
                         path.push_str(&format!("&scope={scope}"));
+                    }
+                    if let Some(focus) = focused {
+                        path.push_str(&format!("&focus={focus}"));
                     }
                     // One filter for every block, for this call (ADR 0116 §9).
                     let filter = [
@@ -2721,6 +2755,7 @@ fn run(args: Args) -> Result<()> {
             all,
             scope,
             no_scope,
+            lens,
         } => {
             let client = signed_in(&config)?;
             let mut query = vec![];
@@ -2736,6 +2771,9 @@ fn run(args: Args) -> Result<()> {
             if let Some(scope) = scopes::query_scope(&client, &config, scope.as_deref(), no_scope)?
             {
                 query.push(format!("scope={scope}"));
+            }
+            if let Some(focus) = focus::query_focus(&client, &config, &lens)? {
+                query.push(format!("focus={focus}"));
             }
             let path = if query.is_empty() {
                 "/available/projects".to_string()

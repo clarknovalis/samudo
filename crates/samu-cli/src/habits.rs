@@ -31,6 +31,8 @@ pub(crate) enum HabitCommand {
         /// Without a scope, whatever is chosen here.
         #[arg(long)]
         no_scope: bool,
+        #[command(flatten)]
+        lens: crate::focus::FocusArgs,
     },
     /// One habit: streak, rate and the last days as a row of marks.
     Show {
@@ -85,11 +87,17 @@ pub(crate) enum HabitCommand {
 pub(crate) fn run(config: &Config, format: Format, command: HabitCommand) -> Result<()> {
     let client = signed_in(config)?;
     match command {
-        HabitCommand::List { scope, no_scope } => {
+        HabitCommand::List {
+            scope,
+            no_scope,
+            lens,
+        } => {
             let path = match scopes::query_scope(&client, config, scope.as_deref(), no_scope)? {
                 Some(id) => format!("/habits?scope={id}"),
                 None => "/habits".to_owned(),
             };
+            let path =
+                crate::focus::with_focus(path, crate::focus::query_focus(&client, config, &lens)?);
             let habits: Vec<HabitStatus> =
                 serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
             let records: Vec<Value> = habits.iter().map(record).collect();

@@ -24,12 +24,14 @@ pub(crate) fn run(
     format: Format,
     scope: Option<&str>,
     no_scope: bool,
+    lens: &crate::focus::FocusArgs,
 ) -> Result<()> {
     let client = signed_in(config)?;
     let path = match scopes::query_scope(&client, config, scope, no_scope)? {
         Some(id) => format!("/forecast?scope={id}"),
         None => "/forecast".to_owned(),
     };
+    let path = crate::focus::with_focus(path, crate::focus::query_focus(&client, config, lens)?);
     let sections: Vec<ForecastSection> =
         serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
     // As JSON a row carries what `list` shows of a task and the whole of an

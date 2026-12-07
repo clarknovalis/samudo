@@ -2341,6 +2341,75 @@ fn a_pairing_code_signs_in_another_device_once() {
     assert_eq!(code(&other(&["login", "--code", &pairing])), 6, "once");
 }
 
+/// ADR 0155: `samu focus` narrows `list` and `projects` here, inside the
+/// scope; `--focus` and `--no-focus` go around the chosen one; `--widen`
+/// clears it; an unknown name is exit 3.
+#[test]
+fn a_focus_narrows_list_and_projects_and_widens() {
+    let server = signed_in_server();
+    let ok = |out: Output| {
+        assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+        out
+    };
+    let project = |id: &str, title: &str| {
+        format!(
+            r#"{{"op":"create","object":"{id}","kind":"project","value":{{"id":"{id}","created":"2026-11-07T08:00:00Z","modified":"2026-11-07T08:00:00Z","title":"{title}","kind":"parallel","status":"active","flagged":false,"position":0}},"hlc":{{"wall":1,"counter":0,"device":"test"}}}}"#
+        )
+    };
+    let haus = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c81";
+    let garten = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c82";
+    ok(server.samu(&["apply", "-"], Some(&project(haus, "Haus"))));
+    ok(server.samu(&["apply", "-"], Some(&project(garten, "Garten"))));
+    ok(server.samu(&["tag", "add", "IT"], None));
+    ok(server.samu(&["add", "Kabel ziehen @IT", "--project", haus], None));
+    ok(server.samu(&["add", "Dach decken", "--project", haus], None));
+    ok(server.samu(&["add", "Rasen mähen", "--project", garten], None));
+    ok(server.samu(&["add", "Milch"], None));
+    let titles = |args: &[&str]| -> Vec<String> {
+        let mut all = vec!["list", "--format", "json"];
+        all.extend_from_slice(args);
+        let rows = json_out(&ok(server.samu(&all, None)));
+        let mut titles: Vec<String> = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["title"].as_str().unwrap().to_owned())
+            .collect();
+        titles.sort();
+        titles
+    };
+    // The probe that must find something: everything before a focus.
+    assert_eq!(titles(&[]).len(), 4, "{:?}", titles(&[]));
+    assert!(stdout(&ok(server.samu(&["focus"], None))).is_empty());
+
+    let set = json_out(&ok(
+        server.samu(&["focus", "Haus", "--format", "json"], None)
+    ));
+    assert_eq!(set[0]["kind"], "project");
+    assert_eq!(set[0]["title"], "Haus");
+    assert_eq!(titles(&[]), vec!["Dach decken", "Kabel ziehen"]);
+    let shown = json_out(&ok(server.samu(&["focus", "--format", "json"], None)));
+    assert_eq!(shown[0]["id"], haus);
+    assert_eq!(titles(&["--focus", "tag:IT"]), vec!["Kabel ziehen"]);
+    assert_eq!(titles(&["--no-focus"]).len(), 4);
+    let projects = json_out(&ok(server.samu(&["projects", "--format", "json"], None)));
+    let names: Vec<&str> = projects
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, vec!["Haus"]);
+
+    ok(server.samu(&["focus", "--widen"], None));
+    assert_eq!(titles(&[]).len(), 4);
+    assert_eq!(code(&server.samu(&["focus", "Nirgends"], None)), 3);
+    assert_eq!(
+        code(&server.samu(&["list", "--focus", "Nirgends"], None)),
+        3
+    );
+}
+
 /// ADR 0035: `samu scope` makes, changes, chooses and deletes a scope;
 /// `list` and `projects` go through the chosen one, `--no-scope` around it,
 /// and what is due outside comes as a hint on stderr. An unknown scope is

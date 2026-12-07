@@ -174,6 +174,8 @@ pub(crate) enum FolderCommand {
         /// Without a scope, whatever is chosen here.
         #[arg(long)]
         no_scope: bool,
+        #[command(flatten)]
+        lens: crate::focus::FocusArgs,
     },
 }
 
@@ -537,12 +539,18 @@ pub(crate) fn folder(config: &Config, format: Format, command: FolderCommand) ->
             )?;
             Ok(())
         }
-        FolderCommand::List { scope, no_scope } => {
+        FolderCommand::List {
+            scope,
+            no_scope,
+            lens,
+        } => {
             let scope = crate::scopes::query_scope(&client, config, scope.as_deref(), no_scope)?;
             let path = scope.map_or_else(
                 || "/available/folders".to_string(),
                 |s| format!("/available/folders?scope={s}"),
             );
+            let path =
+                crate::focus::with_focus(path, crate::focus::query_focus(&client, config, &lens)?);
             let shown: Vec<Folder> =
                 serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
             let ids: std::collections::HashSet<Id> = shown.iter().map(|f| f.id).collect();

@@ -49,6 +49,8 @@ pub(crate) struct ReportArgs {
     /// Without a scope, whatever is chosen here.
     #[arg(long)]
     no_scope: bool,
+    #[command(flatten)]
+    lens: crate::focus::FocusArgs,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -234,7 +236,8 @@ pub(crate) fn run(config: &Config, format: Format, args: &ReportArgs) -> Result<
     let client = signed_in(config)?;
     let scope = scopes::query_scope(&client, config, args.scope.as_deref(), args.no_scope)?;
     let today = account_today(&client)?;
-    let path = format!("/report?{}", query(args, today, scope)?);
+    let focus = crate::focus::query_focus(&client, config, &args.lens)?;
+    let path = crate::focus::with_focus(format!("/report?{}", query(args, today, scope)?), focus);
     let report: Report = serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
     let names = titles(&client)?;
     emit(

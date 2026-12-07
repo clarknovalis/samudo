@@ -46,9 +46,9 @@ bar says so, and the folded bar shows only a focus symbol.
    the header hint is for the gap a rule leaves unnoticed.
 6. **Kept per device**, like the choice of scope (ADR 0035 §4): the web in
    `localStorage` per account, the CLI in its configuration per profile,
-   the app in its cache. Changing the scope keeps the focus; a focus whose
-   object is gone, or that the new scope hides, counts as none and is
-   cleared.
+   the app in its cache. Changing the scope keeps the focus. A focus
+   whose object is gone counts as none and is cleared; one the scope
+   hides stays, the views are then empty, and the indicator says why.
 7. **Web:**
    - **Indicator:** directly under the logo in the left bar a blue section
      "Focus: <icon> <title>" with a button ✕ that widens. A click on the

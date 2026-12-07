@@ -368,6 +368,41 @@ impl Config {
         }
     }
 
+    /// Where the focus chosen on this device is kept (ADR 0155 §6), next to
+    /// the scope.
+    fn focus_path(&self) -> Result<PathBuf> {
+        self.state_file("focus")
+    }
+
+    /// The focus chosen on this device, if any.
+    pub(crate) fn chosen_focus(&self) -> Result<Option<samu_api::Id>> {
+        let path = self.focus_path()?;
+        match std::fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text.trim().parse().with_context(|| {
+                format!("{} holds no folder, project or tag id", path.display())
+            })?)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+        }
+    }
+
+    /// Chooses a focus on this device, or none.
+    pub(crate) fn choose_focus(&self, focus: Option<samu_api::Id>) -> Result<()> {
+        let path = self.focus_path()?;
+        match focus {
+            Some(id) => {
+                std::fs::create_dir_all(&self.state)
+                    .with_context(|| format!("creating {}", self.state.display()))?;
+                std::fs::write(&path, id.to_string())
+                    .with_context(|| format!("writing {}", path.display()))
+            }
+            None => match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+                _ => Ok(()),
+            },
+        }
+    }
+
     /// Chooses a scope on this device, or none.
     pub(crate) fn choose_scope(&self, scope: Option<samu_api::Id>) -> Result<()> {
         let path = self.scope_path()?;
