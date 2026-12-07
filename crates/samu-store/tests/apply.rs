@@ -3483,7 +3483,8 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
             "0031_matrix",
             "0032_handover",
             "0033_review_folders_tags",
-            "0034_timebox"
+            "0034_timebox",
+            "0035_timebox_blocks"
         ]
     );
     assert_eq!(
@@ -3580,7 +3581,8 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
             "0031_matrix",
             "0032_handover",
             "0033_review_folders_tags",
-            "0034_timebox"
+            "0034_timebox",
+            "0035_timebox_blocks"
         ]
     );
     drop(store);

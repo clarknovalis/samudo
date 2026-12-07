@@ -6,7 +6,8 @@
 //!
 //! While a clock runs on a task of a box, the end of the box's occurrence
 //! that the clock runs into is an alarm: the first one that ends after the
-//! clock started. Nothing stops the clock; the alarm only says the room is
+//! clock started. A task is in a box by its search or by its planned
+//! time (ADR 0157 §9). Nothing stops the clock; the alarm only says the room is
 //! over. A clock that has ended says nothing, so stopping it takes the
 //! alarm back; starting one on another task moves it.
 
@@ -48,13 +49,14 @@ pub fn due(
         let Ok(last) = start.checked_add(jiff::Span::new().days(AHEAD_DAYS)) else {
             continue;
         };
-        for id in boxes.of(task, state) {
+        let found_here = occurrences(timeboxes, start, last, zone);
+        for id in boxes.holding(task, state) {
             let Some(timebox) = timeboxes.iter().find(|t| t.id == id) else {
                 continue;
             };
-            let first = occurrences(std::slice::from_ref(timebox), start, last, zone)
-                .into_iter()
-                .find(|o| o.end > clock.start);
+            let first = found_here
+                .iter()
+                .find(|o| o.timebox == id && o.end > clock.start);
             if let Some(o) = first
                 && after < o.end
                 && o.end <= until

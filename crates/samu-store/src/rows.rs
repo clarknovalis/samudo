@@ -245,6 +245,19 @@ const TIMEBOX: &[Column] = &[
     col("chips", Ty::Json),
     col("hide_outside", Ty::Bool),
     col("position", Ty::Int),
+    // ADR 0157 §9.
+    Column {
+        key: "start",
+        column: "start_at",
+        ty: Ty::Text,
+    },
+    Column {
+        key: "end",
+        column: "end_at",
+        ty: Ty::Text,
+    },
+    col("template", Ty::Uuid),
+    col("replaces", Ty::Text),
 ];
 
 const SETTINGS: &[Column] = &[

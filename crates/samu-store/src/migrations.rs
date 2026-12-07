@@ -233,6 +233,12 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("migrations/0034_timebox.sql"),
         rebuilds: true,
     },
+    Migration {
+        version: 35,
+        name: "0035_timebox_blocks",
+        sql: include_str!("migrations/0035_timebox_blocks.sql"),
+        rebuilds: false,
+    },
 ];
 
 /// The migrations of the server file: accounts and sessions (ADR 0019 §2).

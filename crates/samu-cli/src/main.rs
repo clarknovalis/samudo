@@ -3194,7 +3194,7 @@ fn api_has_properties(version: &str) -> bool {
 }
 
 /// The account's zone, as the session tells it; the computer's without.
-fn account_zone(client: &Client) -> Result<jiff::tz::TimeZone> {
+pub(crate) fn account_zone(client: &Client) -> Result<jiff::tz::TimeZone> {
     let session: SessionInfo =
         serde_json::from_value(client.call("GET", "/session", None)?.json()?)?;
     Ok(session

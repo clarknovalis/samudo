@@ -2265,13 +2265,36 @@ fn check_timebox(
 ) -> Result<Result<(), Refused>> {
     use crate::core::api::{ScopeColor, Weekday};
     let writes = |name: &str| field.is_none_or(|f| f == name);
-    if writes("title") {
-        if timebox.title.trim().is_empty() {
-            return Ok(Err("a timebox needs a name".into()));
+    // A block (ADR 0157 §9), checked whole when made: a start before its
+    // end, or neither; a replaced occurrence only of a template. Its
+    // times change one field at a time, so between two of them a block
+    // may end before it starts; samu-core draws none such.
+    if field.is_none() {
+        match (timebox.start, timebox.end) {
+            (Some(start), Some(end)) if start >= end => {
+                return Ok(Err("a block ends after it starts".into()));
+            }
+            (Some(_), None) | (None, Some(_)) => {
+                return Ok(Err("a block has a start and an end, or neither".into()));
+            }
+            _ => {}
         }
+        if timebox.replaces.is_some() && timebox.template.is_none() {
+            return Ok(Err("a replaced occurrence needs its template".into()));
+        }
+        if !timebox.is_template() && !timebox.windows.is_empty() {
+            return Ok(Err("a block has no windows".into()));
+        }
+    }
+    if writes("title") && timebox.title.trim().is_empty() {
+        return Ok(Err("a timebox needs a name".into()));
+    }
+    // Only a template's name is unique: blocks repeat theirs.
+    if writes("title") && timebox.is_template() {
         let mut taken = tx.prepare(
             "SELECT t.title FROM timebox t JOIN object o ON o.id = t.object \
-             WHERE o.deleted_at IS NULL AND o.uuid != ?1",
+             WHERE o.deleted_at IS NULL AND o.uuid != ?1 \
+             AND t.start_at IS NULL AND t.end_at IS NULL AND t.replaces IS NULL",
         )?;
         let titles = taken.query_map([uuid_blob(timebox.id)], |row| row.get::<_, String>(0))?;
         for title in titles {
@@ -3484,7 +3507,8 @@ pub(crate) mod tests {
                 "0031_matrix",
                 "0032_handover",
                 "0033_review_folders_tags",
-                "0034_timebox"
+                "0034_timebox",
+                "0035_timebox_blocks"
             ]
         );
         drop(store);
@@ -3538,7 +3562,8 @@ pub(crate) mod tests {
                     "0031_matrix",
                     "0032_handover",
                     "0033_review_folders_tags",
-                    "0034_timebox"
+                    "0034_timebox",
+                    "0035_timebox_blocks"
                 ]
             );
             // The settings object, made on opening (ADR 0045 §4).
@@ -3552,7 +3577,7 @@ pub(crate) mod tests {
         let history: i64 = conn
             .query_row("SELECT count(*) FROM schema_history", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(history, 34);
+        assert_eq!(history, 35);
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
@@ -3670,7 +3695,8 @@ pub(crate) mod tests {
                 "0031_matrix",
                 "0032_handover",
                 "0033_review_folders_tags",
-                "0034_timebox"
+                "0034_timebox",
+                "0035_timebox_blocks"
             ]
         );
         let id: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -3775,7 +3801,8 @@ pub(crate) mod tests {
                 "0031_matrix",
                 "0032_handover",
                 "0033_review_folders_tags",
-                "0034_timebox"
+                "0034_timebox",
+                "0035_timebox_blocks"
             ]
         );
         let reminder: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e22".parse().unwrap();
@@ -3883,7 +3910,8 @@ pub(crate) mod tests {
                 "0031_matrix",
                 "0032_handover",
                 "0033_review_folders_tags",
-                "0034_timebox"
+                "0034_timebox",
+                "0035_timebox_blocks"
             ]
         );
 
@@ -4091,7 +4119,8 @@ pub(crate) mod tests {
                 "0031_matrix",
                 "0032_handover",
                 "0033_review_folders_tags",
-                "0034_timebox"
+                "0034_timebox",
+                "0035_timebox_blocks"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -4207,7 +4236,8 @@ pub(crate) mod tests {
                 "0031_matrix",
                 "0032_handover",
                 "0033_review_folders_tags",
-                "0034_timebox"
+                "0034_timebox",
+                "0035_timebox_blocks"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();

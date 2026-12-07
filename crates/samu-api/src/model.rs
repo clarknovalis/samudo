@@ -1081,6 +1081,27 @@ pub struct Timebox {
     pub hide_outside: bool,
     #[serde(default)]
     pub position: i64,
+    /// A block (ADR 0157 §9): one room from `start` to `end` instead of
+    /// windows, its search an optional rule. Both or neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<Timestamp>,
+    /// The template a block stands in for one occurrence of (§9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<Id>,
+    /// The start of the template's occurrence this block replaces; a
+    /// block with it and without `start` and `end` skips the occurrence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<Timestamp>,
+}
+
+impl Timebox {
+    /// A template: a box of windows, not a block (ADR 0157 §9).
+    #[must_use]
+    pub fn is_template(&self) -> bool {
+        self.start.is_none() && self.end.is_none() && self.replaces.is_none()
+    }
 }
 
 /// One block of a block perspective (ADR 0116 §2, ADR 0143 §1, ADR 0146

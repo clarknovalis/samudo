@@ -1,0 +1,13 @@
+{
+  "id": "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6f73",
+  "created": "2026-12-07T08:00:00Z",
+  "modified": "2026-12-07T08:00:00Z",
+  "title": "Side project",
+  "color": "teal",
+  "text": "prototype",
+  "position": 0,
+  "start": "2026-12-08T19:00:00Z",
+  "end": "2026-12-08T20:30:00Z",
+  "template": "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6f72",
+  "replaces": "2026-12-08T16:00:00Z"
+}

@@ -6901,6 +6901,109 @@ fn tomorrow_noon() -> String {
     format!("{tomorrow}T12:00:00Z")
 }
 
+/// ADR 0157 §9: a block on one day, and a template's occurrence moved and
+/// skipped for one day; deleting the stand-in draws the occurrence again.
+#[test]
+fn timebox_blocks_are_placed_moved_and_skipped() {
+    let server = signed_in_server();
+    let ok = |out: Output| {
+        assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+        out
+    };
+    let occurrences = |from: &str, to: &str| -> Vec<(String, String)> {
+        let found = json_out(&server.samu(
+            &[
+                "timebox",
+                "occurrences",
+                "--from",
+                from,
+                "--to",
+                to,
+                "--format",
+                "json",
+            ],
+            None,
+        ));
+        found
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| {
+                (
+                    o["title"].as_str().unwrap().to_string(),
+                    o["start"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    };
+    // Whole days, so the answers do not hang on the account's zone.
+    ok(server.samu(
+        &["timebox", "add", "Abends", "--window", "mo-di 00:00-00:00"],
+        None,
+    ));
+    ok(server.samu(
+        &["timebox", "add", "Brief", "--at", "2026-12-09 08:00-09:30"],
+        None,
+    ));
+    ok(server.samu(
+        &["timebox", "add", "Brief", "--at", "2026-12-10 08:00-09:00"],
+        None,
+    ));
+    let list = json_out(&server.samu(&["timebox", "list", "--format", "json"], None));
+    assert_eq!(
+        list.as_array().map(Vec::len),
+        Some(1),
+        "templates only: {list}"
+    );
+    let list = json_out(&server.samu(&["timebox", "list", "--blocks", "--format", "json"], None));
+    assert_eq!(list.as_array().map(Vec::len), Some(3), "{list}");
+    assert_eq!(occurrences("2026-12-09", "2026-12-09").len(), 1);
+    assert_ne!(
+        code(&server.samu(&["timebox", "add", "x", "--at", "morgen 8-9"], None)),
+        0
+    );
+
+    // Monday moved into Wednesday's evening, Tuesday skipped.
+    ok(server.samu(
+        &[
+            "timebox",
+            "move",
+            "Abends",
+            "2026-12-07",
+            "--at",
+            "2026-12-09 18:00-20:00",
+        ],
+        None,
+    ));
+    ok(server.samu(&["timebox", "skip", "abends", "2026-12-08"], None));
+    let week = occurrences("2026-12-07", "2026-12-09");
+    let titles: Vec<&str> = week.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(titles, vec!["Brief", "Abends"], "{week:?}");
+    assert_ne!(
+        code(&server.samu(&["timebox", "skip", "Abends", "2026-12-08"], None)),
+        0,
+        "skipped already"
+    );
+    // The skip deleted: Tuesday is back.
+    let list = json_out(&server.samu(&["timebox", "list", "--blocks", "--format", "json"], None));
+    let skip = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| {
+            r["windows"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("skips")
+        })
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ok(server.samu(&["timebox", "delete", &skip], None));
+    assert_eq!(occurrences("2026-12-08", "2026-12-08").len(), 1);
+}
+
 /// ADR 0157 §7: `samu timebox` makes, lists, changes and deletes a
 /// timebox; a window or a search that does not hold is refused.
 #[test]

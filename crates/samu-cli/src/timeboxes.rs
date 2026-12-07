@@ -21,18 +21,28 @@ use crate::{placeholder, short, signed_in, write};
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum TimeboxCommand {
-    /// Every timebox: its windows, its search and whether it hides its
+    /// Every template: its windows, its search and whether it hides its
     /// tasks outside its times.
-    List,
+    List {
+        /// The blocks too (ADR 0157 §9): rooms on one day, and the moved
+        /// or skipped occurrences of a template.
+        #[arg(long)]
+        blocks: bool,
+    },
     /// Make a timebox. The words are its search, as the search field reads
-    /// them: `@vibecoding`, `#Garden is:waiting`.
+    /// them: `@vibecoding`, `#Garden is:waiting`; for a block its rule,
+    /// which may be left out.
     Add {
         title: String,
         /// When it is open, like `mo-fr 17:00-19:00` or `sa 22:00-02:00`
         /// (ends the next day), in the account's zone; may be given more
         /// than once.
-        #[arg(long = "window")]
+        #[arg(long = "window", conflicts_with = "at")]
         windows: Vec<String>,
+        /// A block instead (ADR 0157 §9): one room on one day, like
+        /// `2026-12-08 17:00-19:00`, in the account's zone.
+        #[arg(long)]
+        at: Option<String>,
         #[arg(long, value_enum)]
         color: Option<Color>,
         /// Leave its tasks out of the lists while it is closed (ADR 0157 §4).
@@ -52,6 +62,9 @@ pub(crate) enum TimeboxCommand {
         /// No windows: the box is never open.
         #[arg(long)]
         no_windows: bool,
+        /// A block's day and times, like `2026-12-08 17:00-19:00`.
+        #[arg(long, conflicts_with_all = ["windows", "no_windows"])]
+        at: Option<String>,
         #[arg(long, value_enum, conflicts_with = "no_color")]
         color: Option<Color>,
         #[arg(long)]
@@ -64,8 +77,25 @@ pub(crate) enum TimeboxCommand {
         #[arg(long, allow_hyphen_values = true)]
         search: Option<String>,
     },
-    /// Delete a timebox.
+    /// Delete a timebox. A moved or skipped occurrence of a template that
+    /// is deleted is drawn again where the template has it.
     Delete { timebox: String },
+    /// Move a template's occurrence on one day to other times, that day
+    /// only (ADR 0157 §9).
+    Move {
+        timebox: String,
+        /// The day of the occurrence (YYYY-MM-DD).
+        day: String,
+        /// Where it goes, like `2026-12-08 19:00-21:00`.
+        #[arg(long)]
+        at: String,
+    },
+    /// Leave out a template's occurrence on one day (ADR 0157 §9).
+    Skip {
+        timebox: String,
+        /// The day of the occurrence (YYYY-MM-DD).
+        day: String,
+    },
     /// When the timeboxes are open (GET /timeboxes/occurrences), each with
     /// its start and end as instants.
     Occurrences {
@@ -84,13 +114,106 @@ pub(crate) enum Switch {
     Off,
 }
 
-/// A timebox by title (any case) or the start or end of its id.
+/// A timebox by the title of a template (any case), or any by the start
+/// or end of its id: blocks repeat their template's title.
 fn find<'a>(timeboxes: &'a [Timebox], name: &str) -> Result<&'a Timebox> {
-    let found: Vec<(&Timebox, Id)> = by_name(timeboxes, name, |t| (t.title.as_str(), t.id))
+    let templates: Vec<Timebox> = timeboxes
+        .iter()
+        .filter(|t| t.is_template())
+        .cloned()
+        .collect();
+    let mut found: Vec<(&Timebox, Id)> = by_name(&templates, name, |t| (t.title.as_str(), t.id))
         .into_iter()
+        .filter_map(|t| timeboxes.iter().find(|b| b.id == t.id))
         .map(|t| (t, t.id))
         .collect();
+    if found.is_empty() {
+        found = by_name(timeboxes, name, |t| (t.title.as_str(), t.id))
+            .into_iter()
+            .filter(|t| t.is_template() || crate::id_matches(&t.id, &name.to_ascii_lowercase()))
+            .map(|t| (t, t.id))
+            .collect();
+    }
     one(name, "timebox", &found)
+}
+
+/// A block's times, `YYYY-MM-DD HH:MM-HH:MM` in `zone`; an end not after
+/// the start is on the next day, as in a window.
+fn parse_at(text: &str, zone: &jiff::tz::TimeZone) -> Result<(jiff::Timestamp, jiff::Timestamp)> {
+    let usage = || anyhow::anyhow!("{text:?}: a day, then from-to, like 2026-12-08 17:00-19:00");
+    let (day, times) = text
+        .trim()
+        .split_once(char::is_whitespace)
+        .ok_or_else(usage)?;
+    let day: jiff::civil::Date = day.parse().map_err(|_| usage())?;
+    let (from, to) = times.trim().split_once('-').ok_or_else(usage)?;
+    let time = |t: &str| -> Result<jiff::civil::Time> {
+        let t = t.trim();
+        let full = if t.len() == 5 {
+            format!("{t}:00")
+        } else {
+            t.to_owned()
+        };
+        full.parse()
+            .map_err(|e| anyhow::anyhow!("{t:?} is no time: {e}"))
+    };
+    let (from, to) = (time(from)?, time(to)?);
+    let end_day = if from < to { day } else { day.tomorrow()? };
+    let start = day.to_datetime(from).to_zoned(zone.clone())?.timestamp();
+    let end = end_day.to_datetime(to).to_zoned(zone.clone())?.timestamp();
+    Ok((start, end))
+}
+
+/// The occurrence of `template` that starts on `day` in the account's zone.
+fn occurrence_on(client: &Client, template: &Timebox, day: &str) -> Result<TimeboxOccurrence> {
+    let date: jiff::civil::Date = day
+        .parse()
+        .map_err(|e| anyhow::anyhow!("{day:?} is not a day: {e}"))?;
+    let zone = crate::account_zone(client)?;
+    let found: Vec<TimeboxOccurrence> = serde_json::from_value(
+        client
+            .call(
+                "GET",
+                &format!("/timeboxes/occurrences?from={date}&to={date}"),
+                None,
+            )?
+            .json()?,
+    )?;
+    found
+        .into_iter()
+        .find(|o| o.timebox == template.id && o.start.to_zoned(zone.clone()).date() == date)
+        .ok_or_else(|| anyhow::anyhow!("{:?} has no occurrence on {date}", template.title))
+}
+
+/// A block that stands in for one occurrence of `template`, with its
+/// fields as they are now: moved to `times`, or skipped without them.
+fn standing_in(
+    template: &Timebox,
+    replaces: jiff::Timestamp,
+    times: Option<(jiff::Timestamp, jiff::Timestamp)>,
+) -> Change {
+    let id = Id::new();
+    let now = jiff::Timestamp::now().to_string();
+    Change::Create {
+        object: id,
+        kind: ObjectKind::Timebox,
+        value: json!({
+            "id": id,
+            "created": now,
+            "modified": now,
+            "title": template.title,
+            "color": template.color,
+            "text": template.text,
+            "chips": template.chips,
+            "hide_outside": template.hide_outside,
+            "position": template.position,
+            "start": times.map(|t| t.0),
+            "end": times.map(|t| t.1),
+            "template": template.id,
+            "replaces": replaces,
+        }),
+        hlc: placeholder(),
+    }
 }
 
 /// A timebox's id by title or the start or end of its id, for `samu list
@@ -190,7 +313,12 @@ fn set(object: Id, field: &str, value: Value) -> Change {
 }
 
 fn record(snapshot: &Snapshot, timebox: &Timebox) -> Value {
-    let windows: Vec<String> = timebox.windows.iter().map(window_text).collect();
+    let mut windows: Vec<String> = timebox.windows.iter().map(window_text).collect();
+    match (timebox.start, timebox.end, timebox.replaces) {
+        (Some(s), Some(e), _) => windows.push(format!("{s} – {e}")),
+        (_, _, Some(r)) => windows.push(format!("skips {r}")),
+        _ => {}
+    }
     json!({
         "id": timebox.id,
         "short": short(&timebox.id),
@@ -206,11 +334,12 @@ fn record(snapshot: &Snapshot, timebox: &Timebox) -> Value {
 pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> Result<()> {
     let client: Client = signed_in(config)?;
     match command {
-        TimeboxCommand::List => {
+        TimeboxCommand::List { blocks } => {
             let snapshot = snapshot(&client)?;
             let records: Vec<Value> = snapshot
                 .timeboxes
                 .iter()
+                .filter(|t| blocks || t.is_template())
                 .map(|t| record(&snapshot, t))
                 .collect();
             emit(
@@ -222,12 +351,17 @@ pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> R
         TimeboxCommand::Add {
             title,
             windows,
+            at,
             color,
             hide,
             words,
         } => {
             let snapshot = snapshot(&client)?;
             let windows = windows_of(&windows)?;
+            let times = match at {
+                Some(at) => Some(parse_at(&at, &crate::account_zone(&client)?)?),
+                None => None,
+            };
             let (chips, text) = split_search(&snapshot, &words)?;
             let id = Id::new();
             let now = jiff::Timestamp::now().to_string();
@@ -242,6 +376,8 @@ pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> R
                 "chips": chips,
                 "hide_outside": hide,
                 "position": snapshot.timeboxes.len(),
+                "start": times.map(|t| t.0),
+                "end": times.map(|t| t.1),
             });
             write(
                 &client,
@@ -259,6 +395,7 @@ pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> R
             title,
             windows,
             no_windows,
+            at,
             color,
             no_color,
             hide,
@@ -274,6 +411,11 @@ pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> R
                 changes.push(set(id, "windows", Value::Null));
             } else if !windows.is_empty() {
                 changes.push(set(id, "windows", json!(windows_of(&windows)?)));
+            }
+            if let Some(at) = at {
+                let (start, end) = parse_at(&at, &crate::account_zone(&client)?)?;
+                changes.push(set(id, "start", json!(start)));
+                changes.push(set(id, "end", json!(end)));
             }
             if no_color {
                 changes.push(set(id, "color", Value::Null));
@@ -324,6 +466,28 @@ pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> R
                 })
                 .collect();
             emit(format, &records, &["start", "end", "title"])?;
+        }
+        TimeboxCommand::Move { timebox, day, at } => {
+            let snapshot = snapshot(&client)?;
+            let template = find(&snapshot.timeboxes, &timebox)?;
+            if !template.is_template() {
+                anyhow::bail!("{timebox:?} is a block; samu timebox set --at moves it");
+            }
+            let times = parse_at(&at, &crate::account_zone(&client)?)?;
+            let occurrence = occurrence_on(&client, template, &day)?;
+            write(
+                &client,
+                &[standing_in(template, occurrence.start, Some(times))],
+            )?;
+        }
+        TimeboxCommand::Skip { timebox, day } => {
+            let snapshot = snapshot(&client)?;
+            let template = find(&snapshot.timeboxes, &timebox)?;
+            if !template.is_template() {
+                anyhow::bail!("{timebox:?} is a block; samu timebox delete takes it away");
+            }
+            let occurrence = occurrence_on(&client, template, &day)?;
+            write(&client, &[standing_in(template, occurrence.start, None)])?;
         }
         TimeboxCommand::Delete { timebox } => {
             let snapshot = snapshot(&client)?;

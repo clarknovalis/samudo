@@ -317,7 +317,7 @@ pub fn available(
             continue;
         }
         if let Some(id) = filter.timebox
-            && !boxes.of(task, computed).contains(&id)
+            && !boxes.holding(task, computed).contains(&id)
         {
             continue;
         }
