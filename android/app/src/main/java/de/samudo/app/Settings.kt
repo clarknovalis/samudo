@@ -230,7 +230,7 @@ fun SettingsScreen(tick: Int, changed: () -> Unit, start: String? = null, back: 
                     Triple("matrix", "Matrix", tr("Was wichtig und was dringend ist")),
                     Triple("lists", tr("Listen"), tr("Unteraufgaben einer Gruppe, die ein Treffer ist")),
                     Triple("calendars", tr("Kalender"), tr("Ein/aus, Name, Farbe, jetzt abrufen")),
-                    Triple("reminders", tr("Erinnerungen"), tr("An Termine erinnern, nur auf diesem Gerät")),
+                    Triple("reminders", tr("Erinnerungen"), tr("Termine und Ende einer Timebox, nur auf diesem Gerät")),
                     Triple("watch", tr("Uhren"), tr("Was eine Smartwatch zeigt und welche Adapter-App fragen darf")),
                     Triple("properties", "Properties", tr("Wohin ein Wert führt, je Schlüssel")),
                     Triple("language", tr("Sprache"), tr("System, Deutsch oder English, nur auf diesem Gerät")),
@@ -606,7 +606,8 @@ private fun CalendarEditor(c: CalendarRow, fetching: Boolean, act: ((Samu.() -> 
 /**
  * Reminders of appointments (ADR 0101 §6): a switch on this phone only,
  * off unless set, not synced. A phone whose calendar app syncs the same
- * calendars (DAVx5) reminds of their VALARMs already.
+ * calendars (DAVx5) reminds of their VALARMs already. Below it the end of
+ * a timebox while a clock runs in it (ADR 0157 §5), on unless set.
  */
 @Composable
 private fun RemindersSection(back: () -> Unit) {
@@ -614,8 +615,10 @@ private fun RemindersSection(back: () -> Unit) {
     val t = LocalTokens.current
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf<Boolean?>(null) }
+    var boxes by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) {
         on = withContext(Dispatchers.IO) { runCatching { Store.get(context).appointmentReminders() }.getOrNull() } ?: false
+        boxes = withContext(Dispatchers.IO) { runCatching { Store.get(context).timeboxReminders() }.getOrNull() } ?: true
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = back) { Text(tr("‹ Einstellungen")) }
@@ -641,6 +644,24 @@ private fun RemindersSection(back: () -> Unit) {
             tr("Gleicht dieses Handy die Kalender schon über DAVx5 ab, erinnert die Kalender-App selbst daran – dann hier aus lassen, sonst kommt jede Erinnerung zweimal."),
             color = t.muted, fontSize = 13.sp,
         )
+        Row(
+            Modifier.fillMaxWidth().background(t.side, RoundedCornerShape(8.dp)).padding(14.dp, 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Ende einer Timebox"), color = t.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Wenn eine Uhr in einer Timebox läuft und die Box endet."), color = t.muted, fontSize = 12.sp)
+            }
+            Switch(checked = boxes == true, enabled = boxes != null, onCheckedChange = { wanted ->
+                boxes = wanted
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching { Store.get(context).setTimeboxReminders(wanted) }
+                    }
+                    Reminders.arm(context)
+                }
+            })
+        }
         Text(tr("Erinnerungen an Aufgaben kommen immer."), color = t.muted, fontSize = 13.sp)
     }
 }

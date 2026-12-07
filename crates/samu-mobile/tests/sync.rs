@@ -1655,6 +1655,72 @@ fn the_end_of_a_timebox_is_an_alarm_while_a_clock_runs_in_it() {
     assert_eq!(samu.next_alarm(alarm + 1).unwrap(), None);
 }
 
+/// ADR 0157 §3, §9 on the phone: the calendar draws a box's occurrence as
+/// a band on its day, and the band's box lists what it holds, by its
+/// search (also while it hides it) or by a planned time inside it.
+#[test]
+fn the_calendar_draws_timeboxes_and_a_box_lists_its_tasks() {
+    let server = Server::start();
+    let other = server.other_client();
+    let samu = phone(&server);
+    let tomorrow = day(&samu, 1);
+    let zone = samu.status().unwrap().zone;
+    let vibe = make_tag(&other, "vibecoding", None);
+    make_task(
+        &other,
+        "Prototyp",
+        json!({"tags": [{"tag": vibe, "position": 0}]}),
+    );
+    make_task(
+        &other,
+        "Geplant",
+        json!({"planned": {"at": format!("{tomorrow}T17:30:00+01:00[{zone}]")}}),
+    );
+    make_task(&other, "Steuer", json!({}));
+    let id = samu_api::Id::new().to_string();
+    let change = json!([{"op": "create", "object": id, "kind": "timebox",
+        "value": {"id": id, "created": "2026-12-07T08:00:00Z",
+                  "modified": "2026-12-07T08:00:00Z", "title": "Vibe", "color": "teal",
+                  "windows": [{"days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                               "from": "17:00:00", "to": "19:00:00"}],
+                  "chips": [{"kind": "tag", "value": vibe}],
+                  "hide_outside": true, "position": 0},
+        "hlc": {"wall": 0, "counter": 0, "device": "x"}}]);
+    let outcomes = other
+        .call("POST", "/changes?stamp=server", Some(&change))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(outcomes[0]["outcome"], "applied", "{outcomes}");
+    samu.sync().unwrap();
+
+    let page = samu.calendar(Some(tomorrow.clone()), false).unwrap();
+    let bands: Vec<_> = page.days[0]
+        .bands
+        .iter()
+        .map(|b| {
+            (
+                b.title.as_str(),
+                b.color.as_deref(),
+                b.top,
+                b.bottom,
+                b.label.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(bands, [("Vibe", Some("teal"), 1020, 1140, "17:00–19:00")]);
+    assert_eq!(page.days[0].bands[0].timebox, id);
+    let week = samu.calendar(Some(tomorrow), true).unwrap();
+    assert!(week.days.iter().all(|d| d.bands.len() == 1));
+
+    assert_eq!(
+        titles(&samu.timebox_tasks(id).unwrap()),
+        ["Geplant", "Prototyp"]
+    );
+    assert!(samu.timebox_tasks(samu_api::Id::new().to_string()).is_err());
+    assert!(samu.timebox_tasks("keine".into()).is_err());
+}
+
 /// ADR 0035 on the phone: a scope made offline narrows every list, the
 /// projects and the widget at once; what is due outside is counted; the
 /// choice stays on the phone; the scope reaches the server on the next

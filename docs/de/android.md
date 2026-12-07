@@ -288,7 +288,13 @@ in der CLI; die App folgt ihnen. Eine Aufgabe, die eine geschlossene Box
 ausblendet, fehlt in den Listen, in Heute und im Widget; Forecast und
 Kalender behalten sie. Läuft eine Uhr auf einer Aufgabe einer Box, meldet
 sich das Ende der Box als Benachrichtigung der Box, „Zeit ist um“, ohne
-„Erledigt“. Bänder im Kalender hat die App noch nicht.
+„Erledigt“; *Einstellungen › Erinnerungen › Ende einer Timebox* schaltet
+das auf diesem Handy ab. In Tag und Woche des Kalenders ist jedes
+Vorkommen einer Box, und jeder Block, ein getöntes Band hinter Terminen
+und Aufgaben. Ein Tipp auf seinen Titel listet die Aufgaben der Box: was
+ihre Suche trifft und was in ihrer Zeit geplant ist, auch was sie gerade
+ausblendet; ein Tipp auf eine öffnet sie. Boxen und Blöcke entstehen und
+wandern im Web.
 
 ## Sprache
 

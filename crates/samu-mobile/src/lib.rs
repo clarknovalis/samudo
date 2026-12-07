@@ -385,6 +385,25 @@ pub struct CalendarDay {
     pub all_day: Vec<AppointmentRow>,
     /// Appointments and tasks at a time, laid out.
     pub blocks: Vec<Block>,
+    /// The timeboxes' occurrences on this day, drawn behind the blocks
+    /// (ADR 0157 §3, §9), ordered by start.
+    pub bands: Vec<Band>,
+}
+
+/// A timebox's occurrence on one day of the calendar (ADR 0157 §3, §9):
+/// a tinted band from `top` to `bottom` in minutes of the day, cut at
+/// midnight. A template's occurrence and a block look alike.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Band {
+    /// The box, for [`Samu::timebox_tasks`].
+    pub timebox: String,
+    pub title: String,
+    /// A colour of the scopes' palette; none = neutral.
+    pub color: Option<String>,
+    pub top: u32,
+    pub bottom: u32,
+    /// `17:00–19:00`, the whole occurrence, also across midnight.
+    pub label: String,
 }
 
 /// A block of the hour grid: from `top` to `bottom` in minutes of the day,
@@ -1986,6 +2005,7 @@ impl Samu {
         .filter(|a| a.status != samu_api::AppointmentStatus::Cancelled)
         .collect();
         let tasks = Self::visible_any_time(&cache, &objects, &evaluation, now, &settings)?;
+        let occurrences = samu_core::timebox::occurrences(&objects.timeboxes, first, last, &zone);
 
         // Everything at a time as a span of instants, with what it is.
         let mut timed: Vec<(Timestamp, Timestamp, Shown)> = Vec::new();
@@ -2110,6 +2130,33 @@ impl Samu {
                     .map(|(_, _, r)| r.clone())
                     .collect(),
                 blocks,
+                bands: occurrences
+                    .iter()
+                    .filter(|o| o.start < to && o.end > from)
+                    .filter_map(|o| {
+                        let timebox = objects.timeboxes.iter().find(|t| t.id == o.timebox)?;
+                        Some(Band {
+                            timebox: timebox.id.to_string(),
+                            title: timebox.title.clone(),
+                            color: scope_color(timebox.color),
+                            top: if o.start <= from {
+                                0
+                            } else {
+                                minute_of(o.start)
+                            },
+                            bottom: if o.end >= to {
+                                DAY_MINUTES
+                            } else {
+                                minute_of(o.end)
+                            },
+                            label: format!(
+                                "{}–{}",
+                                clock_words(o.start, &zone),
+                                clock_words(o.end, &zone)
+                            ),
+                        })
+                    })
+                    .collect(),
             });
         }
         let stride = if week { 7 } else { 1 };
@@ -2119,6 +2166,58 @@ impl Samu {
             next: step(stride)?.to_string(),
             today: today.to_string(),
         })
+    }
+
+    /// The tasks a timebox holds, for the sheet its band opens (ADR 0157
+    /// §3, §9): the open ones its search matches or whose planned time
+    /// falls into one of its occurrences, through the chosen scope, also
+    /// those it hides now. Those planned at a time first, by time, then
+    /// the rest in their order.
+    pub fn timebox_tasks(&self, id: String) -> Result<Vec<TaskRow>, MobileError> {
+        let cache = self.cache()?;
+        let (settings, _) = Self::settings(&cache)?;
+        let (objects, touched) = Self::view(&cache)?;
+        let id: Id = id
+            .trim()
+            .parse()
+            .map_err(|e| input(format!("timebox: {e}")))?;
+        if !objects.timeboxes.iter().any(|t| t.id == id) {
+            return Err(input(format!("no timebox {id}")));
+        }
+        let now = Timestamp::now();
+        let snapshot = objects.snapshot();
+        let evaluation = evaluate(&snapshot, now, &settings);
+        let boxes =
+            samu_core::timebox::Boxes::new(&objects.timeboxes, &snapshot, now, &settings.zone);
+        let names = Names::new(&objects);
+        let mut held: Vec<Task> =
+            Self::visible_any_time(&cache, &objects, &evaluation, now, &settings)?
+                .into_iter()
+                .filter(|t| {
+                    evaluation
+                        .tasks
+                        .get(&t.id)
+                        .is_some_and(|state| boxes.holding(t, state).contains(&id))
+                })
+                .collect();
+        held.sort_by_key(|t| match &t.schedule.planned {
+            Some(When::At(at)) => (0, Some(at.timestamp())),
+            _ => (1, None),
+        });
+        Ok(held
+            .iter()
+            .map(|t| {
+                row(
+                    t,
+                    0,
+                    &objects,
+                    &evaluation,
+                    &names,
+                    &touched,
+                    &settings.zone,
+                )
+            })
+            .collect())
     }
 
     /// What the widget shows (ADR 0028 §9; 08.11.2026): Forecast's

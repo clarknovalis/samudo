@@ -66,9 +66,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import de.samudo.app.mobile.AppointmentRow
+import de.samudo.app.mobile.Band
 import de.samudo.app.mobile.Block
 import de.samudo.app.mobile.CalendarDay
 import de.samudo.app.mobile.CalendarPage
+import de.samudo.app.mobile.TaskRow
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -279,7 +281,9 @@ private const val SLOT = 30
  * The calendar view in the app (ADR 0047 §11, ADR 0049): a day or the week
  * from Monday, laid out by samu-mobile. A tap on an appointment opens its
  * sheet, on a task the task; a long press on free time starts a new
- * appointment there in the calendar app, an hour long.
+ * appointment there in the calendar app, an hour long. A timebox's
+ * occurrence is a tinted band behind them (ADR 0157 §3); a tap on its
+ * title lists the box's tasks.
  */
 @Composable
 fun CalendarView(tick: Int, week: Boolean, onDay: () -> Unit, open: (String) -> Unit) {
@@ -287,6 +291,7 @@ fun CalendarView(tick: Int, week: Boolean, onDay: () -> Unit, open: (String) -> 
     val context = LocalContext.current
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var shown by remember { mutableStateOf<AppointmentRow?>(null) }
+    var band by remember { mutableStateOf<Band?>(null) }
     val (page, error) = loaded<CalendarPage>(tick, day to week) { it.calendar(day, week) }
     error?.let { Text(it, color = t.overdue, modifier = Modifier.padding(16.dp)) }
     val p = page ?: return
@@ -344,7 +349,7 @@ fun CalendarView(tick: Int, week: Boolean, onDay: () -> Unit, open: (String) -> 
                 }
             }
             p.days.forEach { d ->
-                DayColumn(d, Modifier.weight(1f), { shown = it }, open) { minute ->
+                DayColumn(d, Modifier.weight(1f), { shown = it }, { band = it }, open) { minute ->
                     val begin = d.startMs + minute * 60_000L
                     CalendarApp.insert(context, begin, begin + 3_600_000L, allDay = false)
                 }
@@ -352,6 +357,7 @@ fun CalendarView(tick: Int, week: Boolean, onDay: () -> Unit, open: (String) -> 
         }
     }
     shown?.let { AppointmentSheet(it) { shown = null } }
+    band?.let { b -> TimeboxSheet(b, tick, { id -> band = null; open(id) }) { band = null } }
 }
 
 private val GUTTER = 40.dp
@@ -362,6 +368,7 @@ private fun DayColumn(
     d: CalendarDay,
     modifier: Modifier,
     show: (AppointmentRow) -> Unit,
+    showBand: (Band) -> Unit,
     open: (String) -> Unit,
     newAt: (Int) -> Unit,
 ) {
@@ -385,9 +392,81 @@ private fun DayColumn(
         (1 until 24).forEach { h ->
             Box(Modifier.offset(y = HOUR * h).fillMaxWidth().height(0.5.dp).background(t.rowline))
         }
+        d.bands.forEach { b -> BandBox(b) }
         d.blocks.forEach { b -> BlockBox(b, width, show, open) }
+        // The titles above the blocks, so that one at the band's start
+        // does not cover it.
+        d.bands.forEach { b -> BandTitle(b, showBand) }
         d.now?.let { minute ->
             Box(Modifier.offset(y = HOUR * (minute.toFloat() / 60f)).fillMaxWidth().height(2.dp).background(t.overdue))
+        }
+    }
+}
+
+/**
+ * A timebox's occurrence (ADR 0157 §3, §9): a band over the column's
+ * width, behind the blocks, with a line at its start. It takes no tap, so
+ * a long press reaches the grid.
+ */
+@Composable
+private fun BandBox(b: Band) {
+    val t = LocalTokens.current
+    val color = scopeLine(b.color) ?: t.muted
+    Box(Modifier.offset(y = HOUR * (b.top.toFloat() / 60f)).fillMaxWidth().height(bandHeight(b)).background(color.copy(alpha = 0.22f))) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(color))
+    }
+}
+
+/** The band's title at its top right; a tap lists the box's tasks. */
+@Composable
+private fun BandTitle(b: Band, show: (Band) -> Unit) {
+    val t = LocalTokens.current
+    val color = scopeLine(b.color) ?: t.muted
+    Box(Modifier.offset(y = HOUR * (b.top.toFloat() / 60f) + 2.dp).fillMaxWidth()) {
+        Text(
+            b.title,
+            color = t.fg, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 1.dp)
+                .background(color.copy(alpha = 0.85f), RoundedCornerShape(bottomStart = 4.dp))
+                .clickable { show(b) }.padding(4.dp, 1.dp),
+        )
+    }
+}
+
+private fun bandHeight(b: Band) = (HOUR * ((b.bottom - b.top).toFloat() / 60f)).coerceAtLeast(12.dp)
+
+/** The tasks a timebox holds, from its band (ADR 0157 §3); a tap opens one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeboxSheet(b: Band, tick: Int, open: (String) -> Unit, onDismiss: () -> Unit) {
+    val t = LocalTokens.current
+    val (rows, error) = loaded<List<TaskRow>>(tick, b.timebox) { it.timeboxTasks(b.timebox) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = t.pane) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 28.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(tr("Timebox · {n}", "n" to b.label), color = t.muted, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(12.dp).background(scopeDotColor(b.color) ?: t.muted, CircleShape))
+                Text(b.title, color = t.fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(
+                tr("Was die Suche der Box trifft oder in ihrer Zeit geplant ist. Bänder und Blöcke bearbeiten im Web."),
+                color = t.muted, fontSize = 13.sp,
+            )
+            error?.let { Text(it, color = t.overdue) }
+            if (rows != null && rows.isEmpty()) Text(tr("Nichts in dieser Box."), color = t.muted)
+            rows?.forEach { r ->
+                Column(
+                    Modifier.fillMaxWidth().background(t.side, RoundedCornerShape(8.dp)).clickable { open(r.id) }.padding(12.dp, 8.dp),
+                ) {
+                    Text(r.title, color = t.fg, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    listOfNotNull(r.planned, r.project).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                        Text(it, color = t.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
     }
 }

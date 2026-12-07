@@ -233,3 +233,9 @@ asked to (visibility), and say when the room is used up (the clock).
   and a template's occurrence moved or skipped in one week; §8 no
   longer excludes moving or skipping an occurrence. The fields come in
   a migration of their own, since the first was already on a server.
+- 2026-12-07: settled in the build, §3 and §8 in the app: the day and
+  week views draw each occurrence and block as a band behind the blocks.
+  The app has no strip, so a tap on a band's title opens a sheet with the
+  tasks the box holds (by its search or by a planned time in it, hidden
+  ones too); a tap opens a task. Making, moving and skipping stay in the
+  web. The switch of §5 is under Settings › Reminders.

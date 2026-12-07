@@ -262,8 +262,13 @@ reminders ("15 min before") whether the switch is on or not.
 the CLI; the app follows them. A task a closed box hides is left out of
 the lists, Today and the widget; the forecast and the calendar keep it.
 While a clock runs on a task of a box, the end of the box goes off as a
-notification of the box, "time is up", without "Completed". The app has
-no bands in its calendar yet.
+notification of the box, "time is up", without "Completed"; *Settings ›
+Reminders › End of a timebox* switches that off on this phone. In the
+day and week views of the calendar each occurrence of a box, and each
+block, is a tinted band behind the appointments and tasks. A tap on its
+title lists the box's tasks, those its search matches and those planned
+in its time, also the ones it hides now; a tap on one opens it. Boxes and
+blocks are made and moved in the web.
 
 ## Language
 
