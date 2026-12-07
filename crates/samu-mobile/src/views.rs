@@ -106,6 +106,7 @@ impl Samu {
                 review,
                 all: false,
                 scope,
+                focus: None,
                 elsewhere: false,
             };
             let found = samu_core::views::projects(&objects, &settings, Timestamp::now(), &filter)
@@ -327,8 +328,15 @@ impl Samu {
             // `/available?perspective=` answers it (ADR 0116 §4). The
             // scope chosen here applies in `listed_as`, as for the rest.
             let hits: HashSet<Id> = samu_core::blocks::union(
-                samu_core::views::blocks(&objects, &settings, Timestamp::now(), None, id, None)
-                    .map_err(|e| input(e.to_string()))?,
+                samu_core::views::blocks(
+                    &objects,
+                    &settings,
+                    Timestamp::now(),
+                    samu_core::views::Sight::default(),
+                    id,
+                    None,
+                )
+                .map_err(|e| input(e.to_string()))?,
             )
             .into_iter()
             .map(|s| s.task.id)
@@ -386,9 +394,15 @@ impl Samu {
             (Self::settings(&cache)?.0, Self::view(&cache)?.0)
         };
         let lang = self.ui_lang();
-        let found =
-            samu_core::views::blocks(&objects, &settings, Timestamp::now(), scope, id, filter)
-                .map_err(|e| input(e.to_string()))?;
+        let found = samu_core::views::blocks(
+            &objects,
+            &settings,
+            Timestamp::now(),
+            samu_core::views::Sight::scope(scope),
+            id,
+            filter,
+        )
+        .map_err(|e| input(e.to_string()))?;
         // A plain perspective is one block: a matrix by quadrant, with
         // its own settings (ADR 0149 §12).
         let shown = objects.perspectives.iter().find(|p| p.id == id);

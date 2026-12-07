@@ -1619,6 +1619,8 @@ struct AvailableQuery {
     /// Only what this scope shows, and what is due outside it marked
     /// `outside` (ADR 0035 §5/§6).
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
     /// Only what this perspective shows, inside the scope (ADR 0090 §2).
     perspective: Option<Id>,
     /// Also what another own scope hides, marked (ADR 0124 §2).
@@ -1633,9 +1635,10 @@ struct AvailableQuery {
 impl From<ViewError> for Failure {
     fn from(error: ViewError) -> Self {
         match error {
-            ViewError::NoScope(_) | ViewError::NoPerspective(_) | ViewError::NoHabit(_) => {
-                Failure::not_found(error.to_string())
-            }
+            ViewError::NoScope(_)
+            | ViewError::NoFocus(_)
+            | ViewError::NoPerspective(_)
+            | ViewError::NoHabit(_) => Failure::not_found(error.to_string()),
             ViewError::BadRequest(message) => Failure::bad_request(message),
             ViewError::Unprocessable(message) => unprocessable(message),
         }
@@ -1687,6 +1690,7 @@ async fn available(
         project: query.project,
         all: query.all,
         scope: query.scope,
+        focus: query.focus,
         perspective: query.perspective,
         elsewhere: query.elsewhere,
     };
@@ -1704,6 +1708,8 @@ pub(crate) struct BlocksQuery {
     pub(crate) perspective: Id,
     /// Only what this scope shows (ADR 0035 §5).
     pub(crate) scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    pub(crate) focus: Option<Id>,
     /// One filter for every block in place of each one's own (ADR 0116 §9).
     pub(crate) filter: Option<samu_store::core::api::PerspectiveFilter>,
 }
@@ -1720,7 +1726,10 @@ async fn blocks(
         &objects,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
         query.perspective,
         query.filter,
     )?;
@@ -1731,6 +1740,8 @@ async fn blocks(
 pub(crate) struct HabitsQuery {
     /// Only what this scope shows (ADR 0035 §5).
     pub(crate) scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    pub(crate) focus: Option<Id>,
     /// With the history and the entries from this day on (ADR 0091 §4).
     pub(crate) from: Option<jiff::civil::Date>,
 }
@@ -1747,7 +1758,10 @@ async fn habits(
         &objects,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
         query.from,
     )?;
     Ok(Json(habits).into_response())
@@ -1772,6 +1786,8 @@ async fn habit(
 struct ForecastQuery {
     /// Only what this scope shows (ADR 0035 §5).
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
 }
 
 /// `GET /forecast`: the sections of Forecast as samu-core computes them
@@ -1801,7 +1817,10 @@ async fn forecast(
         &appointments,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
     )?))
 }
 
@@ -1867,6 +1886,8 @@ struct ClockReportQuery {
     by: samu_store::core::api::ClockReportBy,
     /// Only clocks on what this scope shows (ADR 0035 §5).
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
 }
 
 /// `GET /clocks/report`: the time clocked over days, as samu-core computes
@@ -1882,6 +1903,7 @@ async fn clock_report(
         to: query.to,
         by: query.by,
         scope: query.scope,
+        focus: query.focus,
     };
     Ok(Json(views::clock_report(
         &objects,
@@ -1898,6 +1920,8 @@ struct ReportQuery {
     #[serde(default)]
     by: samu_store::core::api::ClockReportBy,
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
     /// The filter, the search language with `autor:` (ADR 0080 §2).
     #[serde(default)]
     q: String,
@@ -1914,6 +1938,7 @@ impl ReportQuery {
             to: self.to,
             by: self.by,
             scope: self.scope,
+            focus: self.focus,
             q: self.q,
             parts: views::report_parts(self.parts.as_deref())?,
             dropped: self.dropped,
@@ -2250,6 +2275,8 @@ struct ProjectsQuery {
     all: bool,
     /// Only the projects this scope shows (ADR 0035 §5).
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
     /// Also what another own scope hides, marked (ADR 0124 §2).
     #[serde(default)]
     elsewhere: bool,
@@ -2268,6 +2295,7 @@ async fn available_projects(
         review: query.review,
         all: query.all,
         scope: query.scope,
+        focus: query.focus,
         elsewhere: query.elsewhere,
     };
     Ok(Json(views::projects(
@@ -2296,6 +2324,8 @@ async fn scheduled_scope(
 struct FoldersQuery {
     /// Only the folders this scope shows (ADR 0035 §5).
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
 }
 
 /// `GET /available/folders`: the folders the views show (ADR 0037 §4).
@@ -2309,7 +2339,10 @@ async fn available_folders(
         &objects,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
     )?))
 }
 

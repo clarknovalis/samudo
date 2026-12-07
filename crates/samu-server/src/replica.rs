@@ -965,6 +965,8 @@ struct AvailableQuery {
     #[serde(default)]
     all: bool,
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
     perspective: Option<Id>,
     /// Also what another own scope hides, marked (ADR 0124 §2).
     #[serde(default)]
@@ -984,6 +986,7 @@ async fn available(
         project: query.project,
         all: query.all,
         scope: query.scope,
+        focus: query.focus,
         perspective: query.perspective,
         elsewhere: query.elsewhere,
     };
@@ -1005,7 +1008,10 @@ async fn blocks(
         &objects,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
         query.perspective,
         query.filter,
     )?;
@@ -1022,7 +1028,10 @@ async fn habits(
         &objects,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
         query.from,
     )?;
     Ok(Json(habits).into_response())
@@ -1050,6 +1059,8 @@ struct ProjectsQuery {
     #[serde(default)]
     all: bool,
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
     /// Also what another own scope hides, marked (ADR 0124 §2).
     #[serde(default)]
     elsewhere: bool,
@@ -1065,6 +1076,7 @@ async fn available_projects(
         review: query.review,
         all: query.all,
         scope: query.scope,
+        focus: query.focus,
         elsewhere: query.elsewhere,
     };
     Ok(Json(views::projects(
@@ -1079,6 +1091,8 @@ async fn available_projects(
 #[derive(Debug, Deserialize)]
 struct ScopeQuery {
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
 }
 
 async fn available_folders(
@@ -1090,7 +1104,10 @@ async fn available_folders(
         &objects,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
     )?)
     .into_response())
 }
@@ -1111,7 +1128,10 @@ async fn forecast(
         &objects.appointments,
         &settings,
         Timestamp::now(),
-        query.scope,
+        views::Sight {
+            scope: query.scope,
+            focus: query.focus,
+        },
     )?)
     .into_response())
 }
@@ -1139,6 +1159,8 @@ struct ClockReportQuery {
     #[serde(default)]
     by: samu_store::core::api::ClockReportBy,
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
 }
 
 async fn clock_report(
@@ -1151,6 +1173,7 @@ async fn clock_report(
         to: query.to,
         by: query.by,
         scope: query.scope,
+        focus: query.focus,
     };
     Ok(Json(views::clock_report(
         &objects,
@@ -1168,6 +1191,8 @@ struct ReportQuery {
     #[serde(default)]
     by: samu_store::core::api::ClockReportBy,
     scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §4).
+    focus: Option<Id>,
     #[serde(default)]
     q: String,
     parts: Option<String>,
@@ -1197,6 +1222,7 @@ async fn report(
         to: query.to,
         by: query.by,
         scope: query.scope,
+        focus: query.focus,
         q: query.q,
         parts,
         dropped: query.dropped,

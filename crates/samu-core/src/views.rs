@@ -32,6 +32,10 @@ pub enum ViewError {
     /// A scope the query names is not there (404, ADR 0035 §5).
     #[error("no scope {0}")]
     NoScope(Id),
+    /// A focus the query names is no live folder, project or tag (404,
+    /// ADR 0155 §4).
+    #[error("no focus {0}")]
+    NoFocus(Id),
     /// A perspective the query names is not there (404, ADR 0090 §2).
     #[error("no perspective {0}")]
     NoPerspective(Id),
@@ -59,6 +63,43 @@ pub fn chosen_scope(objects: &Objects, scope: Option<Id>) -> Result<Option<&Scop
         .transpose()
 }
 
+/// The scope and the focus a query looks through (ADR 0035, ADR 0155).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Sight {
+    pub scope: Option<Id>,
+    /// One folder, project or tag inside the scope (ADR 0155 §2).
+    pub focus: Option<Id>,
+}
+
+impl Sight {
+    /// A scope without a focus.
+    #[must_use]
+    pub fn scope(scope: Option<Id>) -> Self {
+        Self { scope, focus: None }
+    }
+}
+
+/// The lens of a scope and a focus, or the error for one that is not
+/// there: a focus must be a live folder, project or tag (ADR 0155 §4).
+fn lens_of<'a>(
+    objects: &'a Objects,
+    view: &crate::availability::Snapshot<'a>,
+    sight: Sight,
+    now: Timestamp,
+    settings: &Settings,
+) -> Result<Lens<'a>, ViewError> {
+    let scope = chosen_scope(objects, sight.scope)?;
+    if let Some(id) = sight.focus {
+        let live = objects.folders.iter().any(|f| f.id == id)
+            || objects.projects.iter().any(|p| p.id == id)
+            || objects.tags.iter().any(|t| t.id == id);
+        if !live {
+            return Err(ViewError::NoFocus(id));
+        }
+    }
+    Ok(Lens::new(scope, view, now, &settings.zone).focused(sight.focus))
+}
+
 /// What `GET /available` filters by.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AvailableFilter {
@@ -73,6 +114,8 @@ pub struct AvailableFilter {
     /// Only what this scope shows, and what is due outside it marked
     /// `outside` (ADR 0035 §5/§6).
     pub scope: Option<Id>,
+    /// Only what this focus covers, inside the scope (ADR 0155 §2).
+    pub focus: Option<Id>,
     /// Only what this perspective shows, inside the scope (ADR 0090 §2).
     pub perspective: Option<Id>,
     /// Also what an own scope other than this one hides, marked
@@ -89,11 +132,12 @@ pub fn habits(
     objects: &Objects,
     settings: &Settings,
     now: Timestamp,
-    scope: Option<Id>,
+    sight: Sight,
     from: Option<Date>,
 ) -> Result<Vec<crate::api::HabitStatus>, ViewError> {
     let filter = AvailableFilter {
-        scope,
+        scope: sight.scope,
+        focus: sight.focus,
         ..AvailableFilter::default()
     };
     let statuses = available(objects, settings, now, &filter)?;
@@ -238,16 +282,15 @@ pub fn available(
 ) -> Result<Vec<TaskStatus>, ViewError> {
     let view = objects.snapshot();
     let evaluation = evaluate(&view, now, settings);
-    let lens = Lens::new(
-        chosen_scope(objects, filter.scope)?,
-        &view,
-        now,
-        &settings.zone,
-    );
+    let sight = Sight {
+        scope: filter.scope,
+        focus: filter.focus,
+    };
+    let lens = lens_of(objects, &view, sight, now, settings)?;
     let chosen = chosen_perspective(objects, filter.perspective)?;
     if let Some(perspective) = chosen.filter(|p| !p.blocks.is_empty()) {
         // A block perspective: every block's tasks once (ADR 0116 §4).
-        let sections = blocks_of(objects, settings, now, filter.scope, perspective, None)?;
+        let sections = blocks_of(objects, settings, now, sight, perspective, None)?;
         return Ok(crate::blocks::union(sections));
     }
     let asked = chosen.map(|p| PerspectiveTest::new(p, &view, now, &settings.zone));
@@ -316,13 +359,13 @@ pub fn blocks(
     objects: &Objects,
     settings: &Settings,
     now: Timestamp,
-    scope: Option<Id>,
+    sight: Sight,
     perspective: Id,
     filter: Option<crate::api::PerspectiveFilter>,
 ) -> Result<Vec<crate::api::BlockSection>, ViewError> {
     let chosen = chosen_perspective(objects, Some(perspective))?
         .ok_or(ViewError::NoPerspective(perspective))?;
-    blocks_of(objects, settings, now, scope, chosen, filter)
+    blocks_of(objects, settings, now, sight, chosen, filter)
 }
 
 /// What a note block shows of a live project or task (ADR 0146 §2),
@@ -350,13 +393,14 @@ fn blocks_of(
     objects: &Objects,
     settings: &Settings,
     now: Timestamp,
-    scope: Option<Id>,
+    sight: Sight,
     perspective: &crate::api::Perspective,
     filter: Option<crate::api::PerspectiveFilter>,
 ) -> Result<Vec<crate::api::BlockSection>, ViewError> {
     let everything = AvailableFilter {
         all: true,
-        scope,
+        scope: sight.scope,
+        focus: sight.focus,
         ..AvailableFilter::default()
     };
     let statuses: Vec<TaskStatus> = available(objects, settings, now, &everything)?
@@ -443,15 +487,15 @@ pub fn forecast(
     appointments: &[Appointment],
     settings: &Settings,
     now: Timestamp,
-    scope: Option<Id>,
+    sight: Sight,
 ) -> Result<Vec<ForecastSection>, ViewError> {
     use crate::calendar::occurrences;
     use crate::forecast::{Options, Section, Why, forecast, horizon, with_appointments};
 
     let view = objects.snapshot();
     let evaluation = evaluate(&view, now, settings);
-    let scope = chosen_scope(objects, scope)?;
-    let lens = Lens::new(scope, &view, now, &settings.zone);
+    let scope = chosen_scope(objects, sight.scope)?;
+    let lens = lens_of(objects, &view, sight, now, settings)?;
     let options = objects
         .settings
         .as_ref()
@@ -618,6 +662,8 @@ pub struct ClockReportQuery {
     pub by: ClockReportBy,
     /// Only clocks on what this scope shows (ADR 0035 §5).
     pub scope: Option<Id>,
+    /// Only clocks on what this focus covers (ADR 0155 §4).
+    pub focus: Option<Id>,
 }
 
 /// `GET /clocks/report`: the time clocked over days in the account's zone
@@ -645,12 +691,11 @@ pub fn clock_report(
     }
     let view = objects.snapshot();
     let evaluation = evaluate(&view, now, settings);
-    let lens = Lens::new(
-        chosen_scope(objects, query.scope)?,
-        &view,
-        now,
-        &settings.zone,
-    );
+    let sight = Sight {
+        scope: query.scope,
+        focus: query.focus,
+    };
+    let lens = lens_of(objects, &view, sight, now, settings)?;
     let tasks: HashMap<Id, &Task> = objects.tasks.iter().map(|t| (t.id, t)).collect();
     let projects: HashMap<Id, &Project> = objects.projects.iter().map(|p| (p.id, p)).collect();
     Ok(crate::clocking::report(
@@ -682,6 +727,8 @@ pub struct ReportQuery {
     pub by: ClockReportBy,
     /// Only what this scope shows (ADR 0035 §5).
     pub scope: Option<Id>,
+    /// Only what this focus covers (ADR 0155 §4).
+    pub focus: Option<Id>,
     /// A filter in the search language, `autor:` among it (ADR 0080 §2).
     pub q: String,
     /// The parts; all three without any.
@@ -776,12 +823,11 @@ pub fn report(
         crate::query::parse(&rest, &view).map_err(|e| ViewError::BadRequest(format!("q: {e}")))?;
     let filter = crate::query::Filter::new(&chips, &view, now, &settings.zone);
     let evaluation = evaluate(&view, now, settings);
-    let lens = Lens::new(
-        chosen_scope(objects, query.scope)?,
-        &view,
-        now,
-        &settings.zone,
-    );
+    let sight = Sight {
+        scope: query.scope,
+        focus: query.focus,
+    };
+    let lens = lens_of(objects, &view, sight, now, settings)?;
     let all = query.parts.is_empty();
     let fields =
         objects.settings.as_ref().and_then(|s| s.report_worked) == Some(ReportWorked::Fields);
@@ -826,6 +872,8 @@ pub struct ProjectsFilter {
     pub all: bool,
     /// Only the projects this scope shows (ADR 0035 §5).
     pub scope: Option<Id>,
+    /// Only the projects this focus covers (ADR 0155 §2).
+    pub focus: Option<Id>,
     /// Also those an own scope other than this one shows, marked
     /// `elsewhere` (ADR 0124 §2).
     pub elsewhere: bool,
@@ -841,12 +889,11 @@ pub fn projects(
 ) -> Result<Vec<ProjectAvailability>, ViewError> {
     let view = objects.snapshot();
     let evaluation = evaluate(&view, now, settings);
-    let lens = Lens::new(
-        chosen_scope(objects, filter.scope)?,
-        &view,
-        now,
-        &settings.zone,
-    );
+    let sight = Sight {
+        scope: filter.scope,
+        focus: filter.focus,
+    };
+    let lens = lens_of(objects, &view, sight, now, settings)?;
     let mut out = Vec::new();
     for project in &objects.projects {
         let elsewhere = (filter.elsewhere && !lens.project(project))
@@ -892,10 +939,10 @@ pub fn folders(
     objects: &Objects,
     settings: &Settings,
     now: Timestamp,
-    scope: Option<Id>,
+    sight: Sight,
 ) -> Result<Vec<Folder>, ViewError> {
     let view = objects.snapshot();
-    let lens = Lens::new(chosen_scope(objects, scope)?, &view, now, &settings.zone);
+    let lens = lens_of(objects, &view, sight, now, settings)?;
     let mut out: Vec<Folder> = objects
         .folders
         .iter()
@@ -1455,7 +1502,7 @@ mod tests {
             Err(ViewError::NoScope(missing))
         );
         assert_eq!(
-            folders(&objects, &settings(), now(), Some(missing)),
+            folders(&objects, &settings(), now(), Sight::scope(Some(missing))),
             Err(ViewError::NoScope(missing))
         );
     }
@@ -1638,6 +1685,67 @@ mod tests {
         assert_eq!(shown_in(&objects, &filter), ["Angebot drinnen"]);
     }
 
+    /// ADR 0155 §2, §4: a focus narrows every view to what it covers; one
+    /// that is no live folder, project or tag is an error.
+    #[test]
+    fn a_focus_narrows_and_a_missing_one_is_an_error() {
+        let mut objects = Objects::default();
+        let project = |title: &str| -> Project {
+            serde_json::from_value(serde_json::json!({
+                "id": Id::new(), "title": title, "kind": "parallel",
+                "status": "active", "created": now(), "modified": now(),
+            }))
+            .unwrap()
+        };
+        let (home, work) = (project("Haus"), project("Arbeit"));
+        let mut inside = task("Dach", 0);
+        inside.project = Some(home.id);
+        let mut other = task("Angebot", 1);
+        other.project = Some(work.id);
+        let inbox = task("Eingang", 2);
+        let focus = Some(home.id);
+        objects.projects = vec![home, work];
+        objects.tasks = vec![inside, other, inbox];
+        let filter = AvailableFilter {
+            focus,
+            ..AvailableFilter::default()
+        };
+        assert_eq!(shown_in(&objects, &filter), ["Dach"]);
+        let projects = projects(
+            &objects,
+            &settings(),
+            now(),
+            &ProjectsFilter {
+                focus,
+                ..ProjectsFilter::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(projects.len(), 1);
+
+        let missing = Id::new();
+        let filter = AvailableFilter {
+            focus: Some(missing),
+            ..AvailableFilter::default()
+        };
+        assert_eq!(
+            available(&objects, &settings(), now(), &filter),
+            Err(ViewError::NoFocus(missing))
+        );
+        let sight = Sight {
+            scope: None,
+            focus: Some(missing),
+        };
+        assert_eq!(
+            folders(&objects, &settings(), now(), sight),
+            Err(ViewError::NoFocus(missing))
+        );
+        assert!(matches!(
+            forecast(&objects, &[], &settings(), now(), sight),
+            Err(ViewError::NoFocus(_))
+        ));
+    }
+
     /// ADR 0124 §1-2: asked for, what another own scope alone shows comes
     /// along marked with that scope; in that scope it is shown as usual, and
     /// without asking nothing changes.
@@ -1728,7 +1836,15 @@ mod tests {
         let titles = |s: &crate::api::BlockSection| -> Vec<String> {
             s.tasks.iter().map(|t| t.task.title.clone()).collect()
         };
-        let sections = blocks(&objects, &settings(), now(), None, morning_id, None).unwrap();
+        let sections = blocks(
+            &objects,
+            &settings(),
+            now(),
+            Sight::default(),
+            morning_id,
+            None,
+        )
+        .unwrap();
         let heads: Vec<(&str, bool)> = sections
             .iter()
             .map(|s| (s.title.as_str(), s.missing))
@@ -1755,12 +1871,19 @@ mod tests {
         // brings the closed offer into the perspective's block and the
         // fixed view's; `available` is what each had anyway here.
         let with = |filter| {
-            blocks(&objects, &settings(), now(), None, morning_id, Some(filter))
-                .unwrap()
-                .iter()
-                .take(2)
-                .map(|s| titles(s).len())
-                .collect::<Vec<_>>()
+            blocks(
+                &objects,
+                &settings(),
+                now(),
+                Sight::default(),
+                morning_id,
+                Some(filter),
+            )
+            .unwrap()
+            .iter()
+            .take(2)
+            .map(|s| titles(s).len())
+            .collect::<Vec<_>>()
         };
         assert_eq!(
             with(crate::api::PerspectiveFilter::All),
@@ -1771,13 +1894,28 @@ mod tests {
         assert_eq!(with(crate::api::PerspectiveFilter::Available), [1, 1]);
 
         // A plain perspective is one section under its name.
-        let one = blocks(&objects, &settings(), now(), None, offers_id, None).unwrap();
+        let one = blocks(
+            &objects,
+            &settings(),
+            now(),
+            Sight::default(),
+            offers_id,
+            None,
+        )
+        .unwrap();
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].title, "Angebote");
         assert_eq!(titles(&one[0]).len(), 2);
         let missing = Id::new();
         assert_eq!(
-            blocks(&objects, &settings(), now(), None, missing, None),
+            blocks(
+                &objects,
+                &settings(),
+                now(),
+                Sight::default(),
+                missing,
+                None
+            ),
             Err(ViewError::NoPerspective(missing))
         );
     }
@@ -1808,7 +1946,15 @@ mod tests {
         let titles = |s: &crate::api::BlockSection| -> Vec<String> {
             s.tasks.iter().map(|t| t.task.title.clone()).collect()
         };
-        let sections = blocks(&objects, &settings(), now(), None, morning_id, None).unwrap();
+        let sections = blocks(
+            &objects,
+            &settings(),
+            now(),
+            Sight::default(),
+            morning_id,
+            None,
+        )
+        .unwrap();
         let heads: Vec<(&str, bool)> = sections
             .iter()
             .map(|s| (s.title.as_str(), s.missing))
@@ -1875,6 +2021,7 @@ mod tests {
             to: Some("2026-11-09".parse().unwrap()),
             by: ClockReportBy::Day,
             scope: None,
+            focus: None,
         };
         assert!(matches!(
             clock_report(&Objects::default(), &settings(), now(), &query),

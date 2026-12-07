@@ -36,9 +36,11 @@ bar says so, and the folded bar shows only a focus symbol.
    which takes the focus beside the scope. No client filters on its own.
 4. **Routes:** every route that takes `scope=` takes `focus=<id>` too, with
    the same meaning in `/available`, `/available/projects`,
-   `/available/folders`, `/forecast`, `/report`, the appointment and block
-   routes. An id that is not a live folder, project or tag gives 404, as
-   an unknown scope does. Without `focus` nothing changes.
+   `/available/folders`, `/blocks`, `/habits`, `/forecast`,
+   `/clocks/report` and `/report`. `/appointments` does not: a scope
+   reaches appointments only through its calendars (ADR 0047 §12). An id
+   that is not a live folder, project or tag gives 404, as an unknown
+   scope does. Without `focus` nothing changes.
 5. **What is due outside** (ADR 0035 §6) counts against the scope alone,
    not against the focus: the focus is chosen on purpose and short-lived,
    the header hint is for the gap a rule leaves unnoticed.

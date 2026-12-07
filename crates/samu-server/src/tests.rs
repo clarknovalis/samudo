@@ -1791,6 +1791,35 @@ async fn a_scope_narrows_available_and_counts_what_is_due_outside() {
         .collect();
     assert_eq!(titles, vec!["Garten"]);
 
+    // ADR 0155 §2, §5: a focus narrows inside the scope; what is due
+    // outside still counts against the scope alone.
+    let get = |path: String| {
+        let token = token.clone();
+        async move {
+            let answer = call(address, "GET", &path, Some(&token), None).await;
+            assert_eq!(answer.status, 200, "{path}: {}", answer.body);
+            answer.json()
+        }
+    };
+    let focused = get(format!("/available?focus={haus}")).await;
+    assert_eq!(
+        ids(&focused, false),
+        sorted(vec![patch.clone(), cable.clone()])
+    );
+    let both = get(format!("/available?scope={scope}&focus={garten}")).await;
+    assert_eq!(ids(&both, false), vec![lawn.clone()]);
+    assert_eq!(ids(&both, true), vec![patch.clone()]);
+    let hidden = get(format!("/available?scope={scope}&focus={haus}")).await;
+    assert!(ids(&hidden, false).is_empty(), "{hidden}");
+    let tagged = get(format!("/available/projects?focus={it}")).await;
+    let titles: Vec<&str> = tagged
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["project"]["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(titles, vec!["Haus"]);
+
     // ADR 0043 §1: ticked in `except`, the inbox goes.
     let tick = json!([{"op": "set", "object": scope, "field": "inbox", "value": true, "hlc": hlc}]);
     let answer = call(
@@ -1912,6 +1941,23 @@ async fn a_scope_narrows_available_and_counts_what_is_due_outside() {
             address,
             "GET",
             &format!("{path}?scope={}", id()),
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(unknown.status, 404, "{path}: {}", unknown.body);
+    } // ADR 0155 §4: a focus that is no live folder, project or tag is 404.
+    for path in [
+        "/available",
+        "/available/projects",
+        "/available/folders",
+        "/forecast",
+        "/habits",
+    ] {
+        let unknown = call(
+            address,
+            "GET",
+            &format!("{path}?focus={}", id()),
             Some(&token),
             None,
         )

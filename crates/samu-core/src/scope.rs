@@ -27,6 +27,11 @@
 //! with `only` as if it were ticked. On the way of folders and project the
 //! nearest such object counts, among the tags each one; one is enough.
 //! An own scope that does not exist counts for nothing (§5).
+//!
+//! A focus (ADR 0155) narrows further, inside the scope: one folder,
+//! project or tag, read as a scope with `only` and that single member and
+//! without the inbox. It never shows what the scope hides, and the hint of
+//! what is due outside counts against the scope alone (§5).
 
 use std::collections::{HashMap, HashSet};
 
@@ -61,6 +66,8 @@ pub struct Lens<'a> {
     projects: HashMap<Id, &'a Project>,
     tags: HashMap<Id, &'a Tag>,
     filter: Filter<'a>,
+    /// The focus, empty without one (ADR 0155 §2).
+    focus: HashSet<Id>,
 }
 
 impl<'a> Lens<'a> {
@@ -102,7 +109,23 @@ impl<'a> Lens<'a> {
                 now,
                 zone,
             ),
+            focus: HashSet::new(),
         }
+    }
+
+    /// The same lens narrowed to one folder, project or tag (ADR 0155 §2).
+    /// One that is not live in the snapshot narrows nothing.
+    #[must_use]
+    pub fn focused(mut self, focus: Option<Id>) -> Self {
+        self.focus = focus
+            .filter(|id| {
+                self.folders.contains_key(id)
+                    || self.projects.contains_key(id)
+                    || self.tags.contains_key(id)
+            })
+            .into_iter()
+            .collect();
+        self
     }
 
     /// Whether the views show this task: the members let it in and it
@@ -110,7 +133,24 @@ impl<'a> Lens<'a> {
     /// than this one (ADR 0094).
     #[must_use]
     pub fn task(&self, task: &Task, state: &TaskState) -> bool {
+        self.in_scope(task, state) && self.focus_task(task)
+    }
+
+    /// The scope's answer alone, without the focus.
+    fn in_scope(&self, task: &Task, state: &TaskState) -> bool {
         self.by_members(task) && self.filter.matches(task, state)
+    }
+
+    /// The focus covers this task, or there is none (ADR 0155 §2): through
+    /// its tags or its project, never in the inbox.
+    fn focus_task(&self, task: &Task) -> bool {
+        if self.focus.is_empty() {
+            return true;
+        }
+        let Some(project) = crate::availability::home(task, &self.projects) else {
+            return false;
+        };
+        self.covers_tags(&self.focus, &task.tags) || self.covers_project(&self.focus, project)
     }
 
     /// Whether the members, read through the mode, let this task in.
@@ -129,16 +169,20 @@ impl<'a> Lens<'a> {
         let Some(own) = self.own_here(&hit) else {
             return false;
         };
-        let covered = own || self.covers_tags(&task.tags) || self.covers_project(project);
+        let covered = own
+            || self.covers_tags(&self.members, &task.tags)
+            || self.covers_project(&self.members, project);
         self.shows(covered)
     }
 
-    /// Outside the lens, yet worth the hint in the header (ADR 0035 §6,
-    /// ADR 0069 §7): open, and overdue or due soon.
+    /// Outside the scope, yet worth the hint in the header (ADR 0035 §6,
+    /// ADR 0069 §7): open, and overdue or due soon. The focus does not
+    /// count here (ADR 0155 §5).
     #[must_use]
     pub fn due_outside(&self, task: &Task, state: &TaskState) -> bool {
         let open = task.completed_at.is_none() && task.dropped_at.is_none();
-        open && matches!(state.due, DueState::Overdue | DueState::Soon) && !self.task(task, state)
+        open && matches!(state.due, DueState::Overdue | DueState::Soon)
+            && !self.in_scope(task, state)
     }
 
     /// The own scope that alone shows this task, when it is not the one
@@ -177,7 +221,8 @@ impl<'a> Lens<'a> {
         let Some(own) = self.own_here(&hit) else {
             return false;
         };
-        self.shows(own || self.covers_project(project.id))
+        self.shows(own || self.covers_project(&self.members, project.id))
+            && (self.focus.is_empty() || self.covers_project(&self.focus, project.id))
     }
 
     /// Whether the views show this folder: when it or something below it
@@ -198,7 +243,9 @@ impl<'a> Lens<'a> {
                 }
             }
         }
-        !holds_any && self.shows(own || self.covers_folder(Some(folder.id)))
+        !holds_any
+            && self.shows(own || self.covers_folder(&self.members, Some(folder.id)))
+            && (self.focus.is_empty() || self.covers_folder(&self.focus, Some(folder.id)))
     }
 
     /// What the own scopes hit say here (ADR 0094 §3): none when this
@@ -287,24 +334,26 @@ impl<'a> Lens<'a> {
         }
     }
 
-    fn covers_project(&self, id: Id) -> bool {
-        if self.members.contains(&id) {
+    /// The project is in `set`, or one of its tags or folders is
+    /// (`set` is the members, or the focus).
+    fn covers_project(&self, set: &HashSet<Id>, id: Id) -> bool {
+        if set.contains(&id) {
             return true;
         }
         let Some(project) = self.projects.get(&id) else {
             return false;
         };
-        self.covers_tags(&project.tags) || self.covers_folder(project.folder)
+        self.covers_tags(set, &project.tags) || self.covers_folder(set, project.folder)
     }
 
-    /// The folder or one above it is a member.
-    fn covers_folder(&self, mut folder: Option<Id>) -> bool {
+    /// The folder or one above it is in `set`.
+    fn covers_folder(&self, set: &HashSet<Id>, mut folder: Option<Id>) -> bool {
         let mut seen = HashSet::new();
         while let Some(id) = folder {
             if !seen.insert(id) {
                 return false;
             }
-            if self.members.contains(&id) {
+            if set.contains(&id) {
                 return true;
             }
             folder = self.folders.get(&id).and_then(|f| f.parent);
@@ -312,8 +361,8 @@ impl<'a> Lens<'a> {
         false
     }
 
-    /// One of the tags or a tag above one is a member.
-    fn covers_tags(&self, tags: &[Tagging]) -> bool {
+    /// One of the tags or a tag above one is in `set`.
+    fn covers_tags(&self, set: &HashSet<Id>, tags: &[Tagging]) -> bool {
         tags.iter().any(|tagging| {
             let mut seen = HashSet::new();
             let mut tag = Some(tagging.tag);
@@ -321,7 +370,7 @@ impl<'a> Lens<'a> {
                 if !seen.insert(id) {
                     return false;
                 }
-                if self.members.contains(&id) {
+                if set.contains(&id) {
                     return true;
                 }
                 tag = self.tags.get(&id).and_then(|t| t.parent);
@@ -954,6 +1003,111 @@ mod tests {
         // as before the tick.
         assert!(with(ScopeMode::Except, false));
         assert!(with(ScopeMode::Unknown, false));
+    }
+
+    fn plain(due: DueState) -> TaskState {
+        TaskState {
+            available: true,
+            reasons: Vec::new(),
+            due,
+            today: false,
+            inbox: false,
+        }
+    }
+
+    // ADR 0155 §2: a folder focus covers everything below it, not the inbox.
+    #[test]
+    fn a_folder_focus_narrows_to_its_subtree() {
+        let world = world();
+        let lens = lens_of(&world, None).focused(Some(id(2)));
+        let ok = plain(DueState::None);
+        assert!(
+            lens.task(&task(50, Some(11), &[]), &ok),
+            "project 11 in folder 2"
+        );
+        assert!(
+            !lens.task(&task(51, Some(10), &[]), &ok),
+            "project 10 above"
+        );
+        assert!(!lens.task(&task(52, None, &[]), &ok), "the inbox");
+        assert!(lens.project(&world.projects[1]));
+        assert!(!lens.project(&world.projects[0]));
+        assert!(!lens.project(&world.projects[2]));
+        assert!(lens.folder(&world.folders[1]));
+        assert!(lens.folder(&world.folders[0]), "holds project 11, the path");
+    }
+
+    // ADR 0155 §2: a tag focus with its children, through task and project.
+    #[test]
+    fn a_tag_focus_covers_its_children_and_tagged_projects() {
+        let world = world();
+        let lens = lens_of(&world, None).focused(Some(id(30)));
+        let ok = plain(DueState::None);
+        assert!(lens.task(&task(50, Some(10), &[31]), &ok), "child tag 31");
+        assert!(
+            lens.task(&task(51, Some(12), &[]), &ok),
+            "project 12 has 30"
+        );
+        assert!(!lens.task(&task(52, Some(10), &[]), &ok));
+        assert!(!lens.task(&task(53, None, &[30]), &ok), "the inbox");
+        assert!(lens.project(&world.projects[2]));
+        assert!(!lens.project(&world.projects[0]));
+    }
+
+    // ADR 0155 §2: a project focus is that project alone.
+    #[test]
+    fn a_project_focus_is_its_tasks() {
+        let world = world();
+        let lens = lens_of(&world, None).focused(Some(id(10)));
+        let ok = plain(DueState::None);
+        assert!(lens.task(&task(50, Some(10), &[]), &ok));
+        assert!(!lens.task(&task(51, Some(11), &[]), &ok));
+        assert!(lens.project(&world.projects[0]));
+        assert!(!lens.project(&world.projects[1]));
+    }
+
+    // ADR 0155 §2: inside the scope, never wider; with `except` as well.
+    #[test]
+    fn a_focus_never_shows_what_the_scope_hides() {
+        let world = world();
+        let ok = plain(DueState::None);
+        let only = scope(ScopeMode::Only, &[10]);
+        let lens = lens_of(&world, Some(&only)).focused(Some(id(1)));
+        assert!(lens.task(&task(50, Some(10), &[]), &ok));
+        assert!(
+            !lens.task(&task(51, Some(11), &[]), &ok),
+            "in the focus, not the scope"
+        );
+        let except = scope(ScopeMode::Except, &[2]);
+        let lens = lens_of(&world, Some(&except)).focused(Some(id(1)));
+        assert!(lens.task(&task(52, Some(10), &[]), &ok));
+        assert!(
+            !lens.task(&task(53, Some(11), &[]), &ok),
+            "the scope leaves out 2"
+        );
+        assert!(!lens.project(&world.projects[1]));
+    }
+
+    // ADR 0155 §2: what is not a live folder, project or tag narrows nothing.
+    #[test]
+    fn a_focus_that_is_gone_narrows_nothing() {
+        let world = world();
+        let lens = lens_of(&world, None).focused(Some(id(99)));
+        assert!(lens.task(&task(50, None, &[]), &plain(DueState::None)));
+        assert!(lens.project(&world.projects[2]));
+    }
+
+    // ADR 0155 §5: the hint counts against the scope, not the focus.
+    #[test]
+    fn due_outside_ignores_the_focus() {
+        let world = world();
+        let only = scope(ScopeMode::Only, &[1]);
+        let lens = lens_of(&world, Some(&only)).focused(Some(id(2)));
+        let overdue = plain(DueState::Overdue);
+        let in_scope_not_focus = task(50, Some(10), &[]);
+        assert!(!lens.task(&in_scope_not_focus, &overdue));
+        assert!(!lens.due_outside(&in_scope_not_focus, &overdue));
+        assert!(lens.due_outside(&task(51, Some(12), &[]), &overdue));
     }
 
     #[test]
