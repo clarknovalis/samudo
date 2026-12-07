@@ -221,6 +221,25 @@ function textField(box, name, label, placeholder = null) {
   return field.input;
 }
 
+// What the search holds now: the count, and the first few titles, so a
+// box that holds too much or nothing shows it before it hides anything.
+const SHOWN = 5;
+function preview(box, held, hidden) {
+  const title = held.length
+    ? tr("Vorschau: gerade {n} offene Aufgaben in der Box{hidden}", { n: held.length, hidden: hidden ? tr(", davon ausgeblendet: {n}", { n: hidden }) : "" })
+    : box.chips?.length || box.text?.trim()
+      ? tr("Vorschau: die Suche trifft gerade keine offene Aufgabe.")
+      : tr("Vorschau: ohne Suche hält die Box keine Aufgabe.");
+  const rows = held.slice(0, SHOWN).map((s) =>
+    el("li", {}, [
+      el("span", { text: s.task.title }),
+      s.hidden_by?.includes(box.id) ? el("span", { class: "quiet", text: ` · ${tr("ausgeblendet")}` }) : null,
+    ]),
+  );
+  if (held.length > SHOWN) rows.push(el("li", { class: "quiet", text: tr("… und {n} weitere", { n: held.length - SHOWN }) }));
+  return el("div", { class: "timebox-preview", role: "status" }, [el("strong", { text: title }), rows.length ? el("ul", {}, rows) : null]);
+}
+
 function editor(box) {
   if (!box) {
     return el("div", { class: "scope-edit" }, el("p", {
@@ -249,13 +268,7 @@ function editor(box) {
     el("label", { class: "field", text: tr("Was in die Box gehört: eine Suche wie im Suchfeld") }),
     chipField(box.id, box.chips ?? [], (chips) => write([change.set(box.id, "chips", chips)]), { or: true }),
     textField(box, "text", tr("Freier Text der Suche"), tr("Freier Text der Suche")),
-    el("p", {
-      class: "quiet timebox-preview",
-      role: "status",
-      text: held.length
-        ? tr("Offene Aufgaben in der Box gerade: {n}{hidden}", { n: held.length, hidden: hidden ? tr(", davon ausgeblendet: {n}", { n: hidden }) : "" })
-        : tr("Die Suche trifft gerade keine offene Aufgabe."),
-    }),
+    preview(box, held, hidden),
     el("label", { class: "toggle" }, [
       el("input", { type: "checkbox", checked: Boolean(box.hide_outside), onchange: (e) => write([change.set(box.id, "hide_outside", e.target.checked)]) }),
       el("span", {}, [
