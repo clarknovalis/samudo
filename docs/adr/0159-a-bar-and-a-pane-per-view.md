@@ -1,7 +1,7 @@
 ---
 number: 0159
 title: A bar and a pane per view – the web sidebar becomes a bar of views and a second column whose content depends on the view
-status: draft
+status: accepted
 date: 2026-12-07
 adds_to: ["0055", "0090", "0142", "0151", "0156"]
 ---
@@ -78,8 +78,8 @@ first column and adds the second.
      tree today. On a tag: adds the tag. On a day: sets `planned` to
      that day, as the calendar's strip does (0152).
    - On an entry of the bar, where the entry stands for one field:
-     Inbox takes the task out of its project, Flagged flags it. Other
-     entries take no drop.
+     Inbox takes the task out of its project, Flagged flags it, Today
+     sets `planned` to today. Other entries take no drop.
 5. **Folding.** A second click on the open entry folds the pane away
    and a third brings it back; the bar stays. Folded or not is kept per
    entry, so that the calendar can stand without a pane and Today with
@@ -125,12 +125,8 @@ first column and adds the second.
   empty pane, then the projects pane and the narrow step, then the tags
   pane, then days, calendar and review, then narrow screens.
 
-## Open
-
-- Report: no pane, or a pane of periods (this week, last week, this
-  month) to pick from?
-- Should a drop on Today set `planned` to today?
-
 ## Changes
 
 - 2026-12-07: drafted.
+- 2026-12-07: accepted; the report has no pane, a drop on Today sets
+  `planned` to today.
