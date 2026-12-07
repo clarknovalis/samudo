@@ -868,6 +868,102 @@ pub struct AccountSettings {
     /// (ADR 0149 §3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub matrix_flag: bool,
+    /// Since samu-api 0.1.80: where the sun of the calendar is computed
+    /// (ADR 0158 §1); none = no daylight is shown. Written as a whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<Location>,
+}
+
+/// A place on earth, for the sun of the calendar (ADR 0158 §1): latitude
+/// and longitude in degrees, kept to two decimals (about a kilometre).
+/// Held as hundredths, so two readers of the same JSON hold the same value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Location {
+    latitude: i32,
+    longitude: i32,
+}
+
+impl Location {
+    /// The place, rounded to two decimals; none outside ±90° latitude or
+    /// ±180° longitude, or for a value that is not a number.
+    #[must_use]
+    pub fn new(latitude: f64, longitude: f64) -> Option<Self> {
+        let hundredths = |degrees: f64, limit: f64| {
+            (degrees.is_finite() && degrees.abs() <= limit).then(|| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "at most 18000 after the check above"
+                )]
+                let value = (degrees * 100.0).round() as i32;
+                value
+            })
+        };
+        Some(Self {
+            latitude: hundredths(latitude, 90.0)?,
+            longitude: hundredths(longitude, 180.0)?,
+        })
+    }
+
+    /// Degrees north, negative for south.
+    #[must_use]
+    pub fn latitude(&self) -> f64 {
+        f64::from(self.latitude) / 100.0
+    }
+
+    /// Degrees east, negative for west.
+    #[must_use]
+    pub fn longitude(&self) -> f64 {
+        f64::from(self.longitude) / 100.0
+    }
+}
+
+impl std::str::FromStr for Location {
+    type Err = String;
+
+    /// `latitude,longitude` in degrees, as the CLI and the web take it.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let (latitude, longitude) = text
+            .split_once(',')
+            .ok_or_else(|| format!("{text:?}: expected latitude,longitude"))?;
+        let number = |part: &str| {
+            part.trim()
+                .parse::<f64>()
+                .map_err(|_| format!("{text:?}: {:?} is not a number", part.trim()))
+        };
+        Self::new(number(latitude)?, number(longitude)?)
+            .ok_or_else(|| format!("{text:?}: latitude is within ±90, longitude within ±180"))
+    }
+}
+
+impl std::fmt::Display for Location {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:.2},{:.2}", self.latitude(), self.longitude())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct LocationWire {
+    latitude: f64,
+    longitude: f64,
+}
+
+impl Serialize for Location {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        LocationWire {
+            latitude: self.latitude(),
+            longitude: self.longitude(),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Location {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire = LocationWire::deserialize(deserializer)?;
+        Self::new(wire.latitude, wire.longitude).ok_or_else(|| {
+            serde::de::Error::custom("latitude is within ±90, longitude within ±180")
+        })
+    }
 }
 
 /// How a group that is a hit starts when its children are none (ADR 0021

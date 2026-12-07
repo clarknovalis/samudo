@@ -81,12 +81,12 @@ pub use logbook::{AccountLogEntry, LogEntry, LogKind};
 pub use model::{
     AccountSettings, Attachment, Author, AuthorKind, Blob, BlockQuery, BoardSource, ChecklistItem,
     Clock, Comment, Folder, FolderStatus, Habit, HabitEntry, HabitEntryStatus, HabitKind, HabitPer,
-    HitChildren, InspectorLayout, InspectorPart, Link, LinkKind, NoteMode, Period, Perspective,
-    PerspectiveArrange, PerspectiveBlock, PerspectiveBoard, PerspectiveFilter, PerspectiveGroup,
-    PerspectiveMatrix, PerspectiveSort, PerspectiveTable, PerspectiveView, Priority, Project,
-    ProjectKind, ProjectStatus, Reminder, ReminderAnchor, Schedule, Scope, ScopeCapture, ScopeChip,
-    ScopeChipKind, ScopeColor, ScopeLayout, ScopeMode, ScopeWindow, Tag, TagStatus, Tagging, Task,
-    Template, TemplateReminder, Timebox, TranscriptState, Weekday,
+    HitChildren, InspectorLayout, InspectorPart, Link, LinkKind, Location, NoteMode, Period,
+    Perspective, PerspectiveArrange, PerspectiveBlock, PerspectiveBoard, PerspectiveFilter,
+    PerspectiveGroup, PerspectiveMatrix, PerspectiveSort, PerspectiveTable, PerspectiveView,
+    Priority, Project, ProjectKind, ProjectStatus, Reminder, ReminderAnchor, Schedule, Scope,
+    ScopeCapture, ScopeChip, ScopeChipKind, ScopeColor, ScopeLayout, ScopeMode, ScopeWindow, Tag,
+    TagStatus, Tagging, Task, Template, TemplateReminder, Timebox, TranscriptState, Weekday,
 };
 pub use page::{AnyObject, ChangesPage};
 pub use pair::{PairCode, PairCodeRequest, PairRequest};
@@ -104,8 +104,8 @@ pub use session::{
 pub use status::{
     BareStatus, BlockSection, DueState, ForecastKind, ForecastRow, ForecastSection, ForecastWhy,
     GroupSummary, HabitDay, HabitDayState, HabitPeriod, HabitRatio, HabitStatus, Inherited,
-    NextRepeat, ProjectAvailability, Reason, ReviewItem, ReviewKind, ScheduledScope, TaskStatus,
-    TimeboxOccurrence,
+    NextRepeat, Polar, ProjectAvailability, Reason, ReviewItem, ReviewKind, ScheduledScope, SunDay,
+    TaskStatus, TimeboxOccurrence,
 };
 pub use time::{Repeat, RepeatMode, When};
 pub use watch::{

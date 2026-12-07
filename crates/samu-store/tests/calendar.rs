@@ -742,3 +742,57 @@ fn the_matrix_has_three_settings() {
     assert_eq!(now.matrix_important, None);
     assert_eq!(now.matrix_urgent_tag, None);
 }
+
+/// ADR 0158 §1: the location is written as a whole, kept to two decimals,
+/// refused out of range or by its parts.
+#[test]
+fn the_location_is_a_setting() {
+    let (_dir, path, mut store) = store();
+    let settings = store.snapshot().unwrap().settings.clone().unwrap();
+    assert_eq!(settings.location, None);
+    let set = |field: &str, value: Value, ms: i64| Change::Set {
+        object: settings.id,
+        field: field.into(),
+        value,
+        note: None,
+        hlc: hlc(AHEAD + ms),
+    };
+    for (field, bad) in [
+        ("location", json!({"latitude": 91.0, "longitude": 13.4})),
+        ("location", json!({"latitude": 52.5})),
+        ("location", json!("52.52,13.40")),
+        ("location.latitude", json!(52.5)),
+    ] {
+        let outcome = apply_ahead(&mut store, &set(field, bad.clone(), 0));
+        assert!(rejected(&outcome), "{field} {bad}: {outcome:?}");
+    }
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set(
+            "location",
+            json!({"latitude": 52.516_74, "longitude": 13.404_95}),
+            1
+        )
+    )));
+    let now = store.snapshot().unwrap().settings.clone().unwrap();
+    assert_eq!(
+        now.location,
+        samu_store::core::api::Location::new(52.52, 13.40)
+    );
+    assert_eq!(
+        count(
+            &path,
+            "SELECT count(*) FROM settings \
+             WHERE json_extract(location, '$.latitude') = 52.52"
+        ),
+        1
+    );
+    assert!(applied(&apply_ahead(
+        &mut store,
+        &set("location", Value::Null, 2)
+    )));
+    assert_eq!(
+        store.snapshot().unwrap().settings.clone().unwrap().location,
+        None
+    );
+}

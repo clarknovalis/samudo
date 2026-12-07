@@ -277,6 +277,8 @@ const SETTINGS: &[Column] = &[
     col("matrix_important", Ty::Text),
     col("matrix_urgent_tag", Ty::Uuid),
     col("matrix_flag", Ty::Bool),
+    // ADR 0158 §1.
+    col("location", Ty::Json),
 ];
 
 const CALENDAR: &[Column] = &[

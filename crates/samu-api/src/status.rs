@@ -306,6 +306,44 @@ pub struct TimeboxOccurrence {
     pub end: Timestamp,
 }
 
+/// The sun on one local day at the account's location (ADR 0158 §2), as
+/// `GET /sun` returns them, one per day: civil dawn and dusk (the sun 6°
+/// below the horizon) and sunrise and sunset (its upper limb at the
+/// horizon, with refraction). An instant the day does not have is absent,
+/// and `polar` says why. Dusk may fall after the day's midnight, in a
+/// summer far north.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SunDay {
+    pub date: jiff::civil::Date,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dawn: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sunrise: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sunset: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dusk: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polar: Option<Polar>,
+}
+
+/// Why a day lacks instants of the sun (ADR 0158 §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Polar {
+    /// The sun does not rise: no sunrise or sunset; dawn and dusk only if
+    /// it comes within 6° of the horizon.
+    Night,
+    /// The sun does not set: none of the four.
+    MidnightSun,
+    /// The sun rises and sets but does not sink 6° below the horizon:
+    /// twilight all night, no dawn or dusk.
+    WhiteNight,
+    /// A value from a newer samu (ADR 0015). Read, never written.
+    #[serde(other)]
+    Unknown,
+}
+
 /// One block of a perspective, as `GET /blocks` returns them in order
 /// (ADR 0116 §4); a plain perspective is one section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

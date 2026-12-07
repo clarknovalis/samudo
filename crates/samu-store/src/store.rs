@@ -3508,7 +3508,8 @@ pub(crate) mod tests {
                 "0032_handover",
                 "0033_review_folders_tags",
                 "0034_timebox",
-                "0035_timebox_blocks"
+                "0035_timebox_blocks",
+                "0036_location"
             ]
         );
         drop(store);
@@ -3563,7 +3564,8 @@ pub(crate) mod tests {
                     "0032_handover",
                     "0033_review_folders_tags",
                     "0034_timebox",
-                    "0035_timebox_blocks"
+                    "0035_timebox_blocks",
+                    "0036_location"
                 ]
             );
             // The settings object, made on opening (ADR 0045 §4).
@@ -3577,7 +3579,7 @@ pub(crate) mod tests {
         let history: i64 = conn
             .query_row("SELECT count(*) FROM schema_history", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(history, 35);
+        assert_eq!(history, 36);
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
@@ -3696,7 +3698,8 @@ pub(crate) mod tests {
                 "0032_handover",
                 "0033_review_folders_tags",
                 "0034_timebox",
-                "0035_timebox_blocks"
+                "0035_timebox_blocks",
+                "0036_location"
             ]
         );
         let id: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -3802,7 +3805,8 @@ pub(crate) mod tests {
                 "0032_handover",
                 "0033_review_folders_tags",
                 "0034_timebox",
-                "0035_timebox_blocks"
+                "0035_timebox_blocks",
+                "0036_location"
             ]
         );
         let reminder: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6e22".parse().unwrap();
@@ -3911,7 +3915,8 @@ pub(crate) mod tests {
                 "0032_handover",
                 "0033_review_folders_tags",
                 "0034_timebox",
-                "0035_timebox_blocks"
+                "0035_timebox_blocks",
+                "0036_location"
             ]
         );
 
@@ -4120,7 +4125,8 @@ pub(crate) mod tests {
                 "0032_handover",
                 "0033_review_folders_tags",
                 "0034_timebox",
-                "0035_timebox_blocks"
+                "0035_timebox_blocks",
+                "0036_location"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();
@@ -4237,7 +4243,8 @@ pub(crate) mod tests {
                 "0032_handover",
                 "0033_review_folders_tags",
                 "0034_timebox",
-                "0035_timebox_blocks"
+                "0035_timebox_blocks",
+                "0036_location"
             ]
         );
         let task: Id = "01936f5e-8a00-7c3e-9b1a-3f2d4c5b6c01".parse().unwrap();

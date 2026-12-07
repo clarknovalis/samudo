@@ -3461,7 +3461,7 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
+             DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; ALTER TABLE settings DROP COLUMN location; DELETE FROM schema_history WHERE version >= 24; PRAGMA user_version = 23;",
         )
         .unwrap();
         mark("folder", &habits);
@@ -3484,7 +3484,8 @@ fn the_migration_gives_what_was_scope_only_its_unlocking_scope() {
             "0032_handover",
             "0033_review_folders_tags",
             "0034_timebox",
-            "0035_timebox_blocks"
+            "0035_timebox_blocks",
+            "0036_location"
         ]
     );
     assert_eq!(
@@ -3563,7 +3564,7 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
              ALTER TABLE attachment DROP COLUMN transcript; \
              ALTER TABLE attachment DROP COLUMN transcript_state; \
              ALTER TABLE attachment DROP COLUMN transcript_error; \
-             DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
+             DROP TABLE timebox; DROP TABLE handover_service; ALTER TABLE folder DROP COLUMN review_interval; ALTER TABLE folder DROP COLUMN next_review; ALTER TABLE folder DROP COLUMN last_reviewed; ALTER TABLE tag DROP COLUMN review_interval; ALTER TABLE tag DROP COLUMN next_review; ALTER TABLE tag DROP COLUMN last_reviewed; DROP TABLE checklist_item; ALTER TABLE settings DROP COLUMN hit_children; ALTER TABLE settings DROP COLUMN matrix_important; ALTER TABLE settings DROP COLUMN matrix_urgent_tag; ALTER TABLE settings DROP COLUMN matrix_flag; ALTER TABLE perspective DROP COLUMN matrix; ALTER TABLE settings DROP COLUMN location; DELETE FROM schema_history WHERE version >= 25; PRAGMA user_version = 24;",
             id_of(&calendar).to_string().replace('-', "")
         ))
         .unwrap();
@@ -3582,7 +3583,8 @@ fn the_alarms_migration_makes_every_calendar_fetch_whole() {
             "0032_handover",
             "0033_review_folders_tags",
             "0034_timebox",
-            "0035_timebox_blocks"
+            "0035_timebox_blocks",
+            "0036_location"
         ]
     );
     drop(store);
