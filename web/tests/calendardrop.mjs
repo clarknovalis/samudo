@@ -187,6 +187,19 @@ const boxes = [
   { id: "b1", title: "Vibecoding", position: 0 },
 ];
 check("the boxes after the perspectives", sources(perspectives, boxes).map(sourceKey), ["today", "inbox", "p1", "p2", "timebox:b1", "timebox:b2"]);
+{
+  // ADR 0157 §9: templates first, then the blocks not over yet by start;
+  // a skip and a block that is over are none.
+  const soon = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  const placed = [
+    ...boxes,
+    { id: "k2", title: "Brief", position: 0, start: soon(5), end: soon(6) },
+    { id: "k1", title: "Brief", position: 0, start: soon(1), end: soon(2) },
+    { id: "k0", title: "Alt", position: 0, start: soon(-3), end: soon(-2) },
+    { id: "k3", title: "x", position: 0, template: "b1", replaces: soon(3) },
+  ];
+  check("blocks after the templates", sources([], placed).map(sourceKey), ["today", "inbox", "timebox:b1", "timebox:b2", "timebox:k1", "timebox:k2"]);
+}
 check("a box kept", sourceOf("timebox:b2", perspectives, boxes), { kind: "timebox", timebox: "b2" });
 check("a box that is gone is today", sourceOf("timebox:b9", perspectives, boxes), { kind: "today" });
 check("a box's id is no perspective's key", sourceOf("b1", perspectives, boxes), { kind: "today" });

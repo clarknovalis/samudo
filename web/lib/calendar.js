@@ -33,7 +33,7 @@ import { appointmentAt, appointmentOnDay, appointmentStretched, appointmentToDay
 import { el, replace } from "./dom.js";
 import { isOpen, state, statusOf, update } from "./state.js";
 import { keepStrip, resizer, strip, stripFolded, widthOf } from "./strip.js";
-import { boxOccurrences } from "./timeboxes.js";
+import { blockDialog, boxOccurrences, deleteBlock, editBlock, fitsRule, isTemplate, moveOccurrence, newBlock, skipOccurrence } from "./timeboxes.js";
 import { addDays, shortDay, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
 
@@ -614,29 +614,105 @@ function place(node, part) {
   return node;
 }
 
-// The band of a timebox (ADR 0157 §3): tinted in its colour behind the
-// blocks, its title at the top. It takes no lane and lets clicks and drops
-// through to the column; only its title is a button, which makes the box
-// the source of the strip.
+// The band of a timebox (ADR 0157 §3, §9): tinted in its colour behind
+// the blocks, its title and times at the top. It takes no lane and lets
+// clicks and drops through to the column. Its title opens a menu (the
+// strip's source, edit, skip or delete) and is dragged to move the
+// occurrence; its lower edge stretches it. A template's occurrence moved
+// or stretched becomes a block of its own for that day.
 function timeboxBand(part) {
   const box = part.timebox;
-  const node = el("div", { class: "tbox", "data-color": box.color ?? null }, [
+  const length = Math.round((part.end - part.start) / 60000);
+  const node = el("div", { class: `tbox${isTemplate(box) ? "" : " tblock"}`, "data-color": box.color ?? null }, [
     part.continued
       ? null
       : el("button", {
           type: "button",
           class: "tbox-title",
-          title: tr("Als Quelle des Streifens"),
-          text: box.title,
+          title: `${box.title} ${clock(part.start)}–${clock(part.end)} · ${tr("Klicken: Menü; ziehen: verschieben")}`,
+          draggable: "true",
           onclick: (event) => {
             event.stopPropagation();
-            choose({ strip: true, source: sourceKey({ kind: "timebox", timebox: box.id }) });
+            bandMenu(part, event.clientX, event.clientY);
           },
-        }),
+          ondragstart: (event) => {
+            event.stopPropagation();
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", box.title ?? "");
+            movingBox = { part, grab: Math.max(0, minuteAt(event.clientY - event.currentTarget.parentNode.getBoundingClientRect().top, HOUR)) };
+            grab = movingBox.grab;
+            from = "timebox";
+          },
+          ondragend: () => {
+            movingBox = null;
+            from = null;
+            grab = 0;
+            unghost();
+          },
+        }, [el("span", { text: box.title }), " ", el("span", { class: "when", text: `${clock(part.start)}–${clock(part.end)}` })]),
+    part.continued ? null : edge(part, length, (minutes) => {
+      moveOccurrence(box, part.start, { start: part.start, end: new Date(part.start.getTime() + minutes * 60000) });
+      return true;
+    }),
   ]);
   node.style.top = `${(part.top / 60) * HOUR}px`;
   node.style.height = `${((part.bottom - part.top) / 60) * HOUR}px`;
   return node;
+}
+
+// The occurrence of a timebox being dragged by its title: { part, grab }.
+let movingBox = null;
+// The bands of the days drawn, for the word when a drop misses a rule.
+let drawnBands = [];
+
+// The menu of a band's title.
+function bandMenu(part, x, y) {
+  const box = part.timebox;
+  const items = [
+    [tr("Als Quelle der Leiste"), () => choose({ strip: true, source: sourceKey({ kind: "timebox", timebox: box.id }) })],
+    isTemplate(box) ? null : [tr("Bearbeiten …"), () => editBlock(box.id)],
+    isTemplate(box) ? [tr("Diesmal auslassen"), () => skipOccurrence(box, part.start)] : null,
+    isTemplate(box) ? null : [box.template ? tr("Wieder wie die Vorlage") : tr("Block löschen"), () => deleteBlock(box)],
+  ].filter(Boolean);
+  const menu = el("div", { class: "menu range-menu" }, el("ul", { role: "menu" }, [
+    el("li", { class: "head", text: box.title }),
+    ...items.map(([text, act]) => el("li", { role: "menuitem", text, onclick: () => { done(); act(); } })),
+  ]));
+  const outside = (event) => {
+    if (!menu.contains(event.target)) done();
+  };
+  const key = (event) => {
+    if (event.key === "Escape") done();
+  };
+  function done() {
+    window.removeEventListener("pointerdown", outside, true);
+    window.removeEventListener("keydown", key, true);
+    menu.remove();
+  }
+  document.body.append(menu);
+  menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - menu.offsetHeight - 4))}px`;
+  window.addEventListener("pointerdown", outside, true);
+  window.addEventListener("keydown", key, true);
+}
+
+// A day's minute as a Date in this browser, as the grid draws it.
+const dayMinute = (day, minute) => new Date(`${day}T${pad(Math.floor(minute / 60))}:${pad(minute % 60)}:00`);
+
+// After tasks were dropped at `at`: a word for each block whose rule one
+// of them misses. The drop stands; the rule only filters (ADR 0157 §9).
+function ruleWord(tasks, at) {
+  const into = drawnBands.filter((b) => b.start <= at && at < b.end);
+  for (const band of into) {
+    const off = tasks.filter((t) => {
+      const status = statusOf(t.id);
+      return status && !fitsRule(band.timebox, status);
+    });
+    if (off.length) {
+      update({ message: tr("„{task}“ passt nicht zur Regel von „{box}“", { task: off[0].title, box: band.timebox.title }) });
+      return;
+    }
+  }
 }
 
 function column(day, blocks, bands = []) {
@@ -651,7 +727,7 @@ function column(day, blocks, bands = []) {
     line.style.top = `${((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR}px`;
     children.push(line);
   }
-  return el("div", { class: `col${day === today() ? " today" : ""}${canMake() ? " makes" : ""}`, onclick: (event) => makeAt(event, day), ...timeDrop(day) }, children);
+  return el("div", { class: `col${day === today() ? " today" : ""}${canMake() || drawing ? " makes" : ""}`, onclick: (event) => makeAt(event, day), ...timeDrop(day) }, children);
 }
 
 // A task's block stretched: the field its length comes from.
@@ -885,12 +961,12 @@ const minuteUnder = (event) => snap(minuteAt(event.clientY - event.currentTarget
 function timeDrop(day) {
   return {
     ondragover: (event) => {
-      const tasks = moving ? null : draggedNow();
-      if (!moving && !tasks?.length) return;
+      const tasks = moving || movingBox ? null : draggedNow();
+      if (!moving && !movingBox && !tasks?.length) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
       const minute = minuteUnder(event);
-      const length = moving ? minutesOf(moving.occurrence) : spanOf(tasks);
+      const length = movingBox ? Math.round((movingBox.part.end - movingBox.part.start) / 60000) : moving ? minutesOf(moving.occurrence) : spanOf(tasks);
       if (ghost?.parentNode !== event.currentTarget || !ghost.classList.contains("block")) {
         unghost();
         ghost = el("div", { class: `block ${moving ? "appointment" : "task"} ghost`, "aria-hidden": "true" }, [el("span", { class: "when" }), el("span", { class: "what" })]);
@@ -900,17 +976,32 @@ function timeDrop(day) {
       ghost.style.height = `${(Math.max(length, SHORTEST) / 60) * HOUR - 2}px`;
       ghost.classList.toggle("short", length < 50);
       ghost.firstChild.textContent = `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
-      ghost.lastChild.textContent = moving ? (moving.occurrence.title ?? "") : tasks.length > 1 ? tr("{n} Aufgaben", { n: tasks.length }) : (tasks[0].title ?? "");
+      ghost.lastChild.textContent = movingBox ? movingBox.part.timebox.title : moving ? (moving.occurrence.title ?? "") : tasks.length > 1 ? tr("{n} Aufgaben", { n: tasks.length }) : (tasks[0].title ?? "");
     },
     ondragleave: (event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) unghost();
     },
     ondrop: (event) => {
       const minute = minuteUnder(event);
+      if (movingBox) {
+        event.preventDefault();
+        event.stopPropagation();
+        const { part } = movingBox;
+        movingBox = null;
+        from = null;
+        grab = 0;
+        unghost();
+        const start = dayMinute(day, minute);
+        moveOccurrence(part.timebox, part.start, { start, end: new Date(start.getTime() + (part.end - part.start)) });
+        return;
+      }
       const o = takenAppointment(event);
       if (o) return putAppointment(o, appointmentAt(o, day, minute, accountZone()), event);
       const tasks = taken(event);
-      if (tasks) send(dropAt(tasks, day, minute, accountZone()));
+      if (tasks) {
+        send(dropAt(tasks, day, minute, accountZone()));
+        ruleWord(tasks, dayMinute(day, minute));
+      }
     },
   };
 }
@@ -1031,13 +1122,23 @@ const canMake = () => writableCalendars().length > 0;
 
 // A click on a free place of a day's column: a new appointment of an hour
 // from the half hour clicked.
+// While blocks are drawn (the toolbar's „+ Block“), a block of an hour
+// instead (ADR 0157 §9), opened to be named.
 function makeAt(event, day) {
-  if (event.target !== event.currentTarget || !canMake()) return;
+  if (event.target !== event.currentTarget || (!canMake() && !drawing)) return;
   const y = event.offsetY;
   const half = Math.max(0, Math.min(47, Math.floor((y / HOUR) * 2)));
   const start = new Date(`${day}T${pad(Math.floor(half / 2))}:${half % 2 ? "30" : "00"}:00`);
+  if (drawing) {
+    drawing = false;
+    newBlock(start, new Date(start.getTime() + 3600000));
+    return;
+  }
   startNew({ start });
 }
+
+// Whether the next click into the grid makes a block.
+let drawing = false;
 
 // A click on a free place of the band: a new appointment over that day.
 function makeAllDay(event, days) {
@@ -1088,6 +1189,19 @@ function toolbar(days, loading) {
           title: tr("Aufgaben neben dem Kalender, zum Ziehen in den Tag"),
           text: tr("Aufgaben"),
           onclick: () => choose({ strip: !choice.strip }),
+        })
+      : null,
+    choice.mode === "day" || choice.mode === "week"
+      ? el("button", {
+          type: "button",
+          class: drawing ? "current" : null,
+          "aria-pressed": String(drawing),
+          title: tr("Einen Zeitblock anlegen: danach in den Tag klicken"),
+          text: tr("+ Block"),
+          onclick: () => {
+            drawing = !drawing;
+            update({});
+          },
         })
       : null,
     el("button", {
@@ -1165,6 +1279,7 @@ function calendarView() {
   // The account's days may differ from this browser's by one.
   const boxes = boxOccurrences(addDays(days[0], -1), addDays(days[days.length - 1], 1));
   const bands = timeboxBlocks(boxes.data ?? [], state.timeboxes);
+  drawnBands = bands;
   const columns = `--days: ${days.length}`;
 
   const head = el(
@@ -1244,5 +1359,6 @@ function calendarView() {
     head,
     bars.length || tasks.length || canMake() || choice.strip ? band : null,
     body,
+    blockDialog(),
   ]);
 }

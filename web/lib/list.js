@@ -33,7 +33,7 @@ import { forecastDay, inView, reviewItems, startPerspectiveDraft, stuckProjects,
 import { folderProjects } from "./review.js";
 import { openSettings } from "./settings.js";
 import { byId, chooseOrder, chooseScope, foldAll, foldOthers, heldUpBy, holdsUp, isOpen, laneFold, noteSource, shown, state, statusOf, tagTitle, toggleFold, toggleOpened, update } from "./state.js";
-import { boxTasks } from "./timeboxes.js";
+import { isTemplate, stripTasks } from "./timeboxes.js";
 import { addDays, dueText, pathOf, shortDay, tagPath, today } from "./words.js";
 import { fieldParts } from "./rowfields.js";
 import { closeRowMenu, renderRowMenu, rowLayout, rowMenuOpen, toggleRowMenu } from "./rowmenu.js";
@@ -1457,7 +1457,7 @@ function calendarContext() {
     // room can be planned before it opens (ADR 0157 §4).
     statuses: (view) => {
       const box = boxIn(view);
-      return box ? flat(boxTasks(box)) : flat(state.statuses.filter((s) => inView(s, view)));
+      return box ? flat(stripTasks(box)) : flat(state.statuses.filter((s) => inView(s, view)));
     },
     compare: (view) => {
       const p = perspectiveIn(view);
@@ -1465,7 +1465,7 @@ function calendarContext() {
     },
     sourceTitle: (view) => {
       const box = boxIn(view);
-      if (box) return `◫ ${box.title}`;
+      if (box) return isTemplate(box) ? `◫ ${box.title}` : `◫ ${box.title} · ${new Date(box.start).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" })}`;
       const p = perspectiveIn(view);
       return p ? [p.icon, p.title].filter(Boolean).join(" ") : (VIEWS.find((v) => v.kind === view.kind)?.title ?? view.kind);
     },

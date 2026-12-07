@@ -22,7 +22,11 @@ import { addDays, today } from "./words.js";
 import { locale, tr } from "./i18n.js";
 
 const byPosition = (a, b) => a.position - b.position || a.title.localeCompare(b.title);
-export const orderedBoxes = () => [...state.timeboxes].sort(byPosition);
+// A template repeats on its windows; a block is one room on one day, or
+// stands in for one occurrence of a template, moved or skipped (§9).
+export const isTemplate = (box) => !box.start && !box.end && !box.replaces;
+export const orderedBoxes = () => state.timeboxes.filter(isTemplate).sort(byPosition);
+const hasRule = (box) => Boolean(box.chips?.length || box.text?.trim());
 
 // --- What a box holds (§2) ----------------------------------------------------
 
@@ -43,6 +47,15 @@ export function boxHolds(box, status) {
 
 // Every task a box holds, those it hides now among them.
 export const boxTasks = (box) => [...state.statuses, ...state.hidden].filter((s) => boxHolds(box, s));
+
+// What the strip offers with a box as its source: what its search holds,
+// or, for a block without a rule, every task (§9).
+export const stripTasks = (box) => (!isTemplate(box) && !hasRule(box) ? [...state.statuses] : boxTasks(box));
+
+// Whether a task dropped into a block fits its rule; one without a rule
+// takes everything. The rule only filters: a drop that does not fit is
+// written all the same, with a word.
+export const fitsRule = (box, status) => !hasRule(box) || boxHolds(box, status);
 
 // --- Occurrences -------------------------------------------------------------
 
@@ -95,6 +108,157 @@ export async function noteOnClockIn(taskId) {
   const sameDay = at.toDateString() === new Date().toDateString();
   const when = sameDay ? clockText(at) : `${weekdayText(at)} ${clockText(at)}`;
   update({ message: info(tr("{box} ist ab {when}", { box: byId(state.timeboxes, next.timebox)?.title ?? "?", when })) });
+}
+
+// --- Blocks in the calendar (§9) ----------------------------------------------
+
+// The block being edited in its dialog, by id; drawn by the calendar.
+let editing = null;
+export const editingBlock = () => (editing ? byId(state.timeboxes, editing) : null);
+export function editBlock(id) {
+  editing = id;
+  update({});
+}
+
+// A block of its own from `start` to `end` (Dates), opened to be named.
+export async function newBlock(start, end) {
+  const id = uuidv7();
+  const now = new Date().toISOString();
+  await write([
+    change.create("timebox", {
+      id,
+      created: now,
+      modified: now,
+      title: tr("Block"),
+      text: "",
+      chips: [],
+      position: state.timeboxes.length,
+      start: start.toISOString(),
+      end: end.toISOString(),
+    }),
+  ]);
+  editBlock(id);
+}
+
+// A block that stands in for the occurrence of `template` that starts at
+// `replaces` (a Date): moved to `times`, or skipped without them. It takes
+// the template's fields as they are now.
+function standIn(template, replaces, times) {
+  const id = uuidv7();
+  const now = new Date().toISOString();
+  return change.create("timebox", {
+    id,
+    created: now,
+    modified: now,
+    title: template.title,
+    color: template.color ?? null,
+    text: template.text ?? "",
+    chips: template.chips ?? [],
+    hide_outside: Boolean(template.hide_outside),
+    position: template.position,
+    template: template.id,
+    replaces: replaces.toISOString(),
+    ...(times ? { start: times.start.toISOString(), end: times.end.toISOString() } : {}),
+  });
+}
+
+// An occurrence (`box`, its `start` as a Date) to other times: a block's
+// own fields, or a stand-in for a template's occurrence.
+export function moveOccurrence(box, start, times) {
+  if (times.end <= times.start) return;
+  if (isTemplate(box)) return write([standIn(box, start, times)]);
+  return write([change.set(box.id, "start", times.start.toISOString()), change.set(box.id, "end", times.end.toISOString())]);
+}
+
+// A template's occurrence left out this once.
+export const skipOccurrence = (box, start) => write([standIn(box, start, null)]);
+
+// A block taken away; a stand-in's occurrence is drawn again as its
+// template has it.
+export function deleteBlock(box) {
+  if (editing === box.id) editing = null;
+  return write([change.delete(box.id)]);
+}
+
+const timeOf = (iso) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+// A time of the block's day as a Date; an end not after the start is on
+// the next day, as in a window.
+function atTime(iso, hhmmText, after = null) {
+  const d = new Date(iso);
+  const [h, m] = hhmmText.split(":").map(Number);
+  d.setHours(h, m, 0, 0);
+  if (after && d <= after) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+// The dialog of a block: name, colour, rule, times, what the rule holds,
+// and delete (or back to the template for a stand-in). Every field is
+// written as it changes, as in the settings.
+export function blockDialog() {
+  const box = editingBlock();
+  if (!box) {
+    editing = null;
+    return null;
+  }
+  const close = () => {
+    editing = null;
+    update({});
+  };
+  const start = box.start ? new Date(box.start) : null;
+  const template = box.template ? byId(state.timeboxes, box.template) : null;
+  const held = boxTasks(box);
+  const hidden = held.filter((s) => s.hidden_by?.includes(box.id)).length;
+  const times = start
+    ? el("div", { class: "window" }, [
+        el("span", { text: start.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }) }),
+        el("input", {
+          type: "time",
+          value: timeOf(box.start),
+          "aria-label": tr("von"),
+          onchange: (e) => {
+            if (!e.target.value) return;
+            const from = atTime(box.start, e.target.value);
+            const length = new Date(box.end) - new Date(box.start);
+            moveOccurrence(box, start, { start: from, end: new Date(from.getTime() + length) });
+          },
+        }),
+        el("span", { text: "–" }),
+        el("input", {
+          type: "time",
+          value: timeOf(box.end),
+          "aria-label": tr("bis"),
+          onchange: (e) => e.target.value && moveOccurrence(box, start, { start, end: atTime(box.start, e.target.value, start) }),
+        }),
+      ])
+    : el("p", { class: "quiet", text: tr("Dieses Vorkommen fällt aus.") });
+  const dialog = el("div", { class: "box timebox-block", role: "dialog", "aria-modal": "true", "aria-label": tr("Block") }, [
+    el("h2", { text: template ? tr("Block aus „{title}“", { title: template.title }) : tr("Block") }),
+    el("div", { class: "scope-edit timebox-edit" }, [
+      el("label", { class: "field", text: "Name" }),
+      textField(box, "title", "Name"),
+      el("label", { class: "field", text: tr("Farbe des Bands im Kalender") }),
+      colorPicker(box),
+      el("label", { class: "field", text: tr("Zeit") }),
+      times,
+      el("label", { class: "field", text: tr("Regel: nur Aufgaben dieser Suche (leer: alle)") }),
+      chipField(box.id, box.chips ?? [], (chips) => write([change.set(box.id, "chips", chips)]), { or: true }),
+      textField(box, "text", tr("Freier Text der Suche"), tr("Freier Text der Suche")),
+      hasRule(box) ? preview(box, held, hidden) : null,
+    ]),
+    el("div", { class: "buttons" }, [
+      el("button", {
+        type: "button",
+        text: template ? tr("Wieder wie die Vorlage") : tr("Block löschen"),
+        onclick: () => deleteBlock(box).then(() => update({})),
+      }),
+      el("button", { type: "button", class: "primary", text: tr("Fertig"), onclick: close }),
+    ]),
+  ]);
+  const overlay = el("div", { class: "overlay", onclick: (event) => event.target === event.currentTarget && close(), onkeydown: (event) => event.key === "Escape" && close() }, [dialog]);
+  return overlay;
 }
 
 // --- Settings (§6) -------------------------------------------------------------

@@ -1054,6 +1054,13 @@ table.report tr.openable:hover { background: var(--select); }
 .cal .tbox { --box: var(--faint); position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; background: color-mix(in srgb, var(--box) 13%, transparent); border-top: 2px solid color-mix(in srgb, var(--box) 55%, transparent); }
 .cal .tbox .tbox-title { pointer-events: auto; display: block; max-width: 100%; margin: 0; padding: 0 5px; border: 0; background: none; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: color-mix(in srgb, var(--box) 70%, var(--fg)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .cal .tbox .tbox-title:hover { text-decoration: underline; }
+.cal .tbox .tbox-title { cursor: grab; }
+.cal .tbox .tbox-title .when { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.cal .tbox.tblock { border-top-style: solid; border-left: 3px solid color-mix(in srgb, var(--box) 55%, transparent); }
+.cal .tbox .edge { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; touch-action: none; pointer-events: auto; }
+.cal .tbox:hover .edge, .cal .tbox.resizing .edge { background: color-mix(in srgb, var(--box) 45%, transparent); }
+.overlay .box.timebox-block .buttons { display: flex; gap: 8px; justify-content: space-between; }
+.overlay .box.timebox-block h2 { margin: 0; font-size: 16px; }
 .cal-grid .col > .block, .cal-grid .col > .now { z-index: 1; }
 .cal .tbox[data-color="violet"] { --box: var(--violet-dot); }
 .cal .tbox[data-color="blue"] { --box: var(--blue-dot); }

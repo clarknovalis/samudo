@@ -154,7 +154,11 @@ export function sources(perspectives, timeboxes = []) {
     .filter((p) => !isBlocks(p))
     .sort(byPosition)
     .map((p) => ({ kind: "perspective", perspective: p.id }));
-  const boxes = [...timeboxes].sort(byPosition).map((t) => ({ kind: "timebox", timebox: t.id }));
+  // Templates, then the blocks not over yet, by start (ADR 0157 §9).
+  const now = Date.now();
+  const templates = timeboxes.filter((t) => !t.start && !t.end && !t.replaces).sort(byPosition);
+  const blocks = timeboxes.filter((t) => t.start && t.end && Date.parse(t.end) > now).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const boxes = [...templates, ...blocks].map((t) => ({ kind: "timebox", timebox: t.id }));
   return [{ kind: "today" }, { kind: "inbox" }, ...plain, ...boxes];
 }
 
