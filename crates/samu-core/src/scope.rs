@@ -632,6 +632,9 @@ mod tests {
 
     fn folder(n: u8, parent: Option<u8>) -> Folder {
         Folder {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             icon: None,
@@ -702,6 +705,9 @@ mod tests {
 
     fn tag(n: u8, parent: Option<u8>) -> Tag {
         Tag {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             id: id(n),

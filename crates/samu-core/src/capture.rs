@@ -673,6 +673,9 @@ fn tag_for(
                     .max()
                     .unwrap_or(0);
                 let tag = Tag {
+                    review_interval: None,
+                    next_review: None,
+                    last_reviewed: None,
                     scope_only: false,
                     own_scope: None,
                     id: new_id(),
@@ -2225,6 +2228,9 @@ mod tests {
 
     fn tag(n: u8, title: &str, parent: Option<u8>, exclusive: bool) -> Tag {
         Tag {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             id: id(n),

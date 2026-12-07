@@ -54,6 +54,13 @@ pub struct Folder {
     /// (ADR 0094 §1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_scope: Option<Id>,
+    /// A regular review, as a project has (ADR 0156 §1); none = no review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_interval: Option<Period>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_review: Option<jiff::civil::Date>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_reviewed: Option<Timestamp>,
     #[serde(default)]
     pub position: i64,
 }
@@ -384,6 +391,13 @@ pub struct Tag {
     /// The workflow of a project that names none (ADR 0024 §3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub default_workflow: bool,
+    /// A regular review, as a project has (ADR 0156 §1); none = no review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_interval: Option<Period>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_review: Option<jiff::civil::Date>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_reviewed: Option<Timestamp>,
     #[serde(default)]
     pub position: i64,
 }

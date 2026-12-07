@@ -311,6 +311,9 @@ mod tests {
 
     fn folder(n: u128, parent: Option<u128>, position: i64) -> Folder {
         Folder {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             icon: None,

@@ -697,6 +697,9 @@ mod tests {
 
     fn tag(title: &str, parent: Option<Id>, position: i64) -> Tag {
         Tag {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             id: Id::new(),

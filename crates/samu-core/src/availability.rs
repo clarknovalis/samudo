@@ -758,6 +758,9 @@ mod tests {
 
     fn folder(status: FolderStatus, parent: Option<Id>) -> Folder {
         Folder {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             icon: None,
@@ -773,6 +776,9 @@ mod tests {
 
     fn tag(status: TagStatus, parent: Option<Id>) -> Tag {
         Tag {
+            review_interval: None,
+            next_review: None,
+            last_reviewed: None,
             scope_only: false,
             own_scope: None,
             id: Id::new(),

@@ -187,6 +187,28 @@ pub struct ProjectAvailability {
     pub review_due: bool,
 }
 
+/// What a review is of (ADR 0156 §4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewKind {
+    Folder,
+    Tag,
+    Project,
+    /// A kind from a newer samu that this reader does not know (ADR 0015).
+    #[serde(other)]
+    Unknown,
+}
+
+/// One folder, tag or project due for review, from `GET /reviews`
+/// (ADR 0156 §4): the date computed by samu-core, in the order of that
+/// date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewItem {
+    pub kind: ReviewKind,
+    pub id: Id,
+    pub review: jiff::civil::Date,
+}
+
 /// An action group at a glance (ADR 0021): its direct children, open and
 /// done, how many are available, and for a sequential one the next action.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -27,9 +27,9 @@ use samu_api::{
     Hlc, HookChange, HookChangeResponse, HookDelivery, HookView, Link, LogEntry, Login, PairCode,
     PairCodeRequest, PairRequest, Perspective, Project, ProjectAvailability, Register, Registered,
     RegistrationInfo, Reminder, RenderRequest, RenderResponse, Report, ReportRow, ResetNotice,
-    ScheduledScope, Scope, SessionInfo, SessionSummary, Tag, Task, TaskStatus, Template,
-    ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse, WatchError,
-    WatchIndex, WatchTask, WatchTaskRequest, WatchView, WatchViewRequest,
+    ReviewItem, ScheduledScope, Scope, SessionInfo, SessionSummary, Tag, Task, TaskStatus,
+    Template, ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse,
+    WatchError, WatchIndex, WatchTask, WatchTaskRequest, WatchView, WatchViewRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -96,6 +96,7 @@ const TYPES: &[(&str, RoundTrip)] = &[
     ("task_status", round_trip::<TaskStatus>),
     ("bare_status", round_trip::<BareStatus>),
     ("project_availability", round_trip::<ProjectAvailability>),
+    ("review_item", round_trip::<ReviewItem>),
     ("capture_request", round_trip::<CaptureRequest>),
     ("capture_response", round_trip::<CaptureResponse>),
     ("capture_lines_request", round_trip::<CaptureLinesRequest>),
