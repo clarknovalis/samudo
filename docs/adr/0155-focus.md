@@ -1,7 +1,7 @@
 ---
 number: 0155
 title: Focus – narrow every view to one folder, project or tag inside the chosen scope, kept per device, shown under the logo
-status: draft
+status: accepted
 date: 2026-12-07
 adds_to: ["0035", "0043", "0094", "0142"]
 ---

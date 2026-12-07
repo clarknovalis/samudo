@@ -1,7 +1,7 @@
 ---
 number: 0156
 title: Reviewing folders and tags – an interval per folder and tag, none by default; the review view shows a folder with its projects and a tag with its open tasks
-status: draft
+status: accepted
 date: 2026-12-07
 adds_to: ["0037", "0088"]
 ---
