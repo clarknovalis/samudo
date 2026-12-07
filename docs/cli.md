@@ -358,11 +358,16 @@ samu clock list 4f2a91c3
 samu clock set 7c01 --start 2026-11-09T08:30 --note "call"
 samu report --days 7 --by project
 samu report --q "#Bathroom" --part time
+samu report --days 7 --part timeboxes   # each box: planned, clocked, outside
 ```
 
 `clock set` changes a clock's start, end or note; `--running` lets a
 stopped one run again. In the web, click a clock in the inspector's
 “Time” section.
+
+`samu clock in` says on stderr when a closed
+[timebox](concepts.md#timeboxes) of the task opens next. Without
+`--part` the report has the timeboxes when there are any.
 
 The report counts your own work; `--q "author:agent"` shows the agents'
 work, `author:all` everyone's (the German `autor:agent`, `autor:alle`
@@ -391,6 +396,7 @@ failed). Fetching calendars needs a secret key on the server (see
 ```sh
 samu alarms                                  # reminders of the next 24 hours
 samu alarms --to 2026-11-22 --no-tasks       # only appointments, up to that day
+samu alarms --no-timeboxes                   # without the ends of timeboxes
 ```
 
 ## Scopes, perspectives, settings
@@ -405,6 +411,13 @@ samu focus                             # prints the focus
 samu list --no-focus                   # around it once; --focus tag:phone for another
 samu focus --widen
 samu scope schedule Work "mo-fr 08:00-17:00"
+samu timebox add Vibecoding --window "mo-fr 17:00-19:00" --color teal --hide @vibecoding
+samu timebox set Vibecoding --window "mo-fr 17:00-19:00" --window "sa 10:00-12:00" --hide off
+samu timebox set Vibecoding --search "@vibecoding #Prototype"   # the whole search
+samu timebox list
+samu timebox occurrences --from 2026-12-07 --to 2026-12-13
+samu list --timebox Vibecoding         # its tasks, also while it hides them
+samu timebox delete Vibecoding
 samu set <id> own_scope Work           # a folder, project or tag only in Work
 samu unset <id> own_scope              # everywhere again
 samu perspective add "Quick calls" '@phone ~<15m'
@@ -427,6 +440,10 @@ samu settings set matrix-important A   # A or B: from which priority on a task i
 samu settings set matrix-urgent-tag today   # a tag by name or path, or none
 samu settings set matrix-flag on       # a flagged task is urgent
 ```
+
+`samu list` leaves out what a closed timebox hides and says on stderr
+how many of those are due; with `--search`, `--query` or `--timebox` it
+lists them too.
 
 ## Habits
 

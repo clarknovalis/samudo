@@ -275,6 +275,35 @@ it belongs to the device, like the choice of scope. The inbox is outside
 every focus. What is due outside the scope is still counted in the header;
 what is due outside only the focus is not, since you chose it on purpose.
 
+### Timeboxes
+
+A **timebox** is a fixed room in the day for what a search names, say
+"Vibecoding, weekdays 17:00–19:00" for `@vibecoding`. It has a title, a
+colour, windows of weekdays and a time from–to in the account's zone
+(written like a scope's schedule; one that ends before it starts ends
+the next day), and a search in the [search language](search.md). Its
+tasks are the open ones the search matches; a box without a search
+holds nothing. Unlike a scope a box belongs to the account, so it is
+the same on every device.
+
+A box does three things:
+
+- **The room.** The calendar's day and week views draw it as a tinted
+  band behind the appointments and tasks.
+- **Hiding**, if you switch on "Hide outside its times" (off for a new
+  box). Then its tasks are left out of the lists while none of the boxes
+  that hold them is open. The search, the calendar, the forecast's later
+  days and the box's own strip in the calendar still show them, and due
+  ones are counted in the header like those outside the scope. Hiding
+  is a view: a hidden task is still available, and its reminders and
+  due date still go off.
+- **The clock.** While a clock runs on a task of a box, the end of the
+  box is a reminder that the time is up; nothing stops the clock.
+  Clocking in while the box is closed says when it opens next. The
+  report's part "Timeboxes" sets each box's planned time against the
+  time clocked on its tasks, and shows how much of that lay outside
+  the box.
+
 ## Capture
 
 Most tasks are made with **quick capture**: one line with marks for

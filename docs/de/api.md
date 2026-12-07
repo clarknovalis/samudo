@@ -46,7 +46,7 @@ Projekt oder Tag des Kontos ist, gibt 404.
 
 | Route | |
 |---|---|
-| `GET /available` | offene Aufgaben mit Verfügbarkeit, jedem Grund, Zustand und nächstem Zustand; Filter: nur verfügbar, heute, Projekt, alle, Scope, Perspektive; `elsewhere=true` nimmt dazu, was nur ein anderer eigener Scope zeigt, mit diesem Scope als `elsewhere` markiert, nur für einen Hinweis |
+| `GET /available` | offene Aufgaben mit Verfügbarkeit, jedem Grund, Zustand und nächstem Zustand; Filter: nur verfügbar, heute, Projekt, alle, Scope, Perspektive, `timebox=<id>` (ihre Aufgaben, auch die ausgeblendeten); eine Aufgabe, die eine geschlossene Timebox ausblendet, kommt trotzdem, mit den Boxen in `hidden_by`; `elsewhere=true` nimmt dazu, was nur ein anderer eigener Scope zeigt, mit diesem Scope als `elsewhere` markiert, nur für einen Hinweis |
 | `GET /blocks?perspective=<id>` | was eine Perspektive zeigt, Block für Block: `[{title, icon, block, missing, note, tasks}]`, `tasks` wie bei `/available`, `note` der Text eines Notiz-Blocks (ADR 0146); eine einfache Perspektive ist ein Block, und `/available` antwortet für eine Block-Perspektive mit den Aufgaben aller Blöcke, jede einmal; mit `scope`, und `filter=available|remaining|all` für jeden Block statt seines eigenen (ADR 0116 §9) |
 | `GET /available/projects`, `/available/folders` | Projekte (stuck, Review fällig) und Ordner; Projekte nehmen ebenso `elsewhere=true` |
 | `GET /reviews` | die Ordner, Tags und Projekte mit fälligem Review, nach Datum, als `{kind, id, review}`; nimmt `scope` und `focus` |
@@ -57,8 +57,9 @@ Projekt oder Tag des Kontos ist, gibt 404.
 | `GET /changes?after=<seq>` | jedes Objekt, das sich nach einer Änderungsnummer geändert hat, für den Cache eines Clients |
 | `GET /habits`, `/habits/{id}` | Stand, Serien und Einträge der Gewohnheiten |
 | `GET /appointments` | Termine einiger Tage, Wiederholungen aufgefaltet |
-| `GET /alarms` | die Erinnerungen an Aufgaben und Termine, die in einem Fenster von höchstens sieben Tagen fällig werden, nach Zeit |
-| `GET /clocks/report`, `GET /report` | Zeit und Bericht |
+| `GET /alarms` | die Erinnerungen an Aufgaben und Termine, die in einem Fenster von höchstens sieben Tagen fällig werden, nach Zeit; `tasks`, `appointments` und `timeboxes` (fehlend jeweils `true`) sagen, welche; das Ende einer Timebox, während eine Uhr auf einer ihrer Aufgaben läuft, trägt `timebox` |
+| `GET /clocks/report`, `GET /report` | Zeit und Bericht; `/report` nimmt `parts=done,worked,time,timeboxes` und hat ohne `parts` die `timeboxes` (`[{timebox, planned, clocked, outside}]`, Sekunden), wenn das Konto eine Box hat |
+| `GET /timeboxes/occurrences?from=&to=` | wann die Timeboxes an diesen Tagen in der Zone des Kontos offen sind (höchstens ein Jahr): `[{timebox, start, end}]`, nach Beginn |
 | `GET /scopes/scheduled` | welchen Scope die Zeitpläne jetzt wählen, und bis wann |
 | `GET /blobs/{sha256}` | die Datei hinter einem Anhang |
 | `GET /export` | das ganze Konto (siehe [Selbst hosten](self-hosting.md#export-und-wiederherstellung)) |

@@ -46,7 +46,7 @@ the account is 404.
 
 | Route | |
 |---|---|
-| `GET /available` | open tasks with availability, every reason, state and next state; filters: available only, today, project, all, scope, perspective; `elsewhere=true` adds what another own scope alone shows, marked `elsewhere` with that scope, for a hint only |
+| `GET /available` | open tasks with availability, every reason, state and next state; filters: available only, today, project, all, scope, perspective, `timebox=<id>` (its tasks, also those it hides); a task a closed timebox hides is still answered, with the boxes in `hidden_by`; `elsewhere=true` adds what another own scope alone shows, marked `elsewhere` with that scope, for a hint only |
 | `GET /blocks?perspective=<id>` | what a perspective shows, block by block: `[{title, icon, block, missing, note, tasks}]`, `tasks` as in `/available`, `note` the text of a note block (ADR 0146); a plain perspective is one block, and `/available` answers a block perspective with every block's tasks once; with `scope`, and `filter=available|remaining|all` for every block in place of its own (ADR 0116 §9) |
 | `GET /available/projects`, `/available/folders` | projects (stuck, review due) and folders; projects take `elsewhere=true` as well |
 | `GET /reviews` | the folders, tags and projects due for review, by date, as `{kind, id, review}`; takes `scope` and `focus` |
@@ -57,8 +57,9 @@ the account is 404.
 | `GET /changes?after=<seq>` | every object changed after a change number, for a client's cache |
 | `GET /habits`, `/habits/{id}` | habit status, streaks, entries |
 | `GET /appointments` | appointments of some days, repetitions unfolded |
-| `GET /alarms` | the reminders of tasks and appointments that go off in a window of at most seven days, by time |
-| `GET /clocks/report`, `GET /report` | time and the report |
+| `GET /alarms` | the reminders of tasks and appointments that go off in a window of at most seven days, by time; `tasks`, `appointments` and `timeboxes` (each `true` when missing) say which; the end of a timebox while a clock runs on one of its tasks carries `timebox` |
+| `GET /clocks/report`, `GET /report` | time and the report; `/report` takes `parts=done,worked,time,timeboxes`, and without `parts` has `timeboxes` (`[{timebox, planned, clocked, outside}]`, seconds) when the account has a box |
+| `GET /timeboxes/occurrences?from=&to=` | when the timeboxes are open on those days of the account's zone (at most a year): `[{timebox, start, end}]`, by start |
 | `GET /scopes/scheduled` | which scope the schedules choose now, and until when |
 | `GET /blobs/{sha256}` | the file behind an attachment |
 | `GET /export` | the whole account (see [Self-hosting](self-hosting.md#export-and-restore)) |

@@ -283,6 +283,13 @@ schon über DAVx5 ab, bleibt der Schalter besser aus, sonst kommt jede
 Erinnerung zweimal. Das Blatt des Termins nennt seine Erinnerungen
 („15 Min. vorher“), ob der Schalter an ist oder nicht.
 
+**Timeboxes** ([Konzepte](concepts.md#timeboxes)) entstehen im Web oder
+in der CLI; die App folgt ihnen. Eine Aufgabe, die eine geschlossene Box
+ausblendet, fehlt in den Listen, in Heute und im Widget; Forecast und
+Kalender behalten sie. Läuft eine Uhr auf einer Aufgabe einer Box, meldet
+sich das Ende der Box als Benachrichtigung der Box, „Zeit ist um“, ohne
+„Erledigt“. Bänder im Kalender hat die App noch nicht.
+
 ## Sprache
 
 Einstellungen › „Sprache“: „System“, „Deutsch“ oder „English“, nur auf

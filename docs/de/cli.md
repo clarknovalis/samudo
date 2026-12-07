@@ -358,11 +358,16 @@ samu clock list 4f2a91c3
 samu clock set 7c01 --start 2026-11-09T08:30 --note "Telefonat"
 samu report --days 7 --by project
 samu report --q "#Bad" --part time
+samu report --days 7 --part timeboxes   # je Box: geplant, geclockt, außerhalb
 ```
 
 `clock set` ändert Beginn, Ende oder Notiz einer Clock; `--running`
 lässt eine beendete wieder laufen. Im Web: im Inspektor unter „Zeit“
 auf die Clock klicken.
+
+`samu clock in` sagt auf stderr, wann eine geschlossene
+[Timebox](concepts.md#timeboxes) der Aufgabe als Nächstes aufgeht. Ohne
+`--part` enthält der Bericht die Timeboxes, wenn es welche gibt.
 
 Der Bericht zählt die eigene Arbeit; `--q "autor:agent"` zeigt die der
 Agenten, `autor:alle` die aller (englisch `author:agent`, `author:all`
@@ -392,6 +397,7 @@ braucht einen geheimen Schlüssel auf dem Server (siehe
 ```sh
 samu alarms                                  # Erinnerungen der nächsten 24 Stunden
 samu alarms --to 2026-11-22 --no-tasks       # nur Termine, bis zu diesem Tag
+samu alarms --no-timeboxes                   # ohne die Enden von Timeboxes
 ```
 
 ## Scopes, Perspektiven, Einstellungen
@@ -406,6 +412,13 @@ samu focus                             # zeigt den Fokus
 samu list --no-focus                   # einmal daran vorbei; --focus tag:telefon für einen anderen
 samu focus --widen
 samu scope schedule Arbeit "mo-fr 08:00-17:00"
+samu timebox add Vibecoding --window "mo-fr 17:00-19:00" --color teal --hide @vibecoding
+samu timebox set Vibecoding --window "mo-fr 17:00-19:00" --window "sa 10:00-12:00" --hide off
+samu timebox set Vibecoding --search "@vibecoding #Prototyp"   # die ganze Suche
+samu timebox list
+samu timebox occurrences --from 2026-12-07 --to 2026-12-13
+samu list --timebox Vibecoding         # ihre Aufgaben, auch während sie sie ausblendet
+samu timebox delete Vibecoding
 samu set <id> own_scope Arbeit         # ein Ordner, Projekt oder Tag nur in Arbeit
 samu unset <id> own_scope              # wieder überall
 samu perspective add "Kurze Anrufe" '@telefon ~<15m'
@@ -428,6 +441,10 @@ samu settings set matrix-important A   # A oder B: ab welcher Priorität eine Au
 samu settings set matrix-urgent-tag heute   # ein Tag per Name oder Pfad, oder none
 samu settings set matrix-flag on       # eine markierte Aufgabe ist dringend
 ```
+
+`samu list` lässt weg, was eine geschlossene Timebox ausblendet, und sagt
+auf stderr, wie viele davon fällig sind; mit `--search`, `--query` oder
+`--timebox` zeigt es sie mit.
 
 ## Gewohnheiten
 

@@ -258,6 +258,13 @@ appointment. If the phone already syncs the calendars through DAVx5, leave
 it off, or every reminder comes twice. The appointment's sheet names its
 reminders ("15 min before") whether the switch is on or not.
 
+**Timeboxes** ([concepts](concepts.md#timeboxes)) are made in the web or
+the CLI; the app follows them. A task a closed box hides is left out of
+the lists, Today and the widget; the forecast and the calendar keep it.
+While a clock runs on a task of a box, the end of the box goes off as a
+notification of the box, "time is up", without "Completed". The app has
+no bands in its calendar yet.
+
 ## Language
 
 Settings › "Language": "System", "Deutsch" or "English", on this phone

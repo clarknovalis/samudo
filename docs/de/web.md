@@ -40,7 +40,10 @@ die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
   eine eigene Taste bekommen.
 - **Scope**-Auswahl: der [Scope](concepts.md#scopes) dieses Browsers. Ein
   Scope mit Farbe tönt die Linie zwischen Seitenleiste und Liste, solange
-  er gewählt ist.
+  er gewählt ist. Daneben zählt ein Hinweis die fälligen Aufgaben, die
+  nicht zu sehen sind: die außerhalb des Scopes und die, die eine
+  geschlossene [Timebox](concepts.md#timeboxes) ausblendet; sein Tooltip
+  sagt, welche.
 - **Fokus**: Solange ein [Fokus](concepts.md#fokus) gesetzt ist, steht
   unter dem Logo ein blauer Abschnitt „Fokus: …“; sein Name öffnet Ordner,
   Projekt oder Tag, ✕ hebt ihn auf. Die schmale Seitenleiste zeigt nur 🎯,
@@ -343,7 +346,9 @@ Die Reihenfolge ist die gezeigte. „Link kopieren“ steht ebenfalls unter
 ### Statuszeile
 
 Konto und Gerät, die laufende Uhr mit Aufgabe und Zeit (Klick hält sie
-an), und ob die Live-Aktualisierung (`/events`) verbunden ist.
+an), und ob die Live-Aktualisierung (`/events`) verbunden ist. Wer eine
+Uhr auf einer Aufgabe startet, deren [Timebox](concepts.md#timeboxes) zu
+ist, liest hier, wann die Box aufgeht.
 
 ## Ansichten
 
@@ -389,7 +394,7 @@ Browser; ‹ Heute › blättert.
   mehr Zeilen beim Scrollen, zugeklappt mit ▾, die Breite am Rand
   gezogen, auf schmalem Bildschirm zugeklappt über dem Kalender. Das
   Auswahlfeld über der Suche sagt, woher die Aufgaben kommen: Heute, die
-  Inbox oder eine Perspektive (keine aus Blöcken). Er zeigt, was dort
+  Inbox, eine Perspektive (keine aus Blöcken) oder eine Timebox. Er zeigt, was dort
   offen und verfügbar ist und noch keine Uhrzeit hat; eine Aufgabe, die
   für einen ganzen Tag geplant ist, bleibt darin, mit ihrem Tag. Ohne
   Inspektor hat die Woche mehr Platz: `i` schließt ihn.
@@ -423,6 +428,15 @@ Browser; ‹ Heute › blättert.
   Vorkommen verschoben wurde. Termine nur lesbarer Kalender
   (ICS-Abos) und Einladungen lassen sich nicht ziehen, so wie sie sich
   im Blatt nicht bearbeiten lassen.
+- **Timeboxes** ([Konzepte](concepts.md#timeboxes)) stehen in Tag und
+  Woche als getönte Bänder hinter allem, in der Farbe der Box, mit ihrem
+  Titel oben. Ein Klick auf den Titel schaltet den Streifen ein, mit der
+  Box als Quelle; der Rest des Bands nimmt Klicks und Drops wie das Raster.
+  Der Streifen einer Box zeigt ihre Aufgaben, auch die, die sie gerade
+  ausblendet, damit sich ihre Zeit vorher planen lässt. Eine Aufgabe ins
+  Band zu ziehen plant sie dort; in die Box kommt sie dadurch nicht. Monat
+  und Liste zeigen keine Bänder, und der Kalender zeigt auch ausgeblendete
+  Aufgaben.
 - **Liste**: ab heute, nur die Tage, an denen etwas ist, mit denselben
   Einträgen wie im Monat; zuerst 30 Tage, „Mehr“ lädt die nächsten 30.
   Zum Lesen und Springen; bearbeitet wird über das Blatt.
@@ -439,7 +453,10 @@ Text stehen und unverändert, bis man sie ersetzt.
 
 „Einstellungen“ (`g s`) hat diese Abschnitte:
 
-- **Scopes**; **„Projekte und Ordner“** (Symbole, „Nur im Scope“);
+- **Scopes**; **Timeboxes**: Name, Farbe, Fenster (wie der Zeitplan eines
+  Scopes), die Suche als Chips und freier Text, wie viele offene Aufgaben
+  sie gerade hält und wie viele davon sie ausblendet, „Außerhalb ihrer
+  Zeiten ausblenden“, Reihenfolge (↑ ↓) und Löschen; **„Projekte und Ordner“** (Symbole, „Nur im Scope“);
   **Tags** (Status; Ablauf und Standard-Ablauf; Taste und Notiz eines
   Zustands, siehe [Abläufe](concepts.md#abläufe-und-zustände)); **Forecast** (mit der Uhrzeit,
   zu der sich Erinnerungen an Daten ohne Uhrzeit melden).
@@ -456,7 +473,10 @@ Text stehen und unverändert, bis man sie ersetzt.
   [geheimen Schlüssel](self-hosting.md#der-geheime-schlüssel) auf dem
   Server.
 - **„Erinnerungen“**: „Erinnerungen an Termine“ und „Erinnerungen an
-  Aufgaben“, anfangs beide aus und nur in diesem Browser gemerkt.
+  Aufgaben“, anfangs beide aus, und „Ende einer Timebox“, anfangs an, alle
+  nur in diesem Browser gemerkt. Das letzte meldet sich, wenn eine Uhr auf
+  einer Aufgabe einer [Timebox](concepts.md#timeboxes) läuft und deren
+  Zeit um ist; es steht auch in der Statuszeile.
   Eingeschaltet fragt die Seite einmal nach der Erlaubnis für
   Benachrichtigungen und zeigt eine Browser-Meldung, wenn eine Erinnerung
   fällig ist; ein Klick öffnet Aufgabe oder Termin. Was bis zu zehn

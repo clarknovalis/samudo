@@ -38,7 +38,9 @@ and the task replaces the list ("‹ List" goes back).
   line. "capture several lines" can get a key of its own.
 - **Scope** picker: the [scope](concepts.md#scopes) of this browser. A
   scope with a colour tints the line between sidebar and list while it is
-  chosen.
+  chosen. Beside it a hint counts the due tasks that are not shown: those
+  outside the scope and those a closed [timebox](concepts.md#timeboxes)
+  hides; its tooltip says which.
 - **Focus**: while a [focus](concepts.md#focus) is set, a blue section
   "Focus: …" stands under the logo; its name opens the folder, project or
   tag, ✕ widens. The narrow sidebar shows only 🎯, which widens. `F`
@@ -320,7 +322,9 @@ link.
 ### Status line
 
 Account and device, the running clock with its task and time (click stops
-it), and whether live updates (`/events`) are connected.
+it), and whether live updates (`/events`) are connected. Starting a clock
+on a task whose [timebox](concepts.md#timeboxes) is closed says here when
+the box opens.
 
 ## Views
 
@@ -361,8 +365,8 @@ Day, Week, Month or List, switched in the head and kept in the browser;
   calendar, the same strip as in the matrix: a search of its own, more
   rows as it scrolls, folded with ▾, its width dragged at its edge, on a
   narrow screen folded above the calendar. The dropdown above the search
-  says where its tasks come from: Today, the inbox or a perspective (not
-  one made of blocks). It lists what is open and available there and has
+  says where its tasks come from: Today, the inbox, a perspective (not
+  one made of blocks) or a timebox. It lists what is open and available there and has
   no time yet; a task planned for a whole day stays in it, with its day.
   Without the inspector there is more room for the week: `i` closes it.
   - **Drag a row into the hours** of Day or Week and the task is planned
@@ -392,6 +396,15 @@ Day, Week, Month or List, switched in the head and kept in the browser;
   own first date. Appointments of read-only calendars (ICS
   subscriptions) and invitations cannot be dragged, as they cannot be
   edited in the sheet.
+- **Timeboxes** ([concepts](concepts.md#timeboxes)) stand in Day and
+  Week as tinted bands behind everything, in the box's colour, with its
+  title at the top. A click on the title switches the strip on with the
+  box as its source; the rest of the band takes clicks and drops like the
+  grid. The strip of a box lists its tasks, also those the box hides
+  while it is closed, so its time can be planned before it begins.
+  Dropping a task into a band plans it there; it does not put it into
+  the box. The month and the list show no bands, and the calendar shows
+  hidden tasks as well.
 - **List**: from today, only the days with something on them, the same
   items as in the month; 30 days first, "More" adds the next 30. For
   reading and jumping; editing goes through the sheet.
@@ -407,7 +420,10 @@ stays as text and unchanged until you replace it.
 
 "Settings" (`g s`) has these sections:
 
-- **Scopes**; **"Projects and folders"** (icons, "Only in scope");
+- **Scopes**; **Timeboxes**: name, colour, windows (as a scope's
+  schedule), the search as chips and free text, how many open tasks it
+  holds now and how many of those it hides, "Hide outside its times",
+  order (↑ ↓) and delete; **"Projects and folders"** (icons, "Only in scope");
   **Tags** (status; workflow and default workflow; a state's key and
   note, see [workflows](concepts.md#workflows-and-states)); **Forecast** (with the hour at
   which reminders on dates without a time go off).
@@ -423,7 +439,10 @@ stays as text and unchanged until you replace it.
   calendars needs a [secret key](self-hosting.md#the-secret-key) on the
   server.
 - **"Reminders"**: "Reminders of appointments" and "Reminders of tasks",
-  both off at first and kept in this browser only. Switched on, the page
+  both off at first, and "End of a timebox", on at first, all kept in this
+  browser only. The last goes off when a clock runs on a task of a
+  [timebox](concepts.md#timeboxes) and the box's time is up; it also
+  stands in the status line. Switched on, the page
   asks once for permission to notify and shows a browser notification
   when a reminder goes off; a click opens the task or the appointment.
   What went off up to ten minutes before the page was opened comes once

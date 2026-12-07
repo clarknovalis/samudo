@@ -303,6 +303,36 @@ Wahl des Scopes. Die Inbox liegt außerhalb jedes Fokus. Was außerhalb des
 Scopes fällig ist, zählt weiter im Kopf; was nur außerhalb des Fokus
 fällig ist, nicht, denn den hat man mit Absicht gewählt.
 
+### Timeboxes
+
+Eine **Timebox** ist ein fester Raum im Tag für das, was eine Suche
+nennt, etwa „Vibecoding, werktags 17:00–19:00“ für `@vibecoding`. Sie hat
+einen Titel, eine Farbe, Fenster aus Wochentagen und einer Uhrzeit
+von–bis in der Zone des Kontos (geschrieben wie der Zeitplan eines Scopes;
+eines, das vor seinem Beginn endet, endet am nächsten Tag) und eine Suche
+in der [Suchsprache](search.md). Ihre Aufgaben sind die offenen, die die
+Suche trifft; eine Box ohne Suche hält nichts. Anders als ein Scope gehört
+eine Box dem Konto und ist auf jedem Gerät dieselbe.
+
+Eine Box tut drei Dinge:
+
+- **Der Raum.** Tag und Woche des Kalenders zeigen sie als getöntes Band
+  hinter Terminen und Aufgaben.
+- **Ausblenden**, wenn „Außerhalb ihrer Zeiten ausblenden“ an ist (bei
+  einer neuen Box aus). Dann fehlen ihre Aufgaben in den Listen, solange
+  keine der Boxen, die sie halten, offen ist. Die Suche, der Kalender, die
+  späteren Tage des Forecasts und die eigene Leiste der Box im Kalender
+  zeigen sie weiter, und fällige zählt der Hinweis oben wie die außerhalb
+  des Scopes. Ausblenden ist eine Ansicht: eine ausgeblendete Aufgabe
+  bleibt verfügbar, ihre Erinnerungen und ihr Fälligkeitsdatum melden sich
+  weiter.
+- **Die Uhr.** Läuft eine Uhr auf einer Aufgabe einer Box, ist das Ende
+  der Box eine Erinnerung, dass die Zeit um ist; die Uhr läuft weiter.
+  Wer einstempelt, während die Box zu ist, erfährt, wann sie aufgeht. Der
+  Teil „Timeboxes“ des Berichts stellt je Box die geplante Zeit der auf
+  ihren Aufgaben geclockten gegenüber und zeigt, wie viel davon außerhalb
+  der Box lag.
+
 ## Erfassen
 
 Die meisten Aufgaben entstehen per **Schnellerfassung**: eine Zeile mit
