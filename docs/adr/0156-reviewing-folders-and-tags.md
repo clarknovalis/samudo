@@ -69,4 +69,11 @@ their settings.
 
 ## Changes
 
-None yet.
+- 2026-12-07: §4 said a folder or tag is in the scope by "the same rule
+  the sidebar uses", but the sidebar lists no tags. Settled in the
+  build: a folder is there when the views show it; a tag unless it or a
+  tag above it names another own scope (ADR 0094), and the members of a
+  scope do not narrow tags; with a focus, only when the focus is the tag
+  or one above it. §7: the value of `review_interval` is an ISO 8601
+  span (`P1W`), as for a project; `samu review` takes a folder or tag by
+  id or exact title, `samu set` by id.
