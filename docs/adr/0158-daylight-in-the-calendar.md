@@ -1,7 +1,7 @@
 ---
 number: 0158
 title: Daylight in the calendar – night, twilight and day in the hour scale of the day and week views, from a location in the account's settings
-status: draft
+status: accepted
 date: 2026-12-07
 adds_to: ["0045", "0047"]
 ---
@@ -87,3 +87,4 @@ network or a dependency.
 ## Changes
 
 - 2026-12-07: drafted.
+- 2026-12-07: accepted as drafted.
