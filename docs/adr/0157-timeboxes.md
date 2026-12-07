@@ -143,11 +143,37 @@ asked to (visibility), and say when the room is used up (the clock).
      as for `samu scope schedule`: `mo-fr 17:00-19:00`.
 8. **Not in this round:**
    - A box without fixed times, only a budget per week (Sunsama's way).
-   - Skipping or moving one occurrence ("not today").
    - Planning tasks into the box automatically (Reclaim, Motion).
    - The band and the strip in the app, and boxes in samu.el: each is a
      task of its own. Until then the app follows §4 and §5 through
      `samu-core`.
+
+9. **Blocks: rooms placed by hand.** A week is planned, and each
+   morning's review lays out the day: tasks and blocks of time, placed
+   freely, some with a rule of what goes in. So a box need not repeat:
+   - A box with `start` and `end` (instants) instead of windows is a
+     **block**: one room on one day. Its search is optional and is its
+     **rule**. It is made, moved, stretched and deleted in the calendar.
+   - A box with windows is a **template**. Its occurrences are drawn
+     into every week as before. Moving or stretching one occurrence
+     makes a block with `template` (the box) and `replaces` (the start
+     of the occurrence it stands in for), which takes the box's title,
+     color, search and switch as they are then; the occurrence itself
+     is no longer drawn. Skipping one is such a block without `start`
+     and `end`. The template's later changes do not reach a block
+     already made.
+   - **A task is in a block** when the block's rule matches it (§2) or
+     when its `planned` time falls into the block: dropping a task into
+     the band puts it in, without a new link (this replaces the
+     sentence of §3 that a drop does not). The same holds for a
+     template's occurrences. The alarm (§5) and the report count both
+     ways; the report lists the templates (their blocks counted with
+     them) and each block made without a template. Hiding (§4) stays
+     with the search: a planned task without a match is not hidden.
+   - **The rule only filters:** with a block as the strip's source,
+     the strip shows what its rule matches (all tasks without a rule);
+     any task can be dropped in, the band says when one does not match.
+   - Blocks are not listed in the settings (§6); those list templates.
 
 ## Consequences
 
@@ -203,3 +229,7 @@ asked to (visibility), and say when the room is used up (the clock).
   and list views and the calendar's blocks show hidden tasks. The
   browser's switch for the end of a box is on by default, and like the
   other two only acts once the browser allows notifications.
+- 2026-12-07: §9 added, blocks placed by hand with an optional rule,
+  and a template's occurrence moved or skipped in one week; §8 no
+  longer excludes moving or skipping an occurrence. The fields come in
+  a migration of their own, since the first was already on a server.
