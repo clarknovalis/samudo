@@ -333,6 +333,18 @@ Eine Box tut drei Dinge:
   ihren Aufgaben geclockten gegenüber und zeigt, wie viel davon außerhalb
   der Box lag.
 
+Nicht jeder Raum wiederholt sich. Die Woche wird geplant und jeder Tag
+am Morgen eingeteilt, darum kann eine Box auch ein **Block** sein: ein
+Raum an einem Tag, frei in den Kalender gesetzt, mit einer Suche als
+optionaler **Regel** dafür, was hineingehört. Eine Box mit Fenstern ist
+dann eine **Vorlage**: ihre Vorkommen stehen in jeder Woche, und eines
+davon lässt sich für diesen einen Tag verschieben oder auslassen; daraus
+wird ein Block, der für es steht. Eine Aufgabe ist in einem Block (oder
+im Vorkommen einer Vorlage), wenn die Regel sie trifft oder ihre geplante
+Zeit hineinfällt: eine Aufgabe ins Band zu ziehen legt sie hinein. Die
+Regel filtert nur, was der Streifen anbietet; hineinziehen lässt sich
+alles. Das Ausblenden bleibt bei der Suche.
+
 ## Erfassen
 
 Die meisten Aufgaben entstehen per **Schnellerfassung**: eine Zeile mit

@@ -304,6 +304,17 @@ A box does three things:
   time clocked on its tasks, and shows how much of that lay outside
   the box.
 
+Not every room repeats. A week is planned and each day laid out in the
+morning, so a box can also be a **block**: one room on one day, placed
+freely in the calendar, with a search as an optional **rule** of what
+goes in. A box with windows is then a **template**: its occurrences are
+drawn into every week, and one of them can be moved or skipped for that
+day alone, which makes a block standing in for it. A task is in a block
+(or a template's occurrence) when the rule matches it or when its
+planned time falls into it: dropping a task into the band puts it
+there. The rule only filters what the strip offers; anything can be
+dropped in. Hiding stays with the search.
+
 ## Capture
 
 Most tasks are made with **quick capture**: one line with marks for

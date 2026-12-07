@@ -59,7 +59,7 @@ Projekt oder Tag des Kontos ist, gibt 404.
 | `GET /appointments` | Termine einiger Tage, Wiederholungen aufgefaltet |
 | `GET /alarms` | die Erinnerungen an Aufgaben und Termine, die in einem Fenster von höchstens sieben Tagen fällig werden, nach Zeit; `tasks`, `appointments` und `timeboxes` (fehlend jeweils `true`) sagen, welche; das Ende einer Timebox, während eine Uhr auf einer ihrer Aufgaben läuft, trägt `timebox` |
 | `GET /clocks/report`, `GET /report` | Zeit und Bericht; `/report` nimmt `parts=done,worked,time,timeboxes` und hat ohne `parts` die `timeboxes` (`[{timebox, planned, clocked, outside}]`, Sekunden), wenn das Konto eine Box hat |
-| `GET /timeboxes/occurrences?from=&to=` | wann die Timeboxes an diesen Tagen in der Zone des Kontos offen sind (höchstens ein Jahr): `[{timebox, start, end}]`, nach Beginn |
+| `GET /timeboxes/occurrences?from=&to=` | wann die Timeboxes an diesen Tagen in der Zone des Kontos offen sind (höchstens ein Jahr): `[{timebox, start, end}]`, nach Beginn; ein Block (eine Timebox mit `start` und `end`) ist ein Vorkommen, und das Vorkommen einer Vorlage, das ein Block mit `template` und `replaces` verschiebt oder auslässt, ist das des Blocks |
 | `GET /scopes/scheduled` | welchen Scope die Zeitpläne jetzt wählen, und bis wann |
 | `GET /blobs/{sha256}` | die Datei hinter einem Anhang |
 | `GET /export` | das ganze Konto (siehe [Selbst hosten](self-hosting.md#export-und-wiederherstellung)) |

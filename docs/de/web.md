@@ -430,12 +430,22 @@ Browser; ‹ Heute › blättert.
   im Blatt nicht bearbeiten lassen.
 - **Timeboxes** ([Konzepte](concepts.md#timeboxes)) stehen in Tag und
   Woche als getönte Bänder hinter allem, in der Farbe der Box, mit ihrem
-  Titel oben. Ein Klick auf den Titel schaltet den Streifen ein, mit der
-  Box als Quelle; der Rest des Bands nimmt Klicks und Drops wie das Raster.
-  Der Streifen einer Box zeigt ihre Aufgaben, auch die, die sie gerade
-  ausblendet, damit sich ihre Zeit vorher planen lässt. Eine Aufgabe ins
-  Band zu ziehen plant sie dort; in die Box kommt sie dadurch nicht. Monat
-  und Liste zeigen keine Bänder, und der Kalender zeigt auch ausgeblendete
+  Titel und ihren Zeiten oben. Ein Klick auf den Titel öffnet ein Menü:
+  „Als Quelle der Leiste“, beim Vorkommen einer Vorlage „Diesmal
+  auslassen“, bei einem Block „Bearbeiten …“ und „Block löschen“ (bei
+  einem verschobenen Vorkommen „Wieder wie die Vorlage“). Den Titel zu
+  ziehen verschiebt das Vorkommen, seine Unterkante dehnt es; ein
+  verschobenes oder gedehntes Vorkommen einer Vorlage wird ein Block für
+  diesen Tag. „+ Block“ in der Werkzeugleiste und dann ein Klick in den
+  Tag legt einen Block von einer Stunde an und öffnet ihn: Name, Farbe,
+  Zeiten und eine Regel (eine Suche; leer nimmt jede Aufgabe). Der Rest
+  des Bands nimmt Klicks und Drops wie das Raster. Der Streifen einer Box
+  zeigt ihre Aufgaben, auch die, die sie gerade ausblendet, damit sich
+  ihre Zeit vorher planen lässt; als Quellen bietet er die Vorlagen und
+  dann die kommenden Blöcke an. Eine Aufgabe ins Band zu ziehen plant sie
+  dort und legt sie damit in diesen Block; passt sie nicht zu seiner
+  Regel, sagt es die Meldungszeile, und der Drop bleibt. Monat und Liste
+  zeigen keine Bänder, und der Kalender zeigt auch ausgeblendete
   Aufgaben.
 - **Liste**: ab heute, nur die Tage, an denen etwas ist, mit denselben
   Einträgen wie im Monat; zuerst 30 Tage, „Mehr“ lädt die nächsten 30.
@@ -453,9 +463,10 @@ Text stehen und unverändert, bis man sie ersetzt.
 
 „Einstellungen“ (`g s`) hat diese Abschnitte:
 
-- **Scopes**; **Timeboxes**: Name, Farbe, Fenster (wie der Zeitplan eines
+- **Scopes**; **Timeboxes** (die Vorlagen; Blöcke stehen im Kalender):
+  Name, Farbe, Fenster (wie der Zeitplan eines
   Scopes), die Suche als Chips und freier Text, wie viele offene Aufgaben
-  sie gerade hält und wie viele davon sie ausblendet, „Außerhalb ihrer
+  sie gerade hält, die ersten davon mit Titel, und wie viele sie ausblendet, „Außerhalb ihrer
   Zeiten ausblenden“, Reihenfolge (↑ ↓) und Löschen; **„Projekte und Ordner“** (Symbole, „Nur im Scope“);
   **Tags** (Status; Ablauf und Standard-Ablauf; Taste und Notiz eines
   Zustands, siehe [Abläufe](concepts.md#abläufe-und-zustände)); **Forecast** (mit der Uhrzeit,

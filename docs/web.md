@@ -398,13 +398,22 @@ Day, Week, Month or List, switched in the head and kept in the browser;
   edited in the sheet.
 - **Timeboxes** ([concepts](concepts.md#timeboxes)) stand in Day and
   Week as tinted bands behind everything, in the box's colour, with its
-  title at the top. A click on the title switches the strip on with the
-  box as its source; the rest of the band takes clicks and drops like the
-  grid. The strip of a box lists its tasks, also those the box hides
-  while it is closed, so its time can be planned before it begins.
-  Dropping a task into a band plans it there; it does not put it into
-  the box. The month and the list show no bands, and the calendar shows
-  hidden tasks as well.
+  title and times at the top. A click on the title opens a menu: "As
+  the strip's source", and for a template's occurrence "Skip this
+  time", for a block "Edit …" and "Delete block" (or "Back to the
+  template" for a moved occurrence). Dragging the title moves the
+  occurrence, its lower edge stretches it; a template's occurrence moved
+  or stretched becomes a block for that day. "+ Block" in the toolbar,
+  then a click into the day, makes a block of an hour and opens it:
+  name, colour, times and a rule (a search; empty takes every task). The
+  rest of the band takes clicks and drops like the grid. The strip of a
+  box lists its tasks, also those the box hides while it is closed, so
+  its time can be planned before it begins; the strip offers the
+  templates and then the blocks still to come. Dropping a task into a
+  band plans it there, which puts it into that block; when it misses
+  the block's rule, the message line says so and the drop stands. The
+  month and the list show no bands, and the calendar shows hidden tasks
+  as well.
 - **List**: from today, only the days with something on them, the same
   items as in the month; 30 days first, "More" adds the next 30. For
   reading and jumping; editing goes through the sheet.
@@ -420,9 +429,10 @@ stays as text and unchanged until you replace it.
 
 "Settings" (`g s`) has these sections:
 
-- **Scopes**; **Timeboxes**: name, colour, windows (as a scope's
+- **Scopes**; **Timeboxes** (the templates; blocks are kept in the
+  calendar): name, colour, windows (as a scope's
   schedule), the search as chips and free text, how many open tasks it
-  holds now and how many of those it hides, "Hide outside its times",
+  holds now, the first of them by title, and how many it hides, "Hide outside its times",
   order (↑ ↓) and delete; **"Projects and folders"** (icons, "Only in scope");
   **Tags** (status; workflow and default workflow; a state's key and
   note, see [workflows](concepts.md#workflows-and-states)); **Forecast** (with the hour at

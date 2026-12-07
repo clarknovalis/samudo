@@ -415,7 +415,11 @@ samu scope schedule Arbeit "mo-fr 08:00-17:00"
 samu timebox add Vibecoding --window "mo-fr 17:00-19:00" --color teal --hide @vibecoding
 samu timebox set Vibecoding --window "mo-fr 17:00-19:00" --window "sa 10:00-12:00" --hide off
 samu timebox set Vibecoding --search "@vibecoding #Prototyp"   # die ganze Suche
-samu timebox list
+samu timebox list                      # die Vorlagen; --blocks nimmt die Blöcke dazu
+samu timebox add Briefe --at "2026-12-09 08:00-09:30"   # ein Block an einem Tag, ohne Regel
+samu timebox set <block-id> --at "2026-12-09 10:00-11:00"
+samu timebox move Vibecoding 2026-12-08 --at "2026-12-08 19:00-21:00"   # nur an diesem Tag
+samu timebox skip Vibecoding 2026-12-10   # den Platzhalter löschen bringt es zurück
 samu timebox occurrences --from 2026-12-07 --to 2026-12-13
 samu list --timebox Vibecoding         # ihre Aufgaben, auch während sie sie ausblendet
 samu timebox delete Vibecoding
