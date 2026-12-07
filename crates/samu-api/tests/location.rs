@@ -26,8 +26,7 @@ fn a_location_is_within_range() {
     for (lat, lon) in [(90.5, 0.0), (-91.0, 0.0), (0.0, 180.01), (0.0, -200.0)] {
         assert_eq!(Location::new(lat, lon), None, "{lat},{lon}");
         assert!(
-            serde_json::from_value::<Location>(json!({"latitude": lat, "longitude": lon}))
-                .is_err()
+            serde_json::from_value::<Location>(json!({"latitude": lat, "longitude": lon})).is_err()
         );
     }
     assert_eq!(Location::new(f64::NAN, 0.0), None);

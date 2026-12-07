@@ -269,6 +269,11 @@ pub const ROUTES: &[Route] = &[
         method: "GET",
         path: "/timeboxes/occurrences",
     },
+    // ADR 0158 §4.
+    Route {
+        method: "GET",
+        path: "/sun",
+    },
     Route {
         method: "GET",
         path: "/forecast",

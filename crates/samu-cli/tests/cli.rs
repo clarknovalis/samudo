@@ -7246,3 +7246,73 @@ fn timeboxes_are_made_listed_changed_and_deleted() {
             .is_empty()
     );
 }
+
+/// ADR 0158 §4: `samu settings set location` takes both degrees at once,
+/// `samu sun` then gives a line per day; without a location nothing, with
+/// a hint on stderr.
+#[test]
+fn the_sun_follows_the_location() {
+    let server = signed_in_server();
+    let ok = |out: Output| {
+        assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+        out
+    };
+    let none = ok(server.samu(&["sun", "--from", "2026-12-21", "--format", "json"], None));
+    assert_eq!(json_out(&none), serde_json::json!([]));
+    assert!(String::from_utf8_lossy(&none.stderr).contains("no location"));
+
+    for bad in ["52.52", "95,13", "nord,ost"] {
+        assert_eq!(
+            code(&server.samu(&["settings", "set", "location", bad], None)),
+            1,
+            "{bad}"
+        );
+    }
+    ok(server.samu(&["settings", "set", "location", "52.5167,13.405"], None));
+    let shown = json_out(&server.samu(&["settings", "--format", "json"], None));
+    assert!(
+        shown
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["key"] == "location" && r["value"] == "52.52,13.41"),
+        "{shown}"
+    );
+
+    let week = json_out(&ok(server.samu(
+        &[
+            "sun",
+            "--from",
+            "2026-12-21",
+            "--to",
+            "2026-12-27",
+            "--format",
+            "json",
+        ],
+        None,
+    )));
+    let week = week.as_array().unwrap();
+    assert_eq!(week.len(), 7);
+    assert_eq!(week[0]["date"], "2026-12-21");
+    for day in week {
+        for key in ["dawn", "sunrise", "sunset", "dusk"] {
+            assert!(day[key].is_string(), "{key} in {day}");
+        }
+        assert!(day["polar"].is_null(), "{day}");
+        assert!(day["dawn"].as_str() < day["sunrise"].as_str());
+        assert!(day["sunset"].as_str() < day["dusk"].as_str());
+    }
+
+    // Far north in December: no sunrise, twilight around noon.
+    ok(server.samu(&["settings", "set", "location", "69.65,18.96"], None));
+    let north = json_out(&ok(
+        server.samu(&["sun", "--from", "2026-12-21", "--format", "json"], None)
+    ));
+    assert_eq!(north[0]["polar"], "night", "{north}");
+    assert!(north[0]["sunrise"].is_null() && north[0]["dawn"].is_string());
+
+    ok(server.samu(&["settings", "set", "location", "none"], None));
+    let none = ok(server.samu(&["sun", "--format", "json"], None));
+    assert_eq!(json_out(&none), serde_json::json!([]));
+    assert_ne!(code(&server.samu(&["sun", "--from", "gestern"], None)), 0);
+}

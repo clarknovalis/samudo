@@ -1087,6 +1087,35 @@ pub fn timebox_occurrences(
     ))
 }
 
+/// `GET /sun`: dawn, sunrise, sunset and dusk on the local days `from` to
+/// `to`, both included, at the account's location (ADR 0158 §2, §4).
+/// Today without `from`, `from` without `to`; at most a year at once.
+/// Nothing without a location.
+///
+/// # Errors
+///
+/// [`ViewError::BadRequest`] for `to` before `from` or a longer period.
+pub fn sun(
+    objects: &Objects,
+    settings: &Settings,
+    now: Timestamp,
+    from: Option<Date>,
+    to: Option<Date>,
+) -> Result<Vec<samu_api::SunDay>, ViewError> {
+    let from = from.unwrap_or_else(|| now.to_zoned(settings.zone.clone()).date());
+    let to = to.unwrap_or(from);
+    if to < from {
+        return Err(ViewError::BadRequest("to is before from".into()));
+    }
+    if to.since(from).map_or(true, |span| span.get_days() > 366) {
+        return Err(ViewError::BadRequest("at most a year at once".into()));
+    }
+    let location = objects.settings.as_ref().and_then(|s| s.location);
+    Ok(location.map_or_else(Vec::new, |location| {
+        crate::sun::days(from, to, location, &settings.zone)
+    }))
+}
+
 /// Whether a document links to a task, so the account must be read to
 /// resolve it (ADR 0058 §4).
 #[must_use]

@@ -79,6 +79,7 @@ pub(crate) fn locality(route: &Route) -> Option<Where> {
         | ("GET", "/reviews")
         | ("GET", "/scopes/scheduled")
         | ("GET", "/timeboxes/occurrences")
+        | ("GET", "/sun")
         | ("GET", "/forecast")
         | ("GET", "/alarms")
         | ("GET", "/clocks/report")
@@ -1156,6 +1157,22 @@ async fn timebox_occurrences(
     .into_response())
 }
 
+/// ADR 0158 §4.
+async fn sun(
+    State(replica): State<Arc<Replica>>,
+    Query(query): Query<crate::app::PeriodQuery>,
+) -> Result<Response, Failure> {
+    let (objects, settings) = replica.read()?;
+    Ok(Json(views::sun(
+        &objects,
+        &settings,
+        Timestamp::now(),
+        query.from,
+        query.to,
+    )?)
+    .into_response())
+}
+
 async fn forecast(
     State(replica): State<Arc<Replica>>,
     Query(query): Query<ScopeQuery>,
@@ -1676,6 +1693,7 @@ pub(crate) fn router(replica: Arc<Replica>) -> Router {
         .route("/reviews", get(reviews))
         .route("/scopes/scheduled", get(scheduled_scope))
         .route("/timeboxes/occurrences", get(timebox_occurrences))
+        .route("/sun", get(sun))
         .route("/forecast", get(forecast))
         .route("/alarms", get(alerts))
         .route("/clocks/report", get(clock_report))

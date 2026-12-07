@@ -460,6 +460,8 @@ async fn forbidden_routes_are_closed() {
         ("GET", "/scopes/scheduled"),
         // ADR 0157 §7.
         ("GET", "/timeboxes/occurrences"),
+        // ADR 0158 §4: the location is the account's.
+        ("GET", "/sun"),
         ("GET", "/appointments"),
         // ADR 0101 §5.
         ("GET", "/alarms"),

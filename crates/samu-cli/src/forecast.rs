@@ -212,7 +212,9 @@ pub(crate) enum SettingsCommand {
     /// (A or B: from which priority on a task is important in the
     /// matrix), matrix-urgent-tag (a tag by name or path that makes a
     /// task urgent, it or one below it, or none), matrix-flag (on or off:
-    /// a flagged task is urgent; ADR 0149).
+    /// a flagged task is urgent; ADR 0149), location (latitude,longitude
+    /// in degrees, like 52.52,13.40, or none: where the calendar's sun is
+    /// computed; ADR 0158).
     Set { key: String, value: String },
     /// Where a property's value leads (ADR 0054 §3): without arguments the
     /// templates, with a key its template, with a template (containing
@@ -347,6 +349,11 @@ pub(crate) fn settings(
                     .unwrap_or_default(),
             ),
             ("matrix-flag", on(settings.matrix_flag).to_owned()),
+            // ADR 0158 §1.
+            (
+                "location",
+                settings.location.map(|l| l.to_string()).unwrap_or_default(),
+            ),
         ]
         .into_iter()
         .map(|(k, v)| json!({"key": k, "value": v}))
@@ -391,6 +398,13 @@ pub(crate) fn settings(
             json!(crate::perspectives::threshold_of(&value)?),
         ),
         "matrix-flag" => ("matrix_flag", json!(on_off(&value)?)),
+        // ADR 0158 §1: both at once.
+        "location" if value == "none" || value.is_empty() => ("location", Value::Null),
+        "location" => {
+            let location: samu_api::Location =
+                value.parse().map_err(|e: String| anyhow::anyhow!(e))?;
+            ("location", json!(location))
+        }
         "forecast-tag" | "matrix-urgent-tag" => {
             let want = value.to_lowercase();
             let by_path: Vec<Id> = tags

@@ -2353,6 +2353,23 @@ async fn timebox_occurrences(
     )?))
 }
 
+/// `GET /sun`: the sun on the days of a period at the account's location
+/// (ADR 0158 §4).
+async fn sun(
+    State(state): State<Arc<AppState>>,
+    Extension(session): Extension<Session>,
+    Query(query): Query<PeriodQuery>,
+) -> Result<Json<Vec<samu_store::core::api::SunDay>>, Failure> {
+    let (objects, settings) = read(&state, &session)?;
+    Ok(Json(views::sun(
+        &objects,
+        &settings,
+        Timestamp::now(),
+        query.from,
+        query.to,
+    )?))
+}
+
 #[derive(Debug, Deserialize)]
 struct FoldersQuery {
     /// Only the folders this scope shows (ADR 0035 §5).
@@ -2562,6 +2579,7 @@ pub(crate) fn router(state: Arc<AppState>) -> Router {
         .route("/reviews", get(reviews))
         .route("/scopes/scheduled", get(scheduled_scope))
         .route("/timeboxes/occurrences", get(timebox_occurrences))
+        .route("/sun", get(sun))
         .route("/forecast", get(forecast))
         .route("/alarms", get(alerts))
         .route("/clocks/report", get(clock_report))

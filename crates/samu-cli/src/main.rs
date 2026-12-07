@@ -38,6 +38,7 @@ mod remind;
 mod report;
 mod ring;
 mod scopes;
+mod sun;
 mod table;
 mod tags;
 mod templates;
@@ -717,6 +718,17 @@ enum Command {
         #[command(subcommand)]
         command: Option<forecast::SettingsCommand>,
     },
+    /// Dawn, sunrise, sunset and dusk at the account's location (GET /sun,
+    /// ADR 0158), one line per day; nothing without a location
+    /// (`samu settings set location`).
+    Sun {
+        /// The first day (YYYY-MM-DD); today by default.
+        #[arg(long)]
+        from: Option<String>,
+        /// The last day, included; `--from` by default.
+        #[arg(long)]
+        to: Option<String>,
+    },
     /// Follow changes as they happen (GET /events); one line per event.
     Events {
         /// Stop after this many events.
@@ -849,6 +861,7 @@ const COVERAGE: &[(&str, &str, &str)] = &[
     ("GET", "/reviews", "reviews"),
     ("GET", "/scopes/scheduled", "scope now"),
     ("GET", "/timeboxes/occurrences", "timebox occurrences"),
+    ("GET", "/sun", "sun"),
     ("GET", "/forecast", "forecast"),
     ("GET", "/alarms", "alarms"),
     ("GET", "/clocks/report", "clock report"),
@@ -2472,6 +2485,9 @@ fn run(args: Args) -> Result<()> {
             focus::run(&config, args.format, name.as_deref(), widen)?;
         }
         Command::Settings { command } => forecast::settings(&config, args.format, command)?,
+        Command::Sun { from, to } => {
+            sun::run(&config, args.format, from.as_deref(), to.as_deref())?;
+        }
         Command::Remind(remind) => {
             let client = signed_in(&config)?;
             let owner = resolve(&client, &remind.id)?;

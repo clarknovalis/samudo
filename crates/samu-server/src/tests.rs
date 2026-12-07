@@ -3163,6 +3163,58 @@ async fn timebox_occurrences_lie_in_the_period() {
     assert_eq!(bad.status, 400, "{}", bad.body);
 }
 
+/// ADR 0158 §4: `GET /sun` is empty without a location and gives one day
+/// per date with one; `to` before `from` is 400.
+#[tokio::test]
+async fn the_sun_needs_a_location() {
+    let (address, _dir) = start(true).await;
+    let token = sign_in(address).await;
+    let path = "/sun?from=2026-06-20&to=2026-06-21";
+    let empty = call(address, "GET", path, Some(&token), None).await;
+    assert_eq!(empty.status, 200, "{}", empty.body);
+    assert_eq!(empty.json(), json!([]));
+
+    let page = call(address, "GET", "/changes?after=0", Some(&token), None).await;
+    let page = page.json();
+    let settings = page["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["kind"] == "settings")
+        .map(|o| o["object"]["id"].clone())
+        .expect("a settings object");
+    let hlc = json!({"wall": 0, "counter": 0, "device": "ignored"});
+    let set = json!([{"op": "set", "object": settings, "field": "location",
+        "value": {"latitude": 69.65, "longitude": 18.96}, "hlc": hlc}]);
+    let answer = call(
+        address,
+        "POST",
+        "/changes?stamp=server",
+        Some(&token),
+        Some(&set),
+    )
+    .await;
+    assert_eq!(answer.json()[0]["outcome"], "applied", "{}", answer.body);
+
+    let found = call(address, "GET", path, Some(&token), None).await;
+    assert_eq!(found.status, 200, "{}", found.body);
+    let found = found.json();
+    let days = found.as_array().unwrap();
+    assert_eq!(days.len(), 2, "{found}");
+    assert_eq!(days[0]["date"], "2026-06-20");
+    assert_eq!(days[1]["polar"], "midnight_sun");
+
+    let bad = call(
+        address,
+        "GET",
+        "/sun?from=2026-06-21&to=2026-06-01",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(bad.status, 400, "{}", bad.body);
+}
+
 mod accounts;
 mod calendar;
 mod demo;
