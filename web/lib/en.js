@@ -1406,4 +1406,7 @@ export const EN = {
   "Voriger Monat": "Previous month",
   "Nächster Monat": "Next month",
   "Kein Kalender": "No calendar",
+  "zu Tags": "to Tags",
+  "Neuer Tag hier": "New tag here",
+  "Tag anlegen": "Make a tag",
 };

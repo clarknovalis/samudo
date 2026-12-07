@@ -38,6 +38,7 @@ check("the report has no pane", paneKind("view:time"), "none");
 check("projects", paneKind("view:everything"), "projects");
 check("stuck lists projects", paneKind("view:stuck"), "projects");
 check("today lists tags", paneKind("view:today"), "tags");
+check("Tags lists tags", paneKind("view:tags"), "tags");
 check("flagged lists tags", paneKind("view:flagged"), "tags");
 check("forecast has days", paneKind("view:forecast"), "days");
 check("the calendar", paneKind("view:calendar"), "calendar");

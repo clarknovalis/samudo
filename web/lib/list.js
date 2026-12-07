@@ -507,7 +507,7 @@ export function ownOrder() {
 
 // What a view arranges by when nothing is chosen (ADR 0042 §5, §6).
 const arrangedBy = () => ({
-  group: shown().kind === "forecast" ? "date" : "project",
+  group: shown().kind === "forecast" ? "date" : shown().kind === "tags" ? "tag" : "project",
   sort: "position",
   desc: false,
   then: null,

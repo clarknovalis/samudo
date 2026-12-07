@@ -625,7 +625,8 @@ pub(crate) async fn object_page(UrlPath(id): UrlPath<String>) -> Response {
 /// The views with an address of their own, `/v/<word>` (ADR 0075 §7);
 /// the same words as `VIEW_PATHS` in `web/lib/route.js`.
 pub(crate) const VIEW_PATHS: &[&str] = &[
-    "inbox", "projects", "today", "forecast", "calendar", "flagged", "stuck", "review", "report",
+    "inbox", "projects", "tags", "today", "forecast", "calendar", "flagged", "stuck", "review",
+    "report",
 ];
 
 /// `GET /v/{view}`: the same page, opened on a view (ADR 0075 §7). A word

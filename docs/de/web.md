@@ -56,7 +56,7 @@ stapelt sich, und die Aufgabe ersetzt die Liste („‹ Liste“ geht zurück).
 ### Seitenleiste
 
 Die Seitenleiste hat zwei Spalten ([ADR 0159](../adr/0159-a-bar-and-a-pane-per-view.md)).
-Die **Leiste** hält die Ansichten (Inbox, Projekte, Heute, Forecast,
+Die **Leiste** hält die Ansichten (Inbox, Projekte, Tags, Heute, Forecast,
 Kalender, Markiert, Stuck, Review, Bericht, Perspektiven) und die
 Perspektiven, die man dorthin geholt hat, jede mit ihrer Zahl, unten das
 Kontomenü. Die **Spalte** daneben zeigt, was zur offenen Ansicht passt:
@@ -64,12 +64,15 @@ Kontomenü. Die **Spalte** daneben zeigt, was zur offenen Ansicht passt:
 | Spalte | zeigt | für |
 |---|---|---|
 | Projekte | Ordner und Projekte, mit Statusfilter (verbleibend, aktiv, ruht, erledigt, verworfen, alle) | Projekte, Stuck, Perspektiven nach Projekt oder Ordner gruppiert |
-| Tags | den Tag-Baum, nur Tags mit Aufgaben, die die Liste zeigt | Heute, Markiert, übrige Perspektiven, Block-Perspektiven |
+| Tags | den Tag-Baum, nur Tags mit Aufgaben, die die Liste zeigt; neben „Tags“ alle Tags | Tags, Heute, Markiert, übrige Perspektiven, Block-Perspektiven |
 | Tage | überfällig, heute, die nächsten Tage, später | Forecast |
 | Kalender | einen kleinen Monat zum Springen und die Kalender mit je einem Schalter | Kalender |
 | Review | was zum Review fällig ist, nach Art | Review |
 | Perspektiven | alle Perspektiven, mit ihrem Menü und „+“ | Perspektiven |
 
+**Tags** (`g a`) listet die offenen Aufgaben mit einem Tag, nach Tag
+gruppiert; seine Spalte ist der ganze Tag-Baum, in dem Tags angelegt
+(„+“), umbenannt, unter einen anderen gezogen und zugeklappt werden.
 Inbox und Bericht haben keine Spalte. In der Projekte-Spalte von
 „Projekte“ öffnet ein Klick das Projekt; in jeder anderen Spalte
 **schränkt ein Klick die Liste ein** auf das Gewählte (ein Projekt oder
@@ -603,7 +606,7 @@ nicht übersetzt, und Fehlermeldungen des Servers bleiben englisch.
 | `w` | Fenster: wählen, was von Leiste und Inspektor zu sehen ist |
 | `F`, `W` | auf Ordner, Projekt oder Tag fokussieren; Fokus aufheben |
 | `o` | springen: unscharfe Suche über Ansichten, Perspektiven und die Projekte, Ordner und Tags, die der Scope zeigt (Projekte und Ordner mit Pfad); Enter öffnet |
-| `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | zu Inbox, Forecast, Markiert, Projekte, Review, Bericht, Kalender, Einstellungen |
+| `g i`, `g f`, `g m`, `g p`, `g a`, `g r`, `g z`, `g k`, `g s` | zu Inbox, Forecast, Markiert, Projekte, Tags, Review, Bericht, Kalender, Einstellungen |
 | Escape | zurück |
 
 Mit einer Auswahl wirken `x`, `f`, `m`, `s`, `t`, `e`, Entf und die

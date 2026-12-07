@@ -270,6 +270,9 @@ function viewHolds(status, view) {
       return isOpen(task) && status.today;
     case "flagged":
       return isOpen(task) && task.flagged;
+    // ADR 0159 §2: every open task with a tag.
+    case "tags":
+      return isOpen(task) && (task.tags ?? []).length > 0;
     case "search":
       return found(status);
     // A perspective's chips and free text (ADR 0090 §2); the filter comes
@@ -463,9 +466,14 @@ let menu = null;
 let drag = null;
 let unfoldTimer = null;
 
-const KIND_LIST = { project: () => state.projects, folder: () => state.folders, perspective: () => state.perspectives };
+const KIND_LIST = {
+  project: () => state.projects,
+  folder: () => state.folders,
+  tag: () => state.tags,
+  perspective: () => state.perspectives,
+};
 const objectOf = (id, kind) => byId(KIND_LIST[kind](), id);
-const NEW_PLACEHOLDER = { project: tr("Neues Projekt"), folder: tr("Neuer Ordner"), perspective: tr("Neue Perspektive") };
+const NEW_PLACEHOLDER = { project: tr("Neues Projekt"), folder: tr("Neuer Ordner"), tag: tr("Neuer Tag"), perspective: tr("Neue Perspektive") };
 
 function startDraft(next) {
   menu = null;
@@ -569,7 +577,9 @@ function placeMenu(id, kind) {
           menuItem(tr("Neues Projekt"), () => startDraft({ mode: "new", kind: "project", at: null })),
           menuItem(tr("Neuer Ordner"), () => startDraft({ mode: "new", kind: "folder", at: null })),
         ]
-      : [
+      : kind === "tag"
+        ? tagMenuItems(id)
+        : [
           ...(kind === "folder"
             ? [
                 menuItem(tr("Neues Projekt hier"), () => startDraft({ mode: "new", kind: "project", at: id })),
@@ -839,15 +849,18 @@ function clearDrop() {
 // null when it may not.
 function dropZone(event, row) {
   if (!drag || drag.id === row.id) return null;
+  // Tags move among tags only, projects and folders among themselves.
+  if ((drag.kind === "tag") !== (row.kind === "tag")) return null;
   const box = event.currentTarget.getBoundingClientRect();
   const y = (event.clientY - box.top) / box.height;
-  if (row.kind === "folder" && y > 1 / 3 && y < 2 / 3) {
-    if (drag.kind === "folder" && subtree(state.folders, drag.id).has(row.id)) return null;
+  const nests = drag.kind === "folder" || drag.kind === "tag";
+  if ((row.kind === "folder" || row.kind === "tag") && y > 1 / 3 && y < 2 / 3) {
+    if (nests && subtree(KIND_LIST[drag.kind](), drag.id).has(row.id)) return null;
     return "into";
   }
   const zone = y < 0.5 ? "before" : "after";
   const parent = placeOf(objectOf(row.id, row.kind), row.kind);
-  if (drag.kind === "folder" && parent && subtree(state.folders, drag.id).has(parent)) return null;
+  if (nests && parent && subtree(KIND_LIST[drag.kind](), drag.id).has(parent)) return null;
   return zone;
 }
 
@@ -917,9 +930,10 @@ function draggable(row) {
     ondrop: (event) => {
       if (draggedTasks()) {
         clearDrop();
-        if (row.kind !== "project") return;
+        if (row.kind !== "project" && row.kind !== "tag") return;
         event.preventDefault();
-        dropTasks(row.id);
+        if (row.kind === "tag") dropTag(row.id);
+        else dropTasks(row.id);
         return;
       }
       const zone = dropZone(event, row);
@@ -1112,14 +1126,15 @@ function drawPaneBody() {
 }
 
 // A row of a pane that picks: `id` is what it picks, `depth` its indent.
-function pickRow(id, label, n, { depth = 0, fold = null, drop = null, extra = null } = {}) {
+// `own`: the row's own drag handlers and menu, in place of `drop`.
+function pickRow(id, label, n, { depth = 0, fold = null, drop = null, extra = null, own = null, menuOf = null } = {}) {
   const picked = pickedNow().includes(id);
   return el(
     "li",
     {
-      class: ["place-row", picked ? "current" : null].filter(Boolean).join(" "),
+      class: ["place-row", picked ? "current" : null, menu?.id === id ? "menu-open" : null].filter(Boolean).join(" "),
       style: depth ? `padding-left: ${depth * 14}px` : null,
-      ...(drop ? taskTarget(null, drop) : {}),
+      ...(own ?? (drop ? taskTarget(null, drop) : {})),
     },
     [
       fold,
@@ -1128,8 +1143,20 @@ function pickRow(id, label, n, { depth = 0, fold = null, drop = null, extra = nu
         extra,
         n ? el("span", { class: "count", text: String(n) }) : null,
       ]),
+      ...(menuOf ?? []),
     ],
   );
+}
+
+// The menu of a tag in the pane of Tags.
+function tagMenuItems(id) {
+  return [
+    menuItem(tr("Neuer Tag hier"), () => startDraft({ mode: "new", kind: "tag", at: id })),
+    // ADR 0155 §7: narrow every view to it, or widen again.
+    state.focus === id ? menuItem(tr("Fokus aufheben"), () => chooseFocus(null)) : menuItem(tr("Fokussieren"), () => chooseFocus(id)),
+    menuItem(tr("Umbenennen"), () => startDraft({ mode: "rename", id, kind: "tag" })),
+    menuItem(tr("In den Einstellungen"), () => openSettings(null, "tags")),
+  ];
 }
 
 function foldButton(id, title, hasChildren) {
@@ -1146,8 +1173,10 @@ function foldButton(id, title, hasChildren) {
 }
 
 // The tag tree, only the tags with tasks the list of the open view shows,
-// each with their count; a tag counts what its tags below have.
+// each with their count; a tag counts what its tags below have. Beside
+// Tags it is the whole tree, where tags are made, renamed and moved.
 function tagPane() {
+  const managing = pane.entry === "view:tags";
   const view = shown();
   const tags = new Map(state.tags.map((t) => [t.id, t]));
   const under = new Map();
@@ -1163,26 +1192,56 @@ function tagPane() {
     }
   }
   const children = (parent) =>
-    state.tags.filter((t) => (t.parent ?? null) === parent && t.status !== "dropped" && under.has(t.id)).sort(byPosition);
+    state.tags
+      .filter((t) => (t.parent ?? null) === parent && t.status !== "dropped" && (managing || under.has(t.id)))
+      .sort(byPosition);
+  const renaming = (id) => managing && draft?.mode === "rename" && draft.kind === "tag" && draft.id === id;
+  const drafting = (at) => managing && draft?.mode === "new" && draft.kind === "tag" && draft.at === at;
   const rows = [];
   const walk = (parent, depth, seen) => {
     for (const tag of children(parent)) {
       if (seen.has(tag.id)) continue;
       seen.add(tag.id);
-      const below = children(tag.id).length > 0;
-      rows.push(
-        pickRow(tag.id, tag.title, under.get(tag.id).size, {
-          depth,
-          fold: foldButton(tag.id, tag.title, below),
-          drop: () => dropTag(tag.id),
-        }),
-      );
+      const below = children(tag.id).length > 0 || drafting(tag.id);
+      if (renaming(tag.id)) rows.push(draftRow(depth));
+      else
+        rows.push(
+          pickRow(tag.id, tag.title, under.get(tag.id)?.size ?? 0, {
+            depth,
+            fold: foldButton(tag.id, tag.title, below),
+            drop: () => dropTag(tag.id),
+            own: managing ? draggable({ id: tag.id, kind: "tag" }) : null,
+            menuOf: managing
+              ? [
+                  menuButton(tag.id, "tag", tr("Menü für {title}", { title: tag.title })),
+                  menu?.id === tag.id ? placeMenu(tag.id, "tag") : null,
+                ]
+              : null,
+          }),
+        );
       if (below && !state.folded.has(tag.id)) walk(tag.id, depth + 1, seen);
     }
+    if (drafting(parent)) rows.push(draftRow(depth));
   };
   walk(null, 0, new Set());
+  const head = managing
+    ? [
+        el("h2", { text: tr("Tags") }),
+        el("button", {
+          type: "button",
+          class: "more",
+          "aria-label": tr("Tag anlegen"),
+          title: tr("Tag anlegen"),
+          text: "+",
+          onclick: (event) => {
+            event.stopPropagation();
+            startDraft({ mode: "new", kind: "tag", at: null });
+          },
+        }),
+      ]
+    : el("h2", { text: tr("Tags") });
   return [
-    el("div", { class: "tree-head" }, el("h2", { text: tr("Tags") })),
+    el("div", { class: "tree-head" }, head),
     el("ul", { class: "pane-list" }, rows.length ? rows : el("li", { class: "empty", text: tr("Keine Tags mit Treffern") })),
   ];
 }

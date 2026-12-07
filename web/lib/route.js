@@ -14,6 +14,7 @@
 export const VIEW_PATHS = {
   inbox: "inbox",
   everything: "projects",
+  tags: "tags",
   today: "today",
   forecast: "forecast",
   calendar: "calendar",

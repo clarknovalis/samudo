@@ -178,6 +178,7 @@ const RUN = {
   "go.forecast": go("forecast"),
   "go.flagged": go("flagged"),
   "go.projects": go("everything"),
+  "go.tags": go("tags"),
   "go.review": go("review"),
   // ADR 0081 §1: the report, at its tab „Zeit“.
   "go.time": () => {

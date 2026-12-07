@@ -53,7 +53,7 @@ first column and adds the second.
    |---|---|---|
    | none | – | Inbox, Report |
    | projects | folders and projects as a tree, with a status filter (remaining by default, active, on hold, completed, dropped, all) | Projects (today "All projects"), Stuck, perspectives grouped by project |
-   | tags | the tag tree, only tags with matches in the open entry | Today, Flagged, perspectives not grouped by project |
+   | tags | the tag tree, only tags with matches in the open entry; beside Tags every tag | Tags, Today, Flagged, perspectives not grouped by project |
    | days | tiles of the days of Forecast: past, today and the next days, then later | Forecast |
    | calendar | a small month to jump to a day, and the calendars with a switch each (0100) | Calendar |
    | review | what is due for review (0156): projects, folders and tags, under headings by kind | Review |
@@ -61,6 +61,11 @@ first column and adds the second.
 
    Today, Flagged and Stuck keep what they show; the pane only narrows
    it. A block perspective (0116) gets the tags pane.
+
+   **Tags** is a fixed view of its own, like Projects for projects: the
+   open tasks that have a tag, grouped by tag, key `g a`. Its pane is
+   the whole tag tree, where tags are made, renamed and moved, as
+   projects and folders are in the projects pane.
 3. **What a click in the pane does:**
    - In the projects pane of "Projects", a click opens the project or
      the folder as the tree does today. In every other pane it narrows
@@ -130,3 +135,5 @@ first column and adds the second.
 - 2026-12-07: drafted.
 - 2026-12-07: accepted; the report has no pane, a drop on Today sets
   `planned` to today.
+- 2026-12-08: the fixed view Tags added to §2; it was in the proposal
+  and had been left out of the draft.

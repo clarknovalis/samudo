@@ -18,6 +18,7 @@ const VIEW_PANES = {
   time: "none",
   everything: "projects",
   project: "projects",
+  tags: "tags",
   stuck: "projects",
   today: "tags",
   flagged: "tags",

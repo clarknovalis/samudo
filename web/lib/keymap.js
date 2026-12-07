@@ -140,6 +140,7 @@ export const ACTIONS = [
   { id: "go.forecast", title: tr("zu Forecast"), key: "g f", place: "go", view: "forecast" },
   { id: "go.flagged", title: tr("zu Markiert"), key: "g m", place: "go", view: "flagged" },
   { id: "go.projects", title: tr("zu Projekte"), key: "g p", place: "go", view: "everything" },
+  { id: "go.tags", title: tr("zu Tags"), key: "g a", place: "go", view: "tags" },
   { id: "go.review", title: tr("zu Review"), key: "g r", place: "go", view: "review" },
   { id: "go.time", title: tr("zum Bericht, Zeit"), key: "g z", place: "go", view: "time" },
   { id: "go.calendar", title: tr("zum Kalender"), key: "g k", place: "go", view: "calendar" },

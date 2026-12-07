@@ -52,7 +52,7 @@ stacks, and the task replaces the list ("‹ List" goes back).
 ### Sidebar
 
 The sidebar has two columns ([ADR 0159](adr/0159-a-bar-and-a-pane-per-view.md)).
-The **bar** holds the views (Inbox, Projects, Today, Forecast, Calendar,
+The **bar** holds the views (Inbox, Projects, Tags, Today, Forecast, Calendar,
 Flagged, Stuck, Review, Report, Perspectives) and the perspectives you
 moved there, each with its count, and the account menu at its foot. The
 **pane** beside it shows what fits the open view:
@@ -60,13 +60,15 @@ moved there, each with its count, and the account menu at its foot. The
 | Pane | Shows | For |
 |---|---|---|
 | projects | folders and projects, with a status filter (remaining, active, on hold, completed, dropped, all) | Projects, Stuck, perspectives grouped by project or folder |
-| tags | the tag tree, only tags with tasks the list shows | Today, Flagged, other perspectives, block perspectives |
+| tags | the tag tree, only tags with tasks the list shows; beside Tags every tag | Tags, Today, Flagged, other perspectives, block perspectives |
 | days | overdue, today, the next days, later | Forecast |
 | calendar | a small month to jump to a day, and the calendars with a switch each | Calendar |
 | review | what is due for review, by kind | Review |
 | perspectives | every perspective, with its menu and "+" | Perspectives |
 
-Inbox and Report have no pane. In the projects pane of Projects a click
+**Tags** (`g a`) lists the open tasks that have a tag, grouped by tag;
+its pane is the whole tag tree, where tags are made ("+"), renamed,
+dragged under another tag and folded. Inbox and Report have no pane. In the projects pane of Projects a click
 opens the project; in every other pane a click **narrows the list** to
 what it picks (a project or folder, a tag and those below it, a day, an
 object to review), Ctrl-click (Cmd on a Mac) picks several, and a click
@@ -567,7 +569,7 @@ server stay English.
 | `w` | window: choose which of sidebar and inspector show |
 | `F`, `W` | focus on a folder, project or tag; widen again |
 | `o` | jump: fuzzy search over the views, perspectives, projects, folders and tags the scope shows (projects and folders with their path); Enter opens |
-| `g i`, `g f`, `g m`, `g p`, `g r`, `g z`, `g k`, `g s` | go to inbox, forecast, flagged, projects, review, report, calendar, settings |
+| `g i`, `g f`, `g m`, `g p`, `g a`, `g r`, `g z`, `g k`, `g s` | go to inbox, forecast, flagged, projects, tags, review, report, calendar, settings |
 | Escape | back |
 
 With a selection, `x`, `f`, `m`, `s`, `t`, `e`, Delete and the keys of

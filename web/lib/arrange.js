@@ -14,6 +14,8 @@ import { tr } from "./i18n.js";
 export const VIEWS = [
   { kind: "inbox", title: "Inbox", icon: ["M3 13 5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M3 13h5l1.5 3h5l1.5-3h5"] },
   { kind: "everything", title: tr("Projekte"), icon: ["M12 3 21 8l-9 5-9-5z", "M3 12.5l9 5 9-5", "M3 16.5l9 5 9-5"] },
+  // ADR 0159 §2: the tasks with a tag, by tag, beside the whole tag tree.
+  { kind: "tags", title: tr("Tags"), icon: ["M3 3h8l10 10-8 8L3 11z", "M7.5 7.5h.01"] },
   {
     kind: "today",
     title: tr("Heute"),
