@@ -40,6 +40,7 @@
 ;;   /         search                    R         mark as reviewed
 ;;   X         drop                      DEL       delete
 ;;   w         copy the samu: link       S         scope
+;;   C-x n n   narrow (focus)            C-x n w   widen
 ;;   M u U B   mark, unmark, unmark all, act on the marked
 ;;   h h, h d  habit: done (+1)         h f       habit: not done, relapse
 ;;   h p       habit: pause             h u       habit: delete the last entry
@@ -109,6 +110,18 @@ a string the title of a scope.  `samu-choose-scope' sets it."
   :type '(choice (const :tag "As the CLI chose" nil)
                  (const :tag "No scope" none)
                  (string :tag "Scope")))
+
+(defcustom samu-focus nil
+  "The folder, project or tag the views narrow to, inside the scope.
+nil is the one chosen for the CLI on this device, `none' no focus,
+a string the id of a folder, project or tag (ADR 0155).
+`samu-narrow' and `samu-widen' set it."
+  :type '(choice (const :tag "As the CLI chose" nil)
+                 (const :tag "No focus" none)
+                 (string :tag "Id")))
+
+(defvar samu--focus-name nil
+  "How the header names `samu-focus' when `samu-narrow' set it.")
 
 (defcustom samu-web-url nil
   "The web UI a `samu:' link opens in the browser and points at when exported.
@@ -192,11 +205,19 @@ clock is in the mode line.  `samu-toggle-live' switches it."
           (and samu-account (list "--account" samu-account))))
 
 (defun samu--scope-args ()
-  "Arguments for the scope of the views."
-  (pcase samu-scope
+  "Arguments for the scope and the focus of the views."
+  (append (pcase samu-scope
+            ('nil nil)
+            ('none (list "--no-scope"))
+            (scope (list "--scope" scope)))
+          (samu--focus-args)))
+
+(defun samu--focus-args ()
+  "Arguments for the focus of the views (ADR 0155)."
+  (pcase samu-focus
     ('nil nil)
-    ('none (list "--no-scope"))
-    (scope (list "--scope" scope))))
+    ('none (list "--no-focus"))
+    (focus (list "--focus" focus))))
 
 (defvar samu--answers nil
   "While `samu--fetch-async' runs a fetch: the answers it has so far.
@@ -519,7 +540,7 @@ signaled after FAIL."
 
 (defun samu--projects ()
   "Every project with its availability."
-  (samu--cached 'projects '("projects" "--no-scope")))
+  (samu--cached 'projects '("projects" "--no-scope" "--no-focus")))
 
 (defun samu--tags ()
   "Every tag, with path, key and marks."
@@ -664,11 +685,13 @@ Nil when no row is a habit.  Fetched once each time the buffer is filled.")
           (put-text-property start (point) 'samu-id (samu--get row 'id)))))))
 
 (defun samu--scope-label ()
-  "How the header names the scope."
-  (pcase samu-scope
-    ('nil "Scope as the CLI")
-    ('none "No scope")
-    (scope (concat "Scope " scope))))
+  "How the header names the scope, and the focus when there is one."
+  (concat (pcase samu-scope
+            ('nil "Scope as the CLI")
+            ('none "No scope")
+            (scope (concat "Scope " scope)))
+          (and (stringp samu-focus)
+               (concat " · Focus " (or samu--focus-name samu-focus)))))
 
 (defun samu--fetch-view ()
   "What a view shows, from the CLI: a plist with :groups, :rows and :habits."
@@ -888,6 +911,8 @@ shows them."
   (define-key map (kbd "U") #'samu-unmark-all)
   (define-key map (kbd "B") #'samu-bulk)
   (define-key map (kbd "S") #'samu-choose-scope)
+  (define-key map (kbd "C-x n n") #'samu-narrow)
+  (define-key map (kbd "C-x n w") #'samu-widen)
   (define-key map (kbd "R") #'samu-mark-reviewed)
   (define-key map (kbd "h") samu-habit-map)
   (define-key map (kbd "g") #'samu-refresh))
@@ -1073,7 +1098,7 @@ A task that stands at a time of its day says the time before its why."
 With REVIEW, only those due for review, through the scope (ADR 0088 §8)."
   (cl-loop for p in (samu--call (if review
                                     (append '("projects" "--review") (samu--scope-args))
-                                  '("projects" "--no-scope")))
+                                  '("projects" "--no-scope" "--no-focus")))
            for project = (samu--get p 'project 'project)
            when (or (null folder) (equal (samu--get project 'folder) folder))
            collect `((id . ,(samu--get p 'id))
@@ -1362,7 +1387,7 @@ it off."
 
 (defun samu--open-tasks ()
   "Every open task, through no scope, as rows."
-  (samu--call '("list" "--no-scope")))
+  (samu--call '("list" "--no-scope" "--no-focus")))
 
 (defun samu--read-task (prompt)
   "Read an open task with PROMPT; return its id."
@@ -1477,6 +1502,34 @@ is appended to the note, `/name' applies a template, `z:' books time."
                        ("(no scope)" 'none)
                        (title title)))
     (samu--refresh-all)))
+
+(defun samu--focus-candidates ()
+  "Every open folder, project and tag, as (NAME . ID), whatever the focus."
+  (append
+   (cl-loop for f in (samu--call '("folder" "list" "--no-scope" "--no-focus"))
+            unless (equal (samu--get f 'status) "dropped")
+            collect (cons (concat "folder " (samu--get f 'path)) (samu--get f 'id)))
+   (cl-loop for p in (samu--projects)
+            collect (cons (concat "project " (samu--get p 'title)) (samu--get p 'id)))
+   (cl-loop for tag in (samu--tags)
+            collect (cons (concat "tag @" (samu--get tag 'path)) (samu--get tag 'id)))))
+
+(defun samu-narrow ()
+  "Narrow the views to a folder, project or tag, inside the scope (ADR 0155).
+Everything else is hidden until `samu-widen'; for this Emacs."
+  (interactive)
+  (let* ((table (samu--focus-candidates))
+         (choice (completing-read "Focus: " table nil t)))
+    (setq samu-focus (cdr (assoc choice table))
+          samu--focus-name choice)
+    (samu--refresh-all)))
+
+(defun samu-widen ()
+  "Widen the views again: no focus in this Emacs (ADR 0155)."
+  (interactive)
+  (setq samu-focus 'none
+        samu--focus-name nil)
+  (samu--refresh-all))
 
 (defun samu--switched ()
   "After another account or profile: forget, follow it, show it."

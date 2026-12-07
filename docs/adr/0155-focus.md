@@ -66,8 +66,10 @@ bar says so, and the folded bar shows only a focus symbol.
    `samu focus` prints it, `samu focus --widen` clears it. `--focus <id>`
    and `--no-focus` on every command that takes `--scope`.
 9. **Emacs:** `samu-narrow` (`C-x n n` in samu buffers) asks for a folder,
-   project or tag, `samu-widen` (`C-x n w`); the mode line shows "Focus:
-   XY". The package passes `--focus` on.
+   project or tag, `samu-widen` (`C-x n w`) clears it, for this Emacs, as
+   `samu-scope` is; the header of a view names it beside the scope. The
+   package passes `--focus` on, and `--no-focus` where it wants
+   everything, as it passes `--no-scope`.
 10. **App:** the same lens through `samu-mobile`; a blue strip under the
     header, entries in the long-press menu of the project tree. Comes as
     its own task after the web.
