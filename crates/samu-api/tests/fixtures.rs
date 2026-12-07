@@ -28,8 +28,9 @@ use samu_api::{
     PairCodeRequest, PairRequest, Perspective, Project, ProjectAvailability, Register, Registered,
     RegistrationInfo, Reminder, RenderRequest, RenderResponse, Report, ReportRow, ResetNotice,
     ReviewItem, ScheduledScope, Scope, SessionInfo, SessionSummary, Tag, Task, TaskStatus,
-    Template, Timebox, ToProjectRequest, ToProjectResponse, WatchApplyRequest, WatchApplyResponse,
-    WatchError, WatchIndex, WatchTask, WatchTaskRequest, WatchView, WatchViewRequest,
+    Template, Timebox, TimeboxOccurrence, ToProjectRequest, ToProjectResponse, WatchApplyRequest,
+    WatchApplyResponse, WatchError, WatchIndex, WatchTask, WatchTaskRequest, WatchView,
+    WatchViewRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -79,6 +80,7 @@ const TYPES: &[(&str, RoundTrip)] = &[
     ("scheduled_scope", round_trip::<ScheduledScope>),
     ("comment", round_trip::<Comment>),
     ("timebox", round_trip::<Timebox>),
+    ("timebox_occurrence", round_trip::<TimeboxOccurrence>),
     ("checklist_item", round_trip::<ChecklistItem>),
     ("attachment", round_trip::<Attachment>),
     ("blob", round_trip::<Blob>),

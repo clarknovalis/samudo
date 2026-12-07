@@ -2321,6 +2321,31 @@ async fn scheduled_scope(
 }
 
 #[derive(Debug, Deserialize)]
+pub(crate) struct PeriodQuery {
+    /// The first day; today in the account's zone without it.
+    pub(crate) from: Option<jiff::civil::Date>,
+    /// The last day, included; `from` without it.
+    pub(crate) to: Option<jiff::civil::Date>,
+}
+
+/// `GET /timeboxes/occurrences`: when the timeboxes are open in a period
+/// (ADR 0157 §2, §7).
+async fn timebox_occurrences(
+    State(state): State<Arc<AppState>>,
+    Extension(session): Extension<Session>,
+    Query(query): Query<PeriodQuery>,
+) -> Result<Json<Vec<samu_store::core::api::TimeboxOccurrence>>, Failure> {
+    let (objects, settings) = read(&state, &session)?;
+    Ok(Json(views::timebox_occurrences(
+        &objects,
+        &settings,
+        Timestamp::now(),
+        query.from,
+        query.to,
+    )?))
+}
+
+#[derive(Debug, Deserialize)]
 struct FoldersQuery {
     /// Only the folders this scope shows (ADR 0035 §5).
     scope: Option<Id>,
@@ -2528,6 +2553,7 @@ pub(crate) fn router(state: Arc<AppState>) -> Router {
         .route("/available/folders", get(available_folders))
         .route("/reviews", get(reviews))
         .route("/scopes/scheduled", get(scheduled_scope))
+        .route("/timeboxes/occurrences", get(timebox_occurrences))
         .route("/forecast", get(forecast))
         .route("/alarms", get(alerts))
         .route("/clocks/report", get(clock_report))

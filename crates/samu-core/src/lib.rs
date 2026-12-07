@@ -49,6 +49,7 @@ pub mod scope;
 pub mod share;
 pub mod table;
 pub mod tagfields;
+pub mod timebox;
 pub mod views;
 pub mod voice;
 pub mod workflow;

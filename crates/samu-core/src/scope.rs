@@ -424,7 +424,7 @@ pub struct ScheduleNow {
 
 /// The days and times of a window as jiff's, or none for a window this
 /// samu cannot read (an unknown day, no day at all).
-fn window_days(window: &samu_api::ScopeWindow) -> Option<Vec<jiff::civil::Weekday>> {
+pub(crate) fn window_days(window: &samu_api::ScopeWindow) -> Option<Vec<jiff::civil::Weekday>> {
     let days: Option<Vec<_>> = window
         .days
         .iter()
@@ -435,7 +435,7 @@ fn window_days(window: &samu_api::ScopeWindow) -> Option<Vec<jiff::civil::Weekda
 
 /// Whether the window holds the local `at`. A window whose end is not
 /// after its start ends on the next day.
-fn holds(
+pub(crate) fn holds(
     window: &samu_api::ScopeWindow,
     days: &[jiff::civil::Weekday],
     at: jiff::civil::DateTime,

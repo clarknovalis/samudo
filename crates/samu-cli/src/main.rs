@@ -840,6 +840,7 @@ const COVERAGE: &[(&str, &str, &str)] = &[
     ("GET", "/available/folders", "folder list"),
     ("GET", "/reviews", "reviews"),
     ("GET", "/scopes/scheduled", "scope now"),
+    ("GET", "/timeboxes/occurrences", "timebox occurrences"),
     ("GET", "/forecast", "forecast"),
     ("GET", "/alarms", "alarms"),
     ("GET", "/clocks/report", "clock report"),

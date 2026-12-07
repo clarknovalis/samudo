@@ -1001,6 +1001,36 @@ pub fn scheduled(objects: &Objects, settings: &Settings, now: Timestamp) -> Sche
     }
 }
 
+/// `GET /timeboxes/occurrences`: when the timeboxes are open in the local
+/// days `from` to `to`, both included (ADR 0157 §2). Today without `from`,
+/// `from` without `to`; at most a year at once.
+///
+/// # Errors
+///
+/// [`ViewError::BadRequest`] for `to` before `from` or a longer period.
+pub fn timebox_occurrences(
+    objects: &Objects,
+    settings: &Settings,
+    now: Timestamp,
+    from: Option<Date>,
+    to: Option<Date>,
+) -> Result<Vec<samu_api::TimeboxOccurrence>, ViewError> {
+    let from = from.unwrap_or_else(|| now.to_zoned(settings.zone.clone()).date());
+    let to = to.unwrap_or(from);
+    if to < from {
+        return Err(ViewError::BadRequest("to is before from".into()));
+    }
+    if to.since(from).map_or(true, |span| span.get_days() > 366) {
+        return Err(ViewError::BadRequest("at most a year at once".into()));
+    }
+    Ok(crate::timebox::occurrences(
+        &objects.timeboxes,
+        from,
+        to,
+        &settings.zone,
+    ))
+}
+
 /// Whether a document links to a task, so the account must be read to
 /// resolve it (ADR 0058 §4).
 #[must_use]

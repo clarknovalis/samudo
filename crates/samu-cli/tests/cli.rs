@@ -6972,6 +6972,28 @@ fn timeboxes_are_made_listed_changed_and_deleted() {
         "a name taken"
     );
 
+    // ADR 0157 §2: Saturday 2026-12-12 22:00 to Sunday 02:00, and Sunday
+    // morning.
+    let found = json_out(&server.samu(
+        &[
+            "timebox",
+            "occurrences",
+            "--from",
+            "2026-12-12",
+            "--to",
+            "2026-12-13",
+            "--format",
+            "json",
+        ],
+        None,
+    ));
+    assert_eq!(found.as_array().map(Vec::len), Some(2), "{found}");
+    assert_eq!(found[0]["title"], "Abends");
+    assert_ne!(
+        code(&server.samu(&["timebox", "occurrences", "--from", "gestern"], None)),
+        0
+    );
+
     ok(server.samu(&["timebox", "delete", "Abends"], None));
     assert!(
         stdout(&ok(server.samu(&["timebox", "list"], None)))

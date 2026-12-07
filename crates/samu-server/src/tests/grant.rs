@@ -458,6 +458,8 @@ async fn forbidden_routes_are_closed() {
         ("GET", "/export"),
         ("GET", "/hooks"),
         ("GET", "/scopes/scheduled"),
+        // ADR 0157 §7.
+        ("GET", "/timeboxes/occurrences"),
         ("GET", "/appointments"),
         // ADR 0101 §5.
         ("GET", "/alarms"),

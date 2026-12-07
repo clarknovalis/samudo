@@ -284,6 +284,17 @@ pub struct ScheduledScope {
     pub until: Option<Timestamp>,
 }
 
+/// One occurrence of a timebox (ADR 0157 §2), as
+/// `GET /timeboxes/occurrences` returns them, ordered by start: the box is
+/// open from `start` to `end`, computed from its windows in the account's
+/// zone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimeboxOccurrence {
+    pub timebox: Id,
+    pub start: Timestamp,
+    pub end: Timestamp,
+}
+
 /// One block of a perspective, as `GET /blocks` returns them in order
 /// (ADR 0116 §4); a plain perspective is one section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

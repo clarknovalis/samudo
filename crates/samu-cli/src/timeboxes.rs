@@ -8,7 +8,7 @@
 
 use anyhow::Result;
 use clap::{Subcommand, ValueEnum};
-use samu_api::{Change, Id, ObjectKind, Timebox};
+use samu_api::{Change, Id, ObjectKind, Timebox, TimeboxOccurrence};
 use samu_core::query;
 use serde_json::{Value, json};
 
@@ -66,6 +66,16 @@ pub(crate) enum TimeboxCommand {
     },
     /// Delete a timebox.
     Delete { timebox: String },
+    /// When the timeboxes are open (GET /timeboxes/occurrences), each with
+    /// its start and end as instants.
+    Occurrences {
+        /// The first day (YYYY-MM-DD); today by default.
+        #[arg(long)]
+        from: Option<String>,
+        /// The last day, included; `--from` by default.
+        #[arg(long)]
+        to: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -210,6 +220,38 @@ pub(crate) fn run(config: &Config, format: Format, command: TimeboxCommand) -> R
                 anyhow::bail!("nothing to change; see samu timebox set --help");
             }
             write(&client, &changes)?;
+        }
+        TimeboxCommand::Occurrences { from, to } => {
+            let mut query = Vec::new();
+            for (name, value) in [("from", &from), ("to", &to)] {
+                if let Some(value) = value {
+                    let day: jiff::civil::Date = value
+                        .parse()
+                        .map_err(|e| anyhow::anyhow!("--{name} {value:?} is not a day: {e}"))?;
+                    query.push(format!("{name}={day}"));
+                }
+            }
+            let path = format!("/timeboxes/occurrences?{}", query.join("&"));
+            let found: Vec<TimeboxOccurrence> =
+                serde_json::from_value(client.call("GET", &path, None)?.json()?)?;
+            let snapshot = snapshot(&client)?;
+            let records: Vec<Value> = found
+                .iter()
+                .map(|o| {
+                    let title = snapshot
+                        .timeboxes
+                        .iter()
+                        .find(|t| t.id == o.timebox)
+                        .map_or_else(|| short(&o.timebox), |t| t.title.clone());
+                    json!({
+                        "timebox": o.timebox,
+                        "title": title,
+                        "start": o.start,
+                        "end": o.end,
+                    })
+                })
+                .collect();
+            emit(format, &records, &["start", "end", "title"])?;
         }
         TimeboxCommand::Delete { timebox } => {
             let snapshot = snapshot(&client)?;

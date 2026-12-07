@@ -53,6 +53,7 @@ pub(crate) fn restriction(route: &Route) -> Option<Rule> {
         | ("POST", "/capture/lines")
         | ("PUT" | "GET", "/blobs/{sha256}") => Filtered,
         ("GET", "/scopes/scheduled")
+        | ("GET", "/timeboxes/occurrences")
         | ("GET", "/export")
         | ("GET" | "POST", "/hooks")
         | ("POST", "/pair/code")

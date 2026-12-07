@@ -78,6 +78,7 @@ pub(crate) fn locality(route: &Route) -> Option<Where> {
         | ("GET", "/available/folders")
         | ("GET", "/reviews")
         | ("GET", "/scopes/scheduled")
+        | ("GET", "/timeboxes/occurrences")
         | ("GET", "/forecast")
         | ("GET", "/alarms")
         | ("GET", "/clocks/report")
@@ -1136,6 +1137,22 @@ async fn scheduled_scope(State(replica): State<Arc<Replica>>) -> Result<Response
     Ok(Json(views::scheduled(&objects, &settings, Timestamp::now())).into_response())
 }
 
+/// ADR 0157 §2.
+async fn timebox_occurrences(
+    State(replica): State<Arc<Replica>>,
+    Query(query): Query<crate::app::PeriodQuery>,
+) -> Result<Response, Failure> {
+    let (objects, settings) = replica.read()?;
+    Ok(Json(views::timebox_occurrences(
+        &objects,
+        &settings,
+        Timestamp::now(),
+        query.from,
+        query.to,
+    )?)
+    .into_response())
+}
+
 async fn forecast(
     State(replica): State<Arc<Replica>>,
     Query(query): Query<ScopeQuery>,
@@ -1655,6 +1672,7 @@ pub(crate) fn router(replica: Arc<Replica>) -> Router {
         .route("/available/folders", get(available_folders))
         .route("/reviews", get(reviews))
         .route("/scopes/scheduled", get(scheduled_scope))
+        .route("/timeboxes/occurrences", get(timebox_occurrences))
         .route("/forecast", get(forecast))
         .route("/alarms", get(alerts))
         .route("/clocks/report", get(clock_report))

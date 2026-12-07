@@ -105,6 +105,7 @@ pub use status::{
     BareStatus, BlockSection, DueState, ForecastKind, ForecastRow, ForecastSection, ForecastWhy,
     GroupSummary, HabitDay, HabitDayState, HabitPeriod, HabitRatio, HabitStatus, Inherited,
     NextRepeat, ProjectAvailability, Reason, ReviewItem, ReviewKind, ScheduledScope, TaskStatus,
+    TimeboxOccurrence,
 };
 pub use time::{Repeat, RepeatMode, When};
 pub use watch::{

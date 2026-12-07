@@ -3103,6 +3103,66 @@ async fn the_clock_report_splits_at_midnight_and_one_clock_runs() {
     assert_eq!(backwards.status, 400);
 }
 
+/// ADR 0157 §2, §7: `GET /timeboxes/occurrences` lays the windows onto
+/// the days asked for, in the account's zone; `to` before `from` is 400.
+#[tokio::test]
+async fn timebox_occurrences_lie_in_the_period() {
+    let (address, _dir) = start(true).await;
+    let token = sign_in(address).await;
+    let id = samu_store::core::api::Id::new().to_string();
+    let hlc = json!({"wall": 0, "counter": 0, "device": "ignored"});
+    let create = json!([{"op": "create", "object": id, "kind": "timebox",
+        "value": {"id": id, "created": "2026-12-07T08:00:00Z",
+                  "modified": "2026-12-07T08:00:00Z", "title": "Abends",
+                  "windows": [{"days": ["mo", "tu", "we", "th", "fr"],
+                               "from": "17:00:00", "to": "19:00:00"}],
+                  "position": 0},
+        "hlc": hlc}]);
+    let answer = call(
+        address,
+        "POST",
+        "/changes?stamp=server",
+        Some(&token),
+        Some(&create),
+    )
+    .await;
+    assert_eq!(answer.json()[0]["outcome"], "applied", "{}", answer.body);
+    // A week from Monday 2026-12-07: five evenings.
+    let found = call(
+        address,
+        "GET",
+        "/timeboxes/occurrences?from=2026-12-07&to=2026-12-13",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(found.status, 200, "{}", found.body);
+    let found = found.json();
+    let list = found.as_array().unwrap();
+    assert_eq!(list.len(), 5, "{found}");
+    assert_eq!(list[0]["timebox"], json!(id));
+    assert!(list[0]["start"].is_string() && list[0]["end"].is_string());
+    // Saturday alone: none.
+    let found = call(
+        address,
+        "GET",
+        "/timeboxes/occurrences?from=2026-12-12",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(found.json(), json!([]));
+    let bad = call(
+        address,
+        "GET",
+        "/timeboxes/occurrences?from=2026-12-12&to=2026-12-01",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(bad.status, 400, "{}", bad.body);
+}
+
 mod accounts;
 mod calendar;
 mod demo;
