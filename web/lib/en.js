@@ -1402,6 +1402,7 @@ export const EN = {
   "Spalte der Ansicht": "Pane of the view",
   "Tags": "Tags",
   "Keine Tags mit Treffern": "No tags with matches",
+  "Keine Projekte mit Treffern": "No projects with matches",
   "Titel in der Leiste zeigen": "Show titles in the bar",
   "Voriger Monat": "Previous month",
   "Nächster Monat": "Next month",

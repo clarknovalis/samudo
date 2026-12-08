@@ -209,6 +209,13 @@ export function cycleSidebar() {
   setStep(steps[(steps.indexOf(sidebarStep()) + 1) % steps.length]);
 }
 
+// A folder and the folders above it.
+function folderPath(folder) {
+  const path = new Set();
+  for (let id = folder; id && !path.has(id); id = byId(state.folders, id)?.parent) path.add(id);
+  return path;
+}
+
 // Projects the server found stuck (ADR 0006): active, no next action.
 export const stuckProjects = () => state.projectStatuses.filter((p) => p.stuck).map((p) => p.project);
 // The projects due for review, oldest date first (ADR 0088 §5).
@@ -972,6 +979,10 @@ const picking = () => pane.kind === "projects" && pane.entry !== "view:everythin
 // ones the server says the scope shows, and for completed or dropped the
 // closed ones in folders the scope shows.
 function projectsShown() {
+  if (picking()) {
+    const hits = projectHits();
+    return state.projects.filter((p) => hits.has(p.id));
+  }
   const status = paneKept().status;
   const open = state.projectStatuses.map((s) => s.project).filter((p) => status === "all" || projectIn(status, p));
   if (status === "remaining" || status === "active" || status === "on_hold") return open;
@@ -980,6 +991,24 @@ function projectsShown() {
     (p) => (p.status === "completed" || p.status === "dropped") && projectIn(status, p) && (!p.folder || visible.has(p.folder)),
   );
   return [...open, ...closed];
+}
+
+// The projects with hits in the open view, for the pane of every entry
+// but "Projects" (ADR 0159 §2): a project id to the ids of its tasks the
+// view and the filter keep; Stuck has the stuck projects, without tasks.
+function projectHits() {
+  const hits = new Map();
+  if (pane.entry === "view:stuck") {
+    for (const p of stuckProjects()) hits.set(p.id, new Set());
+    return hits;
+  }
+  const view = shown();
+  for (const s of state.statuses) {
+    if (s.inbox || !s.task.project || !viewHolds(s, view) || !filterKeeps(s)) continue;
+    if (!hits.has(s.task.project)) hits.set(s.task.project, new Set());
+    hits.get(s.task.project).add(s.task.id);
+  }
+  return hits;
 }
 
 const STATUS_TITLES = {
@@ -1011,7 +1040,7 @@ function statusFilter() {
 function treeHead() {
   return [
     el("h2", { text: tr("Projekte") }),
-    statusFilter(),
+    picking() ? null : statusFilter(),
     menuButton("top", null, tr("Projekt oder Ordner anlegen")),
     menu?.id === "top" ? placeMenu("top", null) : null,
   ];
@@ -1081,7 +1110,7 @@ function folderRow(folder, depth, total, plain = false) {
   );
 }
 
-function projectRow(project, depth, plain = false) {
+function projectRow(project, depth, plain = false, n = undefined) {
   const held = project.status === "on_hold";
   const title = held ? `${project.title} · ruht` : project.title;
   const view = { kind: "project", project: project.id };
@@ -1106,7 +1135,7 @@ function projectRow(project, depth, plain = false) {
       ...(plain ? taskTarget(project.id) : draggable({ id: project.id, kind: "project" })),
     },
     [
-      viewButton(view, title, count(view), null, picking() ? (event) => pickClick(project.id, event) : null),
+      viewButton(view, title, n ?? count(view), null, picking() ? (event) => pickClick(project.id, event) : null),
       plain ? null : menuButton(project.id, "project", tr("Menü für {title}", { title: project.title })),
       !plain && menu?.id === project.id ? placeMenu(project.id, "project") : null,
     ],
@@ -1423,6 +1452,11 @@ function drawSidebar() {
   // The open projects and the folders the server says the scope shows
   // (ADR 0035 §5, ADR 0037 §4); an empty folder among them.
   const shown = projectsShown();
+  // In a pane that picks, only the folders above a project with hits, and
+  // the hits for counts.
+  const hits = picking() ? projectHits() : null;
+  const hitsOf = (id) => hits?.get(id)?.size ?? 0;
+  const holding = hits ? new Set(shown.flatMap((p) => [...folderPath(p.folder)])) : null;
   const projectsIn = (folder) => shown.filter((p) => (p.folder ?? null) === folder).sort(byPosition);
   const visible = new Set(state.shownFolders);
   const renaming = (id) => draft?.mode === "rename" && draft.id === id;
@@ -1432,18 +1466,18 @@ function drawSidebar() {
     const below = subtree(state.folders, folder);
     return shown
       .filter((p) => p.folder && below.has(p.folder))
-      .reduce((sum, p) => sum + count({ kind: "project", project: p.id }), 0);
+      .reduce((sum, p) => sum + (hits ? hitsOf(p.id) : count({ kind: "project", project: p.id })), 0);
   };
   const walk = (folder, depth, seen, into = rows, plain = false) => {
     for (const child of state.folders.filter((f) => (f.parent ?? null) === folder).sort(byPosition)) {
-      if (seen.has(child.id) || !visible.has(child.id)) continue;
+      if (seen.has(child.id) || !(holding ? holding.has(child.id) : visible.has(child.id))) continue;
       seen.add(child.id);
       into.push(renaming(child.id) && !plain ? draftRow(depth) : folderRow(child, depth, total(child.id), plain));
       if (!state.folded.has(child.id)) walk(child.id, depth + 1, seen, into, plain);
     }
     if (!plain && drafting("folder", folder)) into.push(draftRow(depth));
     for (const project of projectsIn(folder)) {
-      into.push(renaming(project.id) && !plain ? draftRow(depth) : projectRow(project, depth, plain));
+      into.push(renaming(project.id) && !plain ? draftRow(depth) : projectRow(project, depth, plain, hits ? hitsOf(project.id) : undefined));
     }
     if (!plain && drafting("project", folder)) into.push(draftRow(depth));
   };
@@ -1455,7 +1489,7 @@ function drawSidebar() {
   }
   walk(null, 0, new Set());
   replace($("tree-head"), treeHead());
-  replace($("tree"), rows);
+  replace($("tree"), rows.length || !hits ? rows : el("li", { class: "empty", text: tr("Keine Projekte mit Treffern") }));
 }
 
 // Once at the start: the menu closes on Esc and on a click beside it, and

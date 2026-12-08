@@ -52,7 +52,7 @@ first column and adds the second.
    | Kind | Shows | Entries |
    |---|---|---|
    | none | – | Inbox, Report |
-   | projects | folders and projects as a tree, with a status filter (remaining by default, active, on hold, completed, dropped, all) | Projects (today "All projects"), Stuck, perspectives grouped by project |
+   | projects | folders and projects as a tree; beside Projects every project, with a status filter (remaining by default, active, on hold, completed, dropped, all), elsewhere only the projects with matches in the open entry | Projects (today "All projects"), Stuck, perspectives grouped by project |
    | tags | the tag tree, only tags with matches in the open entry; beside Tags every tag | Tags, Today, Flagged, perspectives not grouped by project |
    | days | tiles of the days of Forecast: past, today and the next days, then later | Forecast |
    | calendar | a small month to jump to a day, and the calendars with a switch each (0100) | Calendar |
@@ -137,3 +137,6 @@ first column and adds the second.
   `planned` to today.
 - 2026-12-08: the fixed view Tags added to §2; it was in the proposal
   and had been left out of the draft.
+- 2026-12-08: the projects pane of Stuck and of a perspective shows only
+  the projects with matches, as the tags pane shows only tags with
+  matches; the status filter stays with Projects.
