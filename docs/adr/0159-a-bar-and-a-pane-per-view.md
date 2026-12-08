@@ -99,7 +99,9 @@ first column and adds the second.
    - The titles of the bar can also be hidden while the pane is open.
 7. **Narrow screens (≤ 800 px):** the bar lies at the bottom, like the
    app's (0102). A tap on the open entry opens its pane as a page of its
-   own over the list; a pick in it closes the page again.
+   own over the list; a pick in it closes the page again. A chip above
+   the list names what is picked; a tap on it opens the pane, its ×
+   clears the pick.
 8. **Kept per browser,** in `localStorage` beside 0142's arrangement
    (`samu.sidebarEntries`) and 0151's layouts (`samu.windows`): the
    pane's width, folded per entry, the titles of the bar shown or not,
@@ -140,3 +142,4 @@ first column and adds the second.
 - 2026-12-08: the projects pane of Stuck and of a perspective shows only
   the projects with matches, as the tags pane shows only tags with
   matches; the status filter stays with Projects.
+- 2026-12-08: §7 gets the chip of the pick on narrow screens.

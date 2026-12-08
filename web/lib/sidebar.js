@@ -1156,7 +1156,12 @@ function drawPaneBody() {
 
 // A row of a pane that picks: `id` is what it picks, `depth` its indent.
 // `own`: the row's own drag handlers and menu, in place of `drop`.
+// The labels of the pane's rows, for the chip of the pick when the pane is
+// not on screen.
+const pickLabels = new Map();
+
 function pickRow(id, label, n, { depth = 0, fold = null, drop = null, extra = null, own = null, menuOf = null } = {}) {
+  pickLabels.set(id, label);
   const picked = pickedNow().includes(id);
   return el(
     "li",
@@ -1482,6 +1487,7 @@ function drawSidebar() {
     if (!plain && drafting("project", folder)) into.push(draftRow(depth));
   };
   drawPaneBody();
+  drawPickChip();
   if (!pane.shown || pane.kind !== "projects") {
     replace($("tree-head"));
     replace($("tree"));
@@ -1490,6 +1496,21 @@ function drawSidebar() {
   walk(null, 0, new Set());
   replace($("tree-head"), treeHead());
   replace($("tree"), rows.length || !hits ? rows : el("li", { class: "empty", text: tr("Keine Projekte mit Treffern") }));
+}
+
+// Up to 800 px the pane is a page that closes on a pick (§7): above the
+// list a chip names what is picked, and its × clears it.
+function drawPickChip() {
+  const ids = small.matches && !pane.shown ? pickedNow() : [];
+  const box = $("pick-chip");
+  box.hidden = !ids.length;
+  if (!ids.length) return replace(box);
+  const name = (id) => pickLabels.get(id) ?? (byId(state.projects, id) ?? byId(state.folders, id) ?? byId(state.tags, id))?.title ?? "?";
+  const label = ids.map(name).join(", ");
+  replace(box, [
+    el("button", { type: "button", class: "pick-name", title: tr("Spalte öffnen"), text: label, onclick: () => { pagedOpen = true; update({}); } }),
+    el("button", { type: "button", class: "remove", "aria-label": tr("Auswahl aufheben"), title: tr("Auswahl aufheben"), text: "×", onclick: clearPick }),
+  ]);
 }
 
 // Once at the start: the menu closes on Esc and on a click beside it, and

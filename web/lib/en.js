@@ -556,6 +556,7 @@ export const EN = {
   "⚑ Markieren": "⚑ Flag",
   "Auswahl aufheben (Esc)": "Clear picks (Esc)",
   "Auswahl aufheben": "Clear picks",
+  "Spalte öffnen": "Open the pane",
   "Projekte und Ordner": "Projects and folders",
   "Erinnerungen": "Reminders",
   "Tastatur": "Keyboard",
