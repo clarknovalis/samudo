@@ -1,0 +1,1 @@
+Timeboxes: blocks of time for kinds of work, in the calendar and the report. The calendar takes tasks by drag, moves appointments and shows daylight. Focus narrows every view to a folder or tag. Folders and tags come up for review. Hand a task over as a note; drawings and diagrams in notes. The app talks to watches. The web sidebar is a bar with a pane per view.
